@@ -76,7 +76,6 @@ The authenticated snapshot endpoint returns normalized readings, not the origina
 
 ## Sources reviewed
 
-- Original tracker: https://grape-treasury.starhorizonsofficial.workers.dev/solana-wallet.html (public HTML, JS configuration, and snapshot).
 - Official branding: https://www.grapedao.org/ — `grape-avatar.991af119.png`, copied to `public/grape-logo.png`.
 - Grape Labs public repository catalog: https://github.com/Grape-Labs and existing governance/DAO package manifests. The new `Grape-Labs/grape-treasury-ops` remote is configured locally but was unavailable through the public GitHub API; the initial checkout had no commits or source to review.
 - Membership sources: https://github.com/Grape-Labs/grape-governance (`spl_governance` IDL / member UI), https://github.com/Grape-Labs/og-reputation-dashboard (`VineReputation.tsx`), and https://github.com/Grape-Labs/vine-reputation-npm (`src/index.ts` PDA seeds and decoders).
