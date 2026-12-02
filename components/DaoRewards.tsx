@@ -1,0 +1,804 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { Plus, Download, Upload, Users, Trash2 } from "lucide-react";
+import {
+  calculateRewards,
+  freshCycle,
+  parseCycle,
+  proposalIssues,
+  rewardProposal,
+  SOURCE,
+  type RewardCycle,
+  type RewardStep,
+  type Amounts,
+} from "@/lib/rewards";
+import { rewardRuleDescription } from "@/lib/reward-scoring";
+import RewardLevelReview from "./RewardLevelReview";
+import RewardBatchTransfers from "./RewardBatchTransfers";
+import RewardSheetImport from "./RewardSheetImport";
+import {
+  importedSnapshotActive,
+  rewardFormulaProfile,
+} from "@/lib/reward-source";
+import { csvCell, download } from "@/lib/treasury";
+const STORAGE = "grape-treasury-ops:rewards:v1";
+const uid = () => crypto.randomUUID();
+const fmt = (n: number) =>
+  n.toLocaleString(undefined, { maximumFractionDigits: 6 });
+export default function DaoRewards({
+  initialStep = "call",
+}: {
+  initialStep?: RewardStep;
+}) {
+  const [cycle, setCycle] = useState<RewardCycle>(freshCycle);
+  const [ready, setReady] = useState(false);
+  const [message, setMessage] = useState("");
+  const [step, setStep] = useState<RewardStep>(initialStep);
+  const [name, setName] = useState("");
+  const [wallet, setWallet] = useState("");
+  const file = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE);
+      if (saved) {
+        const restored = parseCycle(JSON.parse(saved));
+        setCycle(restored);
+      }
+    } catch {
+      setMessage(
+        "Saved rewards could not be loaded. Import a backup or start a new draft; existing storage is preserved until you edit.",
+      );
+    }
+    setReady(true);
+  }, []);
+  function update(next: RewardCycle) {
+    next = { ...next, policyConfirmed: false };
+    setCycle(next);
+    try {
+      localStorage.setItem(STORAGE, JSON.stringify(next));
+      setMessage("Draft saved in this browser.");
+    } catch {
+      setMessage(
+        "Browser storage is unavailable or full. Download a JSON backup to keep this draft.",
+      );
+    }
+  }
+  function confirmPolicy(checked: boolean) {
+    const next = { ...cycle, policyConfirmed: checked };
+    setCycle(next);
+    try {
+      localStorage.setItem(STORAGE, JSON.stringify(next));
+    } catch {
+      setMessage("Download a backup; browser storage is unavailable.");
+    }
+  }
+  const result = calculateRewards(cycle),
+    issues = proposalIssues(cycle);
+  const patch = (p: Partial<RewardCycle>) => update({ ...cycle, ...p });
+  const addCall = () =>
+    patch({
+      calls: [
+        ...cycle.calls,
+        {
+          id: uid(),
+          date: new Date().toLocaleDateString("en-CA", {
+            timeZone: "Europe/Athens",
+          }),
+          title: "DAO call",
+          attendees: [],
+          notes: "",
+        },
+      ],
+    });
+  const number = (
+    label: string,
+    value: number,
+    change: (n: number) => void,
+    max = 1e15,
+    stepSize = "any",
+  ) => (
+    <label>
+      {label}
+      <input
+        type="number"
+        min="0"
+        max={max}
+        step={stepSize}
+        value={value}
+        onChange={(e) => {
+          const n = Number(e.target.value);
+          if (Number.isFinite(n) && n >= 0 && n <= max) change(n);
+        }}
+      />
+    </label>
+  );
+  function pools(key: "performance" | "merit") {
+    return (
+      <div className="rewards-fields">
+        {(
+          [
+            "grape",
+            "usdc",
+            ...(key === "performance" ? ["sol"] : []),
+          ] as (keyof Amounts)[]
+        ).map((t) => (
+          <div key={t}>
+            {number(t.toUpperCase(), cycle[key][t], (n) =>
+              patch({ [key]: { ...cycle[key], [t]: n } }),
+            )}
+          </div>
+        ))}
+      </div>
+    );
+  }
+  async function importFile(selected?: File) {
+    if (!selected) return;
+    try {
+      if (selected.size > 2_000_000) throw Error("Backup exceeds 2 MB.");
+      const next = parseCycle(JSON.parse(await selected.text()));
+      update(next);
+
+      setMessage("Backup imported. Review policy before creating a proposal.");
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Unable to import backup.");
+    }
+    if (file.current) file.current.value = "";
+  }
+  if (!ready) return <p>Loading rewards draft…</p>;
+  return (
+    <section className="dao-rewards">
+      <div className="rewards-intro panel">
+        <div>
+          <span className="eyebrow">CALL → REVIEW → PROPOSAL</span>
+          <h2>Make contributions count.</h2>
+          <p>
+            Walk through member work together. Score Performance and Merit, then
+            take a clear allocation to governance.
+          </p>
+          <small>
+            Browser-local draft ·{" "}
+            {importedSnapshotActive(cycle)
+              ? `${cycle.sheetImport!.profile} source payouts`
+              : `${rewardFormulaProfile(cycle).toUpperCase()} app calculation rules`}{" "}
+            · No automatic payments
+          </small>
+        </div>
+        <Users size={42} />
+      </div>
+      <RewardSheetImport
+        current={cycle}
+        onImport={(next) => {
+          update(next);
+
+          setStep("review");
+          setMessage(
+            "Workbook imported. Review the levels below; enable level editing to recalculate using the workbook’s formula profile.",
+          );
+        }}
+      />
+      {cycle.sheetImport && (
+        <div className="panel rewards-panel">
+          <h3>
+            {cycle.sheetImport.profile} workbook ·{" "}
+            {cycle.sheetImport.mode === "snapshot"
+              ? "Original sheet payouts"
+              : "App calculation rules"}
+          </h3>
+          <p>{cycle.sheetImport.source}</p>
+          {cycle.sheetImport.mode === "snapshot" ? (
+            <>
+              <p>
+                {importedSnapshotActive(cycle)
+                  ? "Member payouts match the imported workbook. Evidence, attendance and wallet corrections can be edited without changing allocations."
+                  : "Calculation inputs have changed. Source payouts are no longer active and proposal export is blocked. Reimport to restore them, or enable level editing with the appropriate calculation profile."}
+              </p>
+              <button className="button" onClick={() => setStep("review")}>
+                Review and edit imported levels
+              </button>
+            </>
+          ) : (
+            <p>
+              Allocations now recalculate using the{" "}
+              {rewardFormulaProfile(cycle).toUpperCase()} rules. Reimport the
+              workbook to restore its original payouts.
+            </p>
+          )}
+        </div>
+      )}
+      <div className="rewards-toolbar">
+        <div className="filter-tabs">
+          {[
+            ["call", "1. Members & calls"],
+            ["review", "2. Set levels"],
+            ["policy", "3. Pools & policy"],
+            ["proposal", "4. Proposal"],
+          ].map(([key, text]) => (
+            <button
+              key={key}
+              className={step === key ? "selected" : ""}
+              onClick={() => setStep(key as RewardStep)}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+        <div className="rewards-actions">
+          <button
+            className="button"
+            onClick={() =>
+              download(
+                "grape-rewards-backup.json",
+                JSON.stringify(cycle, null, 2),
+              )
+            }
+          >
+            <Download size={15} /> Backup
+          </button>
+          <button className="button" onClick={() => file.current?.click()}>
+            <Upload size={15} /> Import backup
+          </button>
+          <button
+            className="button"
+            onClick={() => {
+              download(
+                "grape-rewards-previous-cycle.json",
+                JSON.stringify(cycle, null, 2),
+              );
+              update({ ...freshCycle(), members: cycle.members });
+
+              setStep("call");
+              setMessage(
+                "Previous cycle backed up. New draft started with your member list.",
+              );
+            }}
+          >
+            Back up & start new cycle
+          </button>
+          <input
+            ref={file}
+            type="file"
+            accept=".json,application/json"
+            hidden
+            onChange={(e) => void importFile(e.target.files?.[0])}
+          />
+        </div>
+      </div>
+      <p role="status" className="rewards-status">
+        {message ||
+          "Start with members and a call. Drafts are saved as you edit; export a backup to share."}
+      </p>
+      <div className="rewards-fields rewards-period">
+        <label>
+          Proposal title
+          <input
+            value={cycle.title}
+            onChange={(e) => patch({ title: e.target.value })}
+          />
+        </label>
+        <label>
+          Reward period
+          <input
+            placeholder="e.g. October 2026 / Q4 2026"
+            value={cycle.period}
+            onChange={(e) => patch({ period: e.target.value })}
+          />
+        </label>
+      </div>
+      {step === "call" && (
+        <>
+          <div className="panel rewards-panel">
+            <h2>Members</h2>
+            <p>
+              Add the members you’re reviewing. Wallets are required before the
+              proposal is ready.
+            </p>
+            <form
+              className="rewards-add"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!name.trim()) return;
+                if (
+                  cycle.members.some(
+                    (m) =>
+                      m.name.trim().toLowerCase() === name.trim().toLowerCase(),
+                  )
+                ) {
+                  setMessage("That member name already exists.");
+                  return;
+                }
+                patch({
+                  members: [
+                    ...cycle.members,
+                    { id: uid(), name: name.trim(), wallet: wallet.trim() },
+                  ],
+                });
+                setName("");
+                setWallet("");
+              }}
+            >
+              <label>
+                Member / Discord name
+                <input
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </label>
+              <label>
+                Solana wallet
+                <input
+                  value={wallet}
+                  onChange={(e) => setWallet(e.target.value)}
+                  placeholder="Can be completed later"
+                />
+              </label>
+              <button className="button primary">
+                <Plus size={16} /> Add member
+              </button>
+            </form>
+            {cycle.members.map((m) => (
+              <div className="rewards-member" key={m.id}>
+                <strong>{m.name}</strong>
+                <input
+                  aria-label={`${m.name} wallet`}
+                  value={m.wallet}
+                  placeholder="Solana wallet"
+                  onChange={(e) =>
+                    patch({
+                      members: cycle.members.map((x) =>
+                        x.id === m.id
+                          ? { ...x, wallet: e.target.value.trim() }
+                          : x,
+                      ),
+                    })
+                  }
+                />
+                <span>
+                  {cycle.contributions.filter((r) => r.member === m.id).length}{" "}
+                  contributions
+                </span>
+              </div>
+            ))}
+            {!cycle.members.length && (
+              <p className="rewards-empty">
+                Your member list is empty. Add a member to begin.
+              </p>
+            )}
+          </div>
+          <div className="rewards-section-title">
+            <h2>DAO calls</h2>
+            <button className="button" onClick={addCall}>
+              <Plus size={16} /> Add call
+            </button>
+          </div>
+          {cycle.calls.map((call) => (
+            <div className="panel rewards-panel" key={call.id}>
+              <div className="rewards-fields">
+                <label>
+                  Call title
+                  <input
+                    value={call.title}
+                    onChange={(e) =>
+                      patch({
+                        calls: cycle.calls.map((x) =>
+                          x.id === call.id
+                            ? { ...x, title: e.target.value }
+                            : x,
+                        ),
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  Date
+                  <input
+                    type="date"
+                    value={call.date}
+                    onChange={(e) =>
+                      patch({
+                        calls: cycle.calls.map((x) =>
+                          x.id === call.id ? { ...x, date: e.target.value } : x,
+                        ),
+                      })
+                    }
+                  />
+                </label>
+              </div>
+              <h3>Attendance · {call.attendees.length} checked in</h3>
+              <div className="rewards-attendees">
+                {cycle.members.map((m) => (
+                  <label key={m.id}>
+                    <input
+                      type="checkbox"
+                      checked={call.attendees.includes(m.id)}
+                      onChange={(e) =>
+                        patch({
+                          calls: cycle.calls.map((x) =>
+                            x.id === call.id
+                              ? {
+                                  ...x,
+                                  attendees: e.target.checked
+                                    ? [...x.attendees, m.id]
+                                    : x.attendees.filter((id) => id !== m.id),
+                                }
+                              : x,
+                          ),
+                        })
+                      }
+                    />
+                    {m.name}
+                  </label>
+                ))}
+              </div>
+              <label>
+                Call recap / discussion notes
+                <textarea
+                  value={call.notes}
+                  onChange={(e) =>
+                    patch({
+                      calls: cycle.calls.map((x) =>
+                        x.id === call.id ? { ...x, notes: e.target.value } : x,
+                      ),
+                    })
+                  }
+                />
+              </label>
+              <small>
+                Attendance is evidence only; add and review contributions to
+                allocate rewards.
+              </small>
+            </div>
+          ))}
+          {!cycle.calls.length && (
+            <p className="rewards-empty">
+              Add a call to record attendance and the discussion.
+            </p>
+          )}
+        </>
+      )}
+      {step === "review" && (
+        <RewardLevelReview
+          cycle={cycle}
+          onChange={update}
+          onManageMembers={() => setStep("call")}
+        />
+      )}
+      {step === "policy" && (
+        <>
+          <div className="panel rewards-panel">
+            <h2>Pools & calculation policy</h2>
+            <label>
+              Calculation profile
+              <select
+                value={rewardFormulaProfile(cycle)}
+                onChange={(e) =>
+                  patch({
+                    calculationProfile: e.target.value as "gripv2" | "gripv3",
+                  })
+                }
+              >
+                <option value="gripv3">
+                  GRIPv3 — current performance caps and weighting
+                </option>
+                <option value="gripv2">
+                  GRIPv2 — legacy whole-unit GRAPE/USDC rounding
+                </option>
+              </select>
+            </label>
+            <p>
+              {cycle.sheetImport
+                ? "Budgets, weights and caps below came from your workbook. Editing them changes calculation inputs; original payouts are retained only while those inputs remain unchanged."
+                : "Enter approved budgets for this cycle. Preset category weights come from the October sheet; no historic member scores or budgets are assumed."}
+            </p>
+            <h3>Performance / GUBA · total period budget</h3>
+            {pools("performance")}
+            <h3>Merit / GUBA Merit · monthly budget</h3>
+            {pools("merit")}
+            {number(
+              "Merit months (1–12)",
+              cycle.months,
+              (n) => {
+                if (Number.isInteger(n) && n >= 1) patch({ months: n });
+              },
+              12,
+              "1",
+            )}
+            <h3>Member caps · final token amounts for the period</h3>
+            <button
+              className="button"
+              onClick={() =>
+                patch({
+                  performanceGrapeCap: cycle.performance.grape * 0.25,
+                  performanceUsdcCap: cycle.performance.usdc * 0.25,
+                  performanceSolCap: cycle.performance.sol * 0.25,
+                  meritGrapeCap: ((cycle.merit.grape * 0.5) / 3) * 5,
+                  meritUsdcCap: ((cycle.merit.usdc * 0.5) / 3) * 5,
+                })
+              }
+            >
+              Apply October proposal cap policy
+            </button>
+            <p>
+              Blank means no cap. The October preset caps GRIP GRAPE, GUBA USDC
+              and GUBA SOL separately at 25% of their period pools, and each
+              Merit asset at its monthly pool × 0.5 ÷ 3 × 5. Caps are fixed
+              amounts: reapply after changing budgets, or enter your approved
+              caps.
+            </p>
+            <div className="rewards-fields">
+              {(
+                [
+                  ["performanceGrapeCap", "GRIP Performance GRAPE"],
+                  ["performanceUsdcCap", "GUBA Performance USDC"],
+                  ["performanceSolCap", "GUBA SOL incentive"],
+                  ["meritGrapeCap", "GRAPE Merit"],
+                  ["meritUsdcCap", "GUBA Merit USDC"],
+                ] as const
+              ).map(([key, label]) => (
+                <label key={key}>
+                  {label}
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="No cap"
+                    value={cycle[key] ?? ""}
+                    onChange={(e) => {
+                      const n = Number(e.target.value);
+                      if (Number.isFinite(n) && n >= 0)
+                        patch({ [key]: e.target.value === "" ? null : n });
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+            <details>
+              <summary>
+                How the formulas work (
+                {rewardFormulaProfile(cycle).toUpperCase()})
+              </summary>
+              <p>{rewardRuleDescription(cycle, "performance")}</p>
+              <p>{rewardRuleDescription(cycle, "merit")}</p>
+              <a href={SOURCE} target="_blank" rel="noreferrer">
+                Open October 2026 formula reference ↗
+              </a>
+            </details>
+          </div>
+          <div className="panel rewards-panel">
+            <h2>Category allocations</h2>
+            <p>
+              Weights are fractions of the applicable track budget. Single and
+              multi caps are fractions from 0 to 1 and apply to GRIPv3. GRIPv2
+              uses its legacy count and rounding rules.
+            </p>
+            <div className="rewards-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Category</th>
+                    <th>Track</th>
+                    <th>GRAPE weight</th>
+                    <th>USDC weight</th>
+                    <th>SOL weight</th>
+                    <th>Single cap</th>
+                    <th>Multi cap</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {cycle.categories.map((cat) => (
+                    <tr key={cat.id}>
+                      <td>{cat.name}</td>
+                      <td>{cat.track}</td>
+                      <td>
+                        <input
+                          aria-label={`${cat.name} grape weight`}
+                          type="number"
+                          min="0"
+                          max="1"
+                          step="0.000001"
+                          value={cat.ratio}
+                          onChange={(e) => {
+                            const n = Number(e.target.value);
+                            if (Number.isFinite(n) && n >= 0 && n <= 1)
+                              patch({
+                                categories: cycle.categories.map((x) =>
+                                  x.id === cat.id ? { ...x, ratio: n } : x,
+                                ),
+                              });
+                          }}
+                        />
+                      </td>
+                      {(["usdc", "sol"] as const).map((token) => (
+                        <td key={token}>
+                          {token === "sol" && cat.track === "merit" ? (
+                            "—"
+                          ) : (
+                            <input
+                              aria-label={`${cat.name} ${token} weight`}
+                              type="number"
+                              min="0"
+                              max="1"
+                              step="0.000001"
+                              value={cat.tokenRatios?.[token] ?? cat.ratio}
+                              onChange={(e) => {
+                                const n = Number(e.target.value);
+                                if (Number.isFinite(n) && n >= 0 && n <= 1)
+                                  patch({
+                                    categories: cycle.categories.map((x) =>
+                                      x.id === cat.id
+                                        ? {
+                                            ...x,
+                                            tokenRatios: {
+                                              ...x.tokenRatios,
+                                              [token]: n,
+                                            },
+                                          }
+                                        : x,
+                                    ),
+                                  });
+                              }}
+                            />
+                          )}
+                        </td>
+                      ))}
+                      {(["singleCap", "multiCap"] as const).map((key) => (
+                        <td key={key}>
+                          <input
+                            aria-label={`${cat.name} ${key}`}
+                            type="number"
+                            min="0"
+                            max="1"
+                            step="0.000001"
+                            value={cat[key]}
+                            onChange={(e) => {
+                              const n = Number(e.target.value);
+                              if (Number.isFinite(n) && n >= 0 && n <= 1)
+                                patch({
+                                  categories: cycle.categories.map((x) =>
+                                    x.id === cat.id ? { ...x, [key]: n } : x,
+                                  ),
+                                });
+                            }}
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+      {step === "proposal" && (
+        <>
+          <div className="panel rewards-panel">
+            <h2>Allocation review</h2>
+            <div className="rewards-totals">
+              {(["grape", "usdc", "sol"] as const).map((t) => (
+                <div key={t}>
+                  <small>{t.toUpperCase()} REQUESTED</small>
+                  <strong>{fmt(result.allocated[t])}</strong>
+                  <small>
+                    {fmt(result.remaining[t])} unallocated /{" "}
+                    {fmt(result.budget[t])} budget
+                  </small>
+                </div>
+              ))}
+            </div>
+            <div className="rewards-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Member</th>
+                    <th>GRIP Performance GRAPE</th>
+                    <th>GUBA Performance USDC</th>
+                    <th>GUBA SOL incentive</th>
+                    <th>GRAPE Merit</th>
+                    <th>GUBA Merit USDC</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.members.map((m) => (
+                    <tr key={m.id}>
+                      <td>{m.name}</td>
+                      <td>{fmt(m.performance.grape)}</td>
+                      <td>{fmt(m.performance.usdc)}</td>
+                      <td>{fmt(m.performance.sol)}</td>
+                      <td>{fmt(m.merit.grape)}</td>
+                      <td>{fmt(m.merit.usdc)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <label className="rewards-check">
+              <input
+                type="checkbox"
+                checked={cycle.policyConfirmed}
+                onChange={(e) => confirmPolicy(e.target.checked)}
+              />{" "}
+              I have checked the period, pool budgets, category weights and
+              member caps for DAO review.
+            </label>
+            {issues.length ? (
+              <div className="rewards-issues">
+                <strong>Draft needs review</strong>
+                <ul>
+                  {issues.map((i) => (
+                    <li key={i}>{i}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="rewards-ready">
+                Ready to export for DAO proposal review.
+              </p>
+            )}
+            <div className="rewards-actions">
+              <button
+                className="button"
+                onClick={() =>
+                  download(
+                    "grape-rewards-allocation-summary-draft.md",
+                    rewardProposal(cycle),
+                    "text/markdown",
+                  )
+                }
+              >
+                Download summary draft
+              </button>
+              <button
+                className="button primary"
+                disabled={!!issues.length}
+                onClick={() =>
+                  download(
+                    "grape-rewards-allocation-summary.md",
+                    rewardProposal(cycle),
+                    "text/markdown",
+                  )
+                }
+              >
+                <Download size={16} /> Export allocation summary
+              </button>
+              <button
+                className="button"
+                disabled={!!issues.length}
+                onClick={() => {
+                  const rows = result.members
+                    .filter(
+                      (m) => m.total.grape + m.total.usdc + m.total.sol > 0,
+                    )
+                    .map((m) => [
+                      m.name,
+                      m.wallet,
+                      m.total.grape.toFixed(6),
+                      m.total.usdc.toFixed(6),
+                      m.total.sol.toFixed(9),
+                    ]);
+                  download(
+                    "grape-rewards-allocations.csv",
+                    [["Member", "Wallet", "GRAPE", "USDC", "SOL"], ...rows]
+                      .map((r) => r.map(csvCell).join(","))
+                      .join("\n"),
+                    "text/csv",
+                  );
+                }}
+              >
+                Allocation CSV
+              </button>
+            </div>
+            <p>
+              Exports prepare the decision for governance. Submit and execute
+              separately after DAO approval.
+            </p>
+          </div>
+          <RewardBatchTransfers cycle={cycle} onChange={patch} />
+          <details className="panel rewards-panel">
+            <summary>Full allocation summary preview</summary>
+            <pre className="rewards-preview">{rewardProposal(cycle)}</pre>
+          </details>
+        </>
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,1868 @@
+{
+  "source": "October 2026 GRIPv3; anonymous category/score/output cells, read 2026-12-02",
+  "budget": [
+    4698394.1356,
+    3623.78,
+    12.27162594,
+    4597902.91,
+    1619.19
+  ],
+  "performance": [
+    {
+      "category": "Approved Proposal Architect",
+      "level": 66,
+      "expected": [
+        55318.278692014064,
+        42.66591226130654,
+        0.1444845204895477
+      ]
+    },
+    {
+      "category": "Approved Proposal Architect",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Approved Proposal Architect",
+      "level": 33,
+      "expected": [
+        27659.139346007032,
+        21.33295613065327,
+        0.07224226024477386
+      ]
+    },
+    {
+      "category": "Approved Proposal Architect",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Approved Proposal Architect",
+      "level": 100,
+      "expected": [
+        83815.57377577887,
+        64.6453216080402,
+        0.21891594013567833
+      ]
+    },
+    {
+      "category": "Call Documentation Upkeep (Discord / Recap)",
+      "level": 100,
+      "expected": [
+        52152.17490516,
+        40.223958,
+        0.136215047934
+      ]
+    },
+    {
+      "category": "Call Documentation Upkeep (Discord / Recap)",
+      "level": 100,
+      "expected": [
+        52152.17490516,
+        40.223958,
+        0.136215047934
+      ]
+    },
+    {
+      "category": "Community Coordinator",
+      "level": 100,
+      "expected": [
+        75644.14558315999,
+        58.342858,
+        0.197573177634
+      ]
+    },
+    {
+      "category": "Community Coordinator",
+      "level": 100,
+      "expected": [
+        75644.14558315999,
+        58.342858,
+        0.197573177634
+      ]
+    },
+    {
+      "category": "Community Coordinator",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Creative Content & Videography",
+      "level": 100,
+      "expected": [
+        118117.91160477528,
+        91.10204749999998,
+        0.30850941538617466
+      ]
+    },
+    {
+      "category": "Creative Content & Videography",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Creative Content & Videography",
+      "level": 66,
+      "expected": [
+        77957.8216591517,
+        60.12735135,
+        0.2036162141548753
+      ]
+    },
+    {
+      "category": "Discord Admin & Management",
+      "level": 100,
+      "expected": [
+        130145.51755611999,
+        100.37870600000001,
+        0.33992403853799996
+      ]
+    },
+    {
+      "category": "Discord Admin & Management",
+      "level": 100,
+      "expected": [
+        130145.51755611999,
+        100.37870600000001,
+        0.33992403853799996
+      ]
+    },
+    {
+      "category": "Documentation: DAO & Community",
+      "level": 100,
+      "expected": [
+        66241.69659613396,
+        51.090932,
+        0.173015140662506
+      ]
+    },
+    {
+      "category": "Documentation: DAO & Community",
+      "level": 100,
+      "expected": [
+        66241.69659613396,
+        51.090932,
+        0.173015140662506
+      ]
+    },
+    {
+      "category": "Documentation: DAO & Community",
+      "level": 66,
+      "expected": [
+        43719.51975344842,
+        33.72001512000001,
+        0.11418999283725398
+      ]
+    },
+    {
+      "category": "Documentation: DAO & Community",
+      "level": 66,
+      "expected": [
+        43719.51975344842,
+        33.72001512000001,
+        0.11418999283725398
+      ]
+    },
+    {
+      "category": "Documentation: DAO & Community",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Exploratory Committee",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Exploratory Committee",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Exploratory Committee",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Exploratory Committee",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Exploratory Committee",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Metrics: DAO (Track & Monitor)",
+      "level": 100,
+      "expected": [
+        64837.839071279996,
+        50.008164,
+        0.169348437972
+      ]
+    },
+    {
+      "category": "Moderate (Discord / Calls)",
+      "level": 100,
+      "expected": [
+        65635.85777370853,
+        50.623660301507535,
+        0.17143276438793967
+      ]
+    },
+    {
+      "category": "Moderate (Discord / Calls)",
+      "level": 33,
+      "expected": [
+        21659.833065323815,
+        16.705807899497486,
+        0.0565728122480201
+      ]
+    },
+    {
+      "category": "Moderate (Discord / Calls)",
+      "level": 66,
+      "expected": [
+        43319.66613064763,
+        33.41161579899497,
+        0.1131456244960402
+      ]
+    },
+    {
+      "category": "Partner Relationship Communications",
+      "level": 33,
+      "expected": [
+        34420.435437405606,
+        26.54781228000001,
+        0.08990193163644002
+      ]
+    },
+    {
+      "category": "Partner Relationship Communications",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Partner Relationship Communications",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Partner Relationship Communications",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Partner Relationship Communications",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Partner Relationship Communications",
+      "level": 66,
+      "expected": [
+        68840.87087481121,
+        53.09562456000002,
+        0.17980386327288003
+      ]
+    },
+    {
+      "category": "Product UAT DAO",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Product UAT DAO",
+      "level": 66,
+      "expected": [
+        36349.3888291374,
+        28.035576507552868,
+        0.09494011996118427
+      ]
+    },
+    {
+      "category": "Product UAT DAO",
+      "level": 33,
+      "expected": [
+        18174.6944145687,
+        14.017788253776434,
+        0.04747005998059214
+      ]
+    },
+    {
+      "category": "Product UAT DAO",
+      "level": 33,
+      "expected": [
+        18174.6944145687,
+        14.017788253776434,
+        0.04747005998059214
+      ]
+    },
+    {
+      "category": "Product UAT DAO",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Product UAT DAO",
+      "level": 100,
+      "expected": [
+        55074.831559299084,
+        42.47814622356495,
+        0.14384866660785495
+      ]
+    },
+    {
+      "category": "Product UAT DAO",
+      "level": 66,
+      "expected": [
+        36349.3888291374,
+        28.035576507552868,
+        0.09494011996118427
+      ]
+    },
+    {
+      "category": "Product UAT DAO",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Product UAT DAO",
+      "level": 33,
+      "expected": [
+        18174.6944145687,
+        14.017788253776434,
+        0.04747005998059214
+      ]
+    },
+    {
+      "category": "Product Updates - Code Pushes",
+      "level": 100,
+      "expected": [
+        334599.2639079172,
+        258.06990336909877,
+        0.8739320048450858
+      ]
+    },
+    {
+      "category": "Product Updates - Code Pushes",
+      "level": 100,
+      "expected": [
+        334599.2639079172,
+        258.06990336909877,
+        0.8739320048450858
+      ]
+    },
+    {
+      "category": "Product Updates - Code Pushes",
+      "level": 33,
+      "expected": [
+        110417.75708961267,
+        85.16306811180259,
+        0.2883975615988783
+      ]
+    },
+    {
+      "category": "Quality Control Quorum Committee",
+      "level": 33,
+      "expected": [
+        29629.9103852218,
+        22.8529734962406,
+        0.07738967110657895
+      ]
+    },
+    {
+      "category": "Quality Control Quorum Committee",
+      "level": 100,
+      "expected": [
+        89787.60722794484,
+        69.25143483709273,
+        0.23451415486842103
+      ]
+    },
+    {
+      "category": "Quality Control Quorum Committee",
+      "level": 100,
+      "expected": [
+        89787.60722794484,
+        69.25143483709273,
+        0.23451415486842103
+      ]
+    },
+    {
+      "category": "Quality Control Quorum Committee",
+      "level": 33,
+      "expected": [
+        29629.9103852218,
+        22.8529734962406,
+        0.07738967110657895
+      ]
+    },
+    {
+      "category": "Quality Control Quorum Committee",
+      "level": 100,
+      "expected": [
+        89787.60722794484,
+        69.25143483709273,
+        0.23451415486842103
+      ]
+    },
+    {
+      "category": "Quality Control Quorum Committee",
+      "level": 33,
+      "expected": [
+        29629.9103852218,
+        22.8529734962406,
+        0.07738967110657895
+      ]
+    },
+    {
+      "category": "Quality Control Quorum Committee",
+      "level": 100,
+      "expected": [
+        89787.60722794484,
+        69.25143483709273,
+        0.23451415486842103
+      ]
+    },
+    {
+      "category": "Quality Control Quorum Committee",
+      "level": 100,
+      "expected": [
+        89787.60722794484,
+        69.25143483709273,
+        0.23451415486842103
+      ]
+    },
+    {
+      "category": "Quality Control Quorum Committee",
+      "level": 66,
+      "expected": [
+        59259.8207704436,
+        45.7059469924812,
+        0.1547793422131579
+      ]
+    },
+    {
+      "category": "Quality Control Quorum Committee",
+      "level": 33,
+      "expected": [
+        29629.9103852218,
+        22.8529734962406,
+        0.07738967110657895
+      ]
+    },
+    {
+      "category": "Quality Control Quorum Committee",
+      "level": 100,
+      "expected": [
+        89787.60722794484,
+        69.25143483709273,
+        0.23451415486842103
+      ]
+    },
+    {
+      "category": "Research, Alpha, Tokens & NFTs",
+      "level": 100,
+      "expected": [
+        72271.52187736372,
+        55.74161894259818,
+        0.18876430052419935
+      ]
+    },
+    {
+      "category": "Research, Alpha, Tokens & NFTs",
+      "level": 33,
+      "expected": [
+        23849.602219530032,
+        18.394734251057404,
+        0.062292219172985795
+      ]
+    },
+    {
+      "category": "Research, Alpha, Tokens & NFTs",
+      "level": 66,
+      "expected": [
+        47699.204439060064,
+        36.78946850211481,
+        0.12458443834597159
+      ]
+    },
+    {
+      "category": "Research, Alpha, Tokens & NFTs",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Research, Alpha, Tokens & NFTs",
+      "level": 66,
+      "expected": [
+        47699.204439060064,
+        36.78946850211481,
+        0.12458443834597159
+      ]
+    },
+    {
+      "category": "Research, Alpha, Tokens & NFTs",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Research, Alpha, Tokens & NFTs",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Research, Alpha, Tokens & NFTs",
+      "level": 33,
+      "expected": [
+        23849.602219530032,
+        18.394734251057404,
+        0.062292219172985795
+      ]
+    },
+    {
+      "category": "Research, Alpha, Tokens & NFTs",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Research, Alpha, Tokens & NFTs",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Research, Alpha, Tokens & NFTs",
+      "level": 66,
+      "expected": [
+        47699.204439060064,
+        36.78946850211481,
+        0.12458443834597159
+      ]
+    },
+    {
+      "category": "Research, Alpha, Tokens & NFTs",
+      "level": 33,
+      "expected": [
+        23849.602219530032,
+        18.394734251057404,
+        0.062292219172985795
+      ]
+    },
+    {
+      "category": "Research, Alpha, Tokens & NFTs",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Research, Alpha, Tokens & NFTs",
+      "level": 66,
+      "expected": [
+        47699.204439060064,
+        36.78946850211481,
+        0.12458443834597159
+      ]
+    },
+    {
+      "category": "Research, Alpha, Tokens & NFTs",
+      "level": 100,
+      "expected": [
+        72271.52187736372,
+        55.74161894259818,
+        0.18876430052419935
+      ]
+    },
+    {
+      "category": "Research, Alpha, Tokens & NFTs",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Research, Alpha, Tokens & NFTs",
+      "level": 66,
+      "expected": [
+        47699.204439060064,
+        36.78946850211481,
+        0.12458443834597159
+      ]
+    },
+    {
+      "category": "Research, Alpha, Tokens & NFTs",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Research, Alpha, Tokens & NFTs",
+      "level": 33,
+      "expected": [
+        23849.602219530032,
+        18.394734251057404,
+        0.062292219172985795
+      ]
+    },
+    {
+      "category": "Research, Alpha, Tokens & NFTs",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Social Media (Twitter)",
+      "level": 100,
+      "expected": [
+        165366.44012006038,
+        127.543918429003,
+        0.43191674380966755
+      ]
+    },
+    {
+      "category": "Social Media (Twitter)",
+      "level": 66,
+      "expected": [
+        109141.85047923986,
+        84.178986163142,
+        0.2850650509143806
+      ]
+    },
+    {
+      "category": "Social Media (Twitter)",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Social Media (Twitter)",
+      "level": 33,
+      "expected": [
+        54570.92523961993,
+        42.089493081571,
+        0.1425325254571903
+      ]
+    },
+    {
+      "category": "Social Media (Twitter)",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Social Media (Twitter)",
+      "level": 66,
+      "expected": [
+        109141.85047923986,
+        84.178986163142,
+        0.2850650509143806
+      ]
+    },
+    {
+      "category": "Social Media (Twitter)",
+      "level": 33,
+      "expected": [
+        54570.92523961993,
+        42.089493081571,
+        0.1425325254571903
+      ]
+    },
+    {
+      "category": "Social Media (Twitter)",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Social Media (Twitter)",
+      "level": 33,
+      "expected": [
+        54570.92523961993,
+        42.089493081571,
+        0.1425325254571903
+      ]
+    },
+    {
+      "category": "Treasury Controller & Grape Emissions Execution Committee",
+      "level": 100,
+      "expected": [
+        178614.1514589696,
+        137.76162048,
+        0.46651813173504003
+      ]
+    },
+    {
+      "category": "Treasury Controller & Grape Emissions Execution Committee",
+      "level": 100,
+      "expected": [
+        178614.1514589696,
+        137.76162048,
+        0.46651813173504003
+      ]
+    }
+  ],
+  "merit": [
+    {
+      "category": "Excellence",
+      "level": 100,
+      "expected": [
+        252338.598901413,
+        89,
+        0
+      ]
+    },
+    {
+      "category": "Excellence",
+      "level": 33,
+      "expected": [
+        83271.73763746629,
+        29,
+        0
+      ]
+    },
+    {
+      "category": "Excellence",
+      "level": 66,
+      "expected": [
+        166543.47527493257,
+        59,
+        0
+      ]
+    },
+    {
+      "category": "Excellence",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Excellence",
+      "level": 100,
+      "expected": [
+        252338.598901413,
+        89,
+        0
+      ]
+    },
+    {
+      "category": "Excellence",
+      "level": 100,
+      "expected": [
+        252338.598901413,
+        89,
+        0
+      ]
+    },
+    {
+      "category": "Excellence",
+      "level": 33,
+      "expected": [
+        83271.73763746629,
+        29,
+        0
+      ]
+    },
+    {
+      "category": "Excellence",
+      "level": 66,
+      "expected": [
+        166543.47527493257,
+        59,
+        0
+      ]
+    },
+    {
+      "category": "Excellence",
+      "level": 66,
+      "expected": [
+        166543.47527493257,
+        59,
+        0
+      ]
+    },
+    {
+      "category": "Mentorship",
+      "level": 100,
+      "expected": [
+        395330.4716122137,
+        139,
+        0
+      ]
+    },
+    {
+      "category": "Mentorship",
+      "level": 100,
+      "expected": [
+        395330.4716122137,
+        139,
+        0
+      ]
+    },
+    {
+      "category": "Treasury Growth - Other / Protection",
+      "level": 66,
+      "expected": [
+        65648.34943810552,
+        23,
+        0
+      ]
+    },
+    {
+      "category": "Treasury Growth - Other / Protection",
+      "level": 100,
+      "expected": [
+        99467.1961183417,
+        35,
+        0
+      ]
+    },
+    {
+      "category": "Treasury Growth - Other / Protection",
+      "level": 100,
+      "expected": [
+        99467.1961183417,
+        35,
+        0
+      ]
+    },
+    {
+      "category": "Treasury Growth - Other / Protection",
+      "level": 33,
+      "expected": [
+        32824.17471905276,
+        12,
+        0
+      ]
+    },
+    {
+      "category": "Treasury Growth - Other / Protection",
+      "level": 33,
+      "expected": [
+        32824.17471905276,
+        12,
+        0
+      ]
+    },
+    {
+      "category": "Treasury Growth - Other / Protection",
+      "level": 33,
+      "expected": [
+        32824.17471905276,
+        12,
+        0
+      ]
+    },
+    {
+      "category": "Treasury Growth - Other / Protection",
+      "level": 33,
+      "expected": [
+        32824.17471905276,
+        12,
+        0
+      ]
+    },
+    {
+      "category": "Tool Building",
+      "level": 100,
+      "expected": [
+        305405.51455020806,
+        108,
+        0
+      ]
+    },
+    {
+      "category": "Tool Building",
+      "level": 100,
+      "expected": [
+        305405.51455020806,
+        108,
+        0
+      ]
+    },
+    {
+      "category": "Tool Building",
+      "level": 100,
+      "expected": [
+        305405.51455020806,
+        108,
+        0
+      ]
+    },
+    {
+      "category": "Tool Building",
+      "level": 100,
+      "expected": [
+        305405.51455020806,
+        108,
+        0
+      ]
+    },
+    {
+      "category": "Tool Usage",
+      "level": 66,
+      "expected": [
+        60258.22431040672,
+        21,
+        0
+      ]
+    },
+    {
+      "category": "Tool Usage",
+      "level": 100,
+      "expected": [
+        91300.33986425259,
+        32,
+        0
+      ]
+    },
+    {
+      "category": "Tool Usage",
+      "level": 100,
+      "expected": [
+        91300.33986425259,
+        32,
+        0
+      ]
+    },
+    {
+      "category": "Tool Usage",
+      "level": 100,
+      "expected": [
+        91300.33986425259,
+        32,
+        0
+      ]
+    },
+    {
+      "category": "Tool Usage",
+      "level": 100,
+      "expected": [
+        91300.33986425259,
+        32,
+        0
+      ]
+    },
+    {
+      "category": "Tool Usage",
+      "level": 100,
+      "expected": [
+        91300.33986425259,
+        32,
+        0
+      ]
+    },
+    {
+      "category": "Tool Usage",
+      "level": 100,
+      "expected": [
+        91300.33986425259,
+        32,
+        0
+      ]
+    },
+    {
+      "category": "Research",
+      "level": 100,
+      "expected": [
+        306721.9176301658,
+        108,
+        0
+      ]
+    },
+    {
+      "category": "Research",
+      "level": 100,
+      "expected": [
+        306721.9176301658,
+        108,
+        0
+      ]
+    },
+    {
+      "category": "Research",
+      "level": 66,
+      "expected": [
+        202436.46563590944,
+        71,
+        0
+      ]
+    },
+    {
+      "category": "Tool Building",
+      "level": 66,
+      "expected": [
+        201567.6396031373,
+        71,
+        0
+      ]
+    },
+    {
+      "category": "Research",
+      "level": 33,
+      "expected": [
+        101218.23281795472,
+        36,
+        0
+      ]
+    },
+    {
+      "category": "Research",
+      "level": 66,
+      "expected": [
+        202436.46563590944,
+        71,
+        0
+      ]
+    },
+    {
+      "category": "Research",
+      "level": 33,
+      "expected": [
+        101218.23281795472,
+        36,
+        0
+      ]
+    },
+    {
+      "category": "Research",
+      "level": 33,
+      "expected": [
+        101218.23281795472,
+        36,
+        0
+      ]
+    },
+    {
+      "category": "Tool Usage",
+      "level": 100,
+      "expected": [
+        91300.33986425259,
+        32,
+        0
+      ]
+    },
+    {
+      "category": "Research",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Research",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Research",
+      "level": 33,
+      "expected": [
+        101218.23281795472,
+        36,
+        0
+      ]
+    },
+    {
+      "category": "Research",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Research",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Research",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Tool Usage",
+      "level": 100,
+      "expected": [
+        91300.33986425259,
+        32,
+        0
+      ]
+    },
+    {
+      "category": "DAO DOER",
+      "level": 100,
+      "expected": [
+        112521.73111728897,
+        40,
+        0
+      ]
+    },
+    {
+      "category": "Consistency",
+      "level": 100,
+      "expected": [
+        115518.64430227024,
+        41,
+        0
+      ]
+    },
+    {
+      "category": "DAO DOER",
+      "level": 100,
+      "expected": [
+        112521.73111728897,
+        40,
+        0
+      ]
+    },
+    {
+      "category": "Consistency",
+      "level": 100,
+      "expected": [
+        115518.64430227024,
+        41,
+        0
+      ]
+    },
+    {
+      "category": "DAO DOER",
+      "level": 100,
+      "expected": [
+        112521.73111728897,
+        40,
+        0
+      ]
+    },
+    {
+      "category": "Consistency",
+      "level": 100,
+      "expected": [
+        115518.64430227024,
+        41,
+        0
+      ]
+    },
+    {
+      "category": "DAO DOER",
+      "level": 100,
+      "expected": [
+        112521.73111728897,
+        40,
+        0
+      ]
+    },
+    {
+      "category": "Consistency",
+      "level": 100,
+      "expected": [
+        115518.64430227024,
+        41,
+        0
+      ]
+    },
+    {
+      "category": "DAO DOER",
+      "level": 100,
+      "expected": [
+        112521.73111728897,
+        40,
+        0
+      ]
+    },
+    {
+      "category": "Consistency",
+      "level": 100,
+      "expected": [
+        115518.64430227024,
+        41,
+        0
+      ]
+    },
+    {
+      "category": "DAO DOER",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Consistency",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "DAO DOER",
+      "level": 100,
+      "expected": [
+        112521.73111728897,
+        40,
+        0
+      ]
+    },
+    {
+      "category": "Consistency",
+      "level": 100,
+      "expected": [
+        115518.64430227024,
+        41,
+        0
+      ]
+    },
+    {
+      "category": "DAO DOER",
+      "level": 100,
+      "expected": [
+        112521.73111728897,
+        40,
+        0
+      ]
+    },
+    {
+      "category": "Consistency",
+      "level": 100,
+      "expected": [
+        115518.64430227024,
+        41,
+        0
+      ]
+    },
+    {
+      "category": "DAO DOER",
+      "level": 100,
+      "expected": [
+        112521.73111728897,
+        40,
+        0
+      ]
+    },
+    {
+      "category": "Consistency",
+      "level": 100,
+      "expected": [
+        115518.64430227024,
+        41,
+        0
+      ]
+    },
+    {
+      "category": "DAO DOER",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Consistency",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "DAO DOER",
+      "level": 100,
+      "expected": [
+        112521.73111728897,
+        40,
+        0
+      ]
+    },
+    {
+      "category": "Consistency",
+      "level": 100,
+      "expected": [
+        115518.64430227024,
+        41,
+        0
+      ]
+    },
+    {
+      "category": "DAO DOER",
+      "level": 33,
+      "expected": [
+        37132.171268705366,
+        13,
+        0
+      ]
+    },
+    {
+      "category": "Consistency",
+      "level": 33,
+      "expected": [
+        38121.152619749184,
+        13,
+        0
+      ]
+    },
+    {
+      "category": "DAO DOER",
+      "level": 100,
+      "expected": [
+        112521.73111728897,
+        40,
+        0
+      ]
+    },
+    {
+      "category": "Consistency",
+      "level": 100,
+      "expected": [
+        115518.64430227024,
+        41,
+        0
+      ]
+    },
+    {
+      "category": "DAO DOER",
+      "level": 33,
+      "expected": [
+        37132.171268705366,
+        13,
+        0
+      ]
+    },
+    {
+      "category": "Consistency",
+      "level": 33,
+      "expected": [
+        38121.152619749184,
+        13,
+        0
+      ]
+    },
+    {
+      "category": "DAO DOER",
+      "level": 100,
+      "expected": [
+        112521.73111728897,
+        40,
+        0
+      ]
+    },
+    {
+      "category": "Consistency",
+      "level": 100,
+      "expected": [
+        115518.64430227024,
+        41,
+        0
+      ]
+    },
+    {
+      "category": "DAO DOER",
+      "level": 33,
+      "expected": [
+        37132.171268705366,
+        13,
+        0
+      ]
+    },
+    {
+      "category": "Consistency",
+      "level": 33,
+      "expected": [
+        38121.152619749184,
+        13,
+        0
+      ]
+    },
+    {
+      "category": "DAO DOER",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Consistency",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "DAO DOER",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Consistency",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "DAO DOER",
+      "level": 33,
+      "expected": [
+        37132.171268705366,
+        13,
+        0
+      ]
+    },
+    {
+      "category": "Consistency",
+      "level": 33,
+      "expected": [
+        38121.152619749184,
+        13,
+        0
+      ]
+    },
+    {
+      "category": "Brand Recognition",
+      "level": 33,
+      "expected": [
+        39364.60200375182,
+        14,
+        0
+      ]
+    },
+    {
+      "category": "Brand Recognition",
+      "level": 33,
+      "expected": [
+        39364.60200375182,
+        14,
+        0
+      ]
+    },
+    {
+      "category": "Brand Recognition",
+      "level": 33,
+      "expected": [
+        39364.60200375182,
+        14,
+        0
+      ]
+    },
+    {
+      "category": "Brand Recognition",
+      "level": 33,
+      "expected": [
+        39364.60200375182,
+        14,
+        0
+      ]
+    },
+    {
+      "category": "Brand Recognition",
+      "level": 33,
+      "expected": [
+        39364.60200375182,
+        14,
+        0
+      ]
+    },
+    {
+      "category": "Opportunity Creation",
+      "level": 66,
+      "expected": [
+        275874.1746,
+        97,
+        0
+      ]
+    },
+    {
+      "category": "Opportunity Creation",
+      "level": 66,
+      "expected": [
+        275874.1746,
+        97,
+        0
+      ]
+    },
+    {
+      "category": "Opportunity Creation",
+      "level": 66,
+      "expected": [
+        275874.1746,
+        97,
+        0
+      ]
+    },
+    {
+      "category": "Community Growth + Active Members",
+      "level": 100,
+      "expected": [
+        131776.8238707379,
+        46,
+        0
+      ]
+    },
+    {
+      "category": "Community Growth + Active Members",
+      "level": 100,
+      "expected": [
+        131776.8238707379,
+        46,
+        0
+      ]
+    },
+    {
+      "category": "Community Growth + Active Members",
+      "level": 100,
+      "expected": [
+        131776.8238707379,
+        46,
+        0
+      ]
+    },
+    {
+      "category": "Community Growth + Active Members",
+      "level": 100,
+      "expected": [
+        131776.8238707379,
+        46,
+        0
+      ]
+    },
+    {
+      "category": "Community Growth + Active Members",
+      "level": 100,
+      "expected": [
+        131776.8238707379,
+        46,
+        0
+      ]
+    },
+    {
+      "category": "Community Growth + Active Members",
+      "level": 100,
+      "expected": [
+        131776.8238707379,
+        46,
+        0
+      ]
+    },
+    {
+      "category": "Brand Recognition",
+      "level": 33,
+      "expected": [
+        39364.60200375182,
+        14,
+        0
+      ]
+    },
+    {
+      "category": "Brand Recognition",
+      "level": 66,
+      "expected": [
+        78729.20400750363,
+        28,
+        0
+      ]
+    },
+    {
+      "category": "Brand Recognition",
+      "level": 66,
+      "expected": [
+        78729.20400750363,
+        28,
+        0
+      ]
+    },
+    {
+      "category": "Brand Recognition",
+      "level": 33,
+      "expected": [
+        39364.60200375182,
+        14,
+        0
+      ]
+    },
+    {
+      "category": "Brand Recognition",
+      "level": 33,
+      "expected": [
+        39364.60200375182,
+        14,
+        0
+      ]
+    },
+    {
+      "category": "Brand Recognition",
+      "level": 33,
+      "expected": [
+        39364.60200375182,
+        14,
+        0
+      ]
+    },
+    {
+      "category": "Brand Recognition",
+      "level": 33,
+      "expected": [
+        39364.60200375182,
+        14,
+        0
+      ]
+    },
+    {
+      "category": "Brand Recognition",
+      "level": 33,
+      "expected": [
+        39364.60200375182,
+        14,
+        0
+      ]
+    },
+    {
+      "category": "Brand Recognition",
+      "level": 33,
+      "expected": [
+        39364.60200375182,
+        14,
+        0
+      ]
+    },
+    {
+      "category": "Brand Recognition",
+      "level": 66,
+      "expected": [
+        78729.20400750363,
+        28,
+        0
+      ]
+    },
+    {
+      "category": "Brand Recognition",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Community Growth + Active Members",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Community Growth + Active Members",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Community Growth + Active Members",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Community Growth + Active Members",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "Brand Recognition",
+      "level": 33,
+      "expected": [
+        39364.60200375182,
+        14,
+        0
+      ]
+    },
+    {
+      "category": "Brand Recognition",
+      "level": 33,
+      "expected": [
+        39364.60200375182,
+        14,
+        0
+      ]
+    },
+    {
+      "category": "Brand Recognition",
+      "level": 33,
+      "expected": [
+        39364.60200375182,
+        14,
+        0
+      ]
+    },
+    {
+      "category": "Brand Recognition",
+      "level": 33,
+      "expected": [
+        39364.60200375182,
+        14,
+        0
+      ]
+    },
+    {
+      "category": "Brand Recognition",
+      "level": 33,
+      "expected": [
+        39364.60200375182,
+        14,
+        0
+      ]
+    }
+  ]
+}

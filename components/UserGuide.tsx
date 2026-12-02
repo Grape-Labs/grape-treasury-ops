@@ -12,16 +12,25 @@ import {
   ShieldCheck,
   Download,
   CircleHelp,
+  Upload,
+  Users,
+  ListChecks,
+  Copy,
 } from "lucide-react";
-export type GuideDestination = "overview" | "wallets" | "assets" | "settings";
-const steps: {
+import type { RewardStep } from "@/lib/rewards";
+export type GuideDestination =
+  "overview" | "wallets" | "assets" | "settings" | "rewards";
+export type GuideTutorial = "treasury" | "rewards";
+type GuideStep = {
   title: string;
   lead: string;
   instructions: string[];
   destination: GuideDestination;
+  rewardStep?: RewardStep;
   action: string;
   icon: typeof Wallet;
-}[] = [
+};
+const treasurySteps: GuideStep[] = [
   {
     title: "Start with the treasury overview",
     lead: "Your workspace starts with the 16 public accounts from the original Grape treasury tracker. Connect and verify an eligible DAO wallet before entering the workspace.",
@@ -83,7 +92,91 @@ const steps: {
     icon: FileText,
   },
 ];
-const articles = [
+const rewardSteps: GuideStep[] = [
+  {
+    title: "Import your existing reward workbook",
+    lead: "Bring the complete GRIPv2 or GRIPv3 sheet into a browser-local reward draft without copying rows or rearranging columns.",
+    instructions: [
+      "Open DAO calls & rewards → Import Google Sheet / Excel. Paste a Google Sheets link or select the October, September or December shortcut, then choose Preview sheet.",
+      "For a private sheet, use File → Download → Microsoft Excel (.xlsx) in Google Sheets, then Upload .xlsx here. Import the whole workbook, not a single-tab CSV.",
+      "Review member wallets, score counts, category pools and the five reconciled reward totals. Accept the source scores and choose Back up current draft & import workbook. The existing draft downloads as JSON before replacement.",
+      "Import opens 2. Set levels with the original scores visible. Saved source payouts remain authoritative until you enable level editing.",
+    ],
+    destination: "rewards",
+    rewardStep: "call",
+    action: "Open workbook importer",
+    icon: Upload,
+  },
+  {
+    title: "Prepare members and record the call",
+    lead: "Keep the member directory, attendance and discussion notes with the reward period you are reviewing.",
+    instructions: [
+      "Open 1. Members & calls. Add any missing member names and Solana wallets; imported members are already listed.",
+      "Choose Add call, enter its title and date, check attendees and record a recap. Use dated notes or work links as evidence when scoring contributions.",
+      "Attendance is evidence only in this workflow. Call attendance, raffles and proposal-voting participation rewards are a separate program and are not calculated by checking a name here.",
+      "Check the reward period. Performance proposals and quarterly Merit proposals can have separate periods in the proposal step.",
+    ],
+    destination: "rewards",
+    rewardStep: "call",
+    action: "Open members & calls",
+    icon: Users,
+  },
+  {
+    title: "Assign and review Level 0–3",
+    lead: "During the DAO call, agree what each person delivered for each task. The DAO chooses the level; the app calculates the rewards.",
+    instructions: [
+      "Open 2. Set levels. Select WORK / Performance for GRIP GRAPE, GUBA USDC and SOL, or MERIT for GRAPE Merit and GUBA Merit. Filter by member or task to focus the discussion.",
+      "Imported scores start locked. Choose Back up & enable level editing to download a backup and recalculate with the workbook’s GRIPv2 or GRIPv3 profile.",
+      "Add a scoring row or edit its member and task, then use the dropdown: Level 0 = 0%, Level 1 = 33%, Level 2 = 66%, Level 3 = 100%. One Performance score drives all three Performance token rewards.",
+      "Use Define level criteria for a task to record agreed expectations. Starter descriptions are review cues, not adopted DAO thresholds. Add evidence and mark the row Reviewed, or mark the shown evidenced rows together.",
+      "Level changes update shared-task rewards immediately and reset that row’s review status. Row amounts are before caps; the totals above include member caps. Undo last edit restores the preceding edit. Repeated source member/task rows are flagged and retained for review.",
+    ],
+    destination: "rewards",
+    rewardStep: "review",
+    action: "Open level-setting table",
+    icon: ListChecks,
+  },
+  {
+    title: "Check pools, profiles and member caps",
+    lead: "Review the applicable period’s policy before treating the calculated rewards as a proposal.",
+    instructions: [
+      "Open 3. Pools & policy. Verify the calculation profile, Performance period budgets, monthly Merit budgets and number of Merit months.",
+      "Check category token weights and member caps. The October proposal preset applies a separate 25% member cap to GRIP GRAPE, GUBA USDC and GUBA SOL, and period-specific Merit cap formulas; do not assume that preset governs every historical period.",
+      "GRIPv3 uses single/shared-task caps. GRIPv2 uses its legacy denominators and whole-unit GRAPE/USDC rounding. USDC/SOL task weights can differ from GRAPE weights. How the formulas work explains the selected profile.",
+      "Changing calculation inputs in imported-payout mode invalidates its snapshot. Reimport to restore original payouts, or enable level editing to recalculate with the selected profile. Reconfirm policy in Allocation review after edits.",
+    ],
+    destination: "rewards",
+    rewardStep: "policy",
+    action: "Review pools & policy",
+    icon: Settings2,
+  },
+  {
+    title: "Prepare proposals and batch grants",
+    lead: "Use the historical proposal template for the reward stream, then copy the matching wallet and amount lists into governance.so.",
+    instructions: [
+      "Open 4. Proposal. Resolve missing evidence, pending reviews, invalid or duplicate rewarded wallets and budget overruns, then confirm the period, budgets, weights and member caps.",
+      "In Reward program / payout stream, select GRIP Performance, GUBA Performance/SOL, GRAPE Merit or GUBA Merit. Check its proposal period, prior proposal link, policy notes and preview. Export the stream proposal or copy its text.",
+      "GUBA Performance uses one proposal covering both USDC and SOL. Select each token stream separately to copy or download its batch. Each line is wallet,amount with no header, names or extra columns; zero recipients are omitted.",
+      "Combined token lists are custom exports, with no historical proposal template. Use separate streams or a combined list for a token, so the same rewards are not included twice.",
+      "Before submission, compare governance.so’s decoded instructions, recipient counts and token totals with the proposal and batch files. Exports do not create or execute transactions. Use Backup to preserve the draft; Back up & start new cycle retains members and starts a fresh scoring period.",
+    ],
+    destination: "rewards",
+    rewardStep: "proposal",
+    action: "Open proposals & batches",
+    icon: FileText,
+  },
+];
+type GuideArticle = {
+  id: string;
+  title: string;
+  icon: typeof Wallet;
+  summary: string;
+  paragraphs: string[];
+  destination: GuideDestination;
+  rewardStep?: RewardStep;
+  action: string;
+};
+const articles: GuideArticle[] = [
   {
     id: "accounts",
     title: "Managing a watchlist",
@@ -189,6 +282,105 @@ articles.push({
   destination: "assets",
   action: "Review asset holdings",
 });
+articles.push(
+  {
+    id: "reward-import",
+    title: "Importing GRIPv2 / GRIPv3 sheets",
+    icon: Upload,
+    summary:
+      "Import the full Google Sheet or its unchanged Excel download, with a preview and backup.",
+    paragraphs: [
+      "DAO calls & rewards → Import Google Sheet / Excel accepts a Google Sheets link; a gid selects a view in Google, but this importer reads the complete workbook. Shortcuts select the three supplied workbooks. A private sheet can be downloaded as Microsoft Excel (.xlsx) and uploaded unchanged. No row-by-row re-entry or sharing change is needed. The app does not inherit this chat’s Google Drive connection.",
+      "Preview imports member names/wallets, named Performance and Merit score rows, task pools, period/months, budgets, caps and final member payouts for GRIP GRAPE, GUBA USDC, GUBA SOL, GRAPE Merit and GUBA Merit. It checks these against all five EMISSIONS RESULTS reward totals and reports conflicts or unrecognized rows. Boosts, recurring payments and proposal rent outside those reward columns are excluded.",
+      "Accept the source scores once, then apply the import. The current draft is backed up as JSON before replacement. Original saved payouts stay authoritative until Back up & enable level editing is selected. Formula errors or missing calculated values in required cells need resolution in the source workbook; let Google Sheets calculate and download it again.",
+      "Use the whole .xlsx workbook, up to 12 MB. A single-tab CSV is not a reward workbook. Rewards Backup/Import backup uses the app’s JSON format; watchlist JSON and treasury history JSON are different formats. Imports do not write back to the source sheet or keep it synchronized.",
+    ],
+    destination: "rewards",
+    rewardStep: "call",
+    action: "Open workbook importer",
+  },
+  {
+    id: "reward-levels",
+    title: "Allocating performance and Merit levels",
+    icon: ListChecks,
+    summary:
+      "Assign a member, task and Level 0–3 with evidence during the DAO call.",
+    paragraphs: [
+      "2. Set levels is the scoring table. WORK / Performance jointly allocates GRIP GRAPE, GUBA USDC and SOL; MERIT separately allocates GRAPE Merit and GUBA Merit. Use the member/task filters, then add a row or edit its assignment and level. The score mapping is Level 0 = 0%, Level 1 = 33%, Level 2 = 66% and Level 3 = 100%.",
+      "The DAO determines the level against agreed work and evidence. Starter cues suggest no credited contribution, limited delivery, substantial delivery or full delivery, but they are not adopted DAO policy. Define level criteria for a task records the actual expectations for each level. Saved task criteria appear beside the score and in proposal evidence.",
+      "A score is a weighting input, not a fixed percentage of a wallet’s final reward. In GRIPv3, a sole Level 2 contributor gets 66% of a task pool with a 100% single cap, but two Level 2 contributors share 50% each under a 100% shared cap. The profile, task caps, other members’ scores and member caps all affect the result.",
+      "Changing a score immediately recalculates shared-task rewards and resets that row’s Reviewed status. Evidence edits also reset review, and task-criteria edits reset review for that task. Add work evidence or dated call notes before marking reviewed. Mark shown evidenced rows reviewed applies only to the currently filtered rows with evidence. Undo last edit restores the preceding edit.",
+      "Imported scores are locked while original payouts are preserved. Back up & enable level editing downloads a backup and enables the source workbook’s formula profile. The imported level is shown when a score differs. Repeated source member/task rows are retained and flagged; the app prevents newly assigning a second row to an existing member/task pair. Review or remove a repeated row deliberately, since row counts can affect allocations.",
+    ],
+    destination: "rewards",
+    rewardStep: "review",
+    action: "Set and review levels",
+  },
+  {
+    id: "reward-policy",
+    title: "Reward formulas, budgets and caps",
+    icon: Settings2,
+    summary:
+      "Understand profile differences, separate token pools and original-payout mode.",
+    paragraphs: [
+      "3. Pools & policy holds Performance budgets for the whole period and monthly Merit budgets multiplied by Merit months. Token weights are fractions from 0 to 1; imported USDC/SOL task weights can differ from GRAPE. GRIP GRAPE, GUBA USDC and GUBA SOL member caps apply separately after task aggregation in app calculation mode. Merit has separate GRAPE and USDC caps.",
+      "GRIPv3 Performance uses task pool × single cap × score for one active contributor, and task pool × shared cap × individual score / combined active scores for shared tasks. Level 0 rows are excluded from active counts. No active contributors means no reward. Unallocated funds stay undistributed.",
+      "GRIPv2 Performance uses the active count for the sole-positive GRAPE branch, but all category rows for the sole-positive USDC/SOL branch. Otherwise it distributes proportionally by score. GRAPE and USDC round per row to whole units; SOL does not. Merit’s sole-positive branch counts all category rows; GRIPv2 rounds GRAPE and USDC per row, while GRIPv3 rounds Merit USDC only. How the formulas work describes the current profile.",
+      "Apply October proposal cap policy sets 25% caps for each Performance token and the October workbook’s Merit cap formulas. Caps are fixed amounts: reapply after a budget change, or enter the caps actually approved for your period. Proposal policy notes flag differences from the historical precedent rather than silently replacing your settings.",
+      "Original-payout mode preserves the workbook’s saved final member allocations, including its rounding and caps. Editing evidence, attendance, wallets or descriptive task criteria does not change those source amounts. Changing calculation inputs invalidates that snapshot and blocks a ready proposal until reimport or a switch to live calculation. Original-payout totals and calculated row estimates are kept distinct.",
+    ],
+    destination: "rewards",
+    rewardStep: "policy",
+    action: "Inspect reward policy",
+  },
+  {
+    id: "reward-proposals",
+    title: "Choosing the reward proposal template",
+    icon: FileText,
+    summary:
+      "GRIP Performance, GUBA Performance with SOL, GRAPE Merit and GUBA Merit.",
+    paragraphs: [
+      "4. Proposal provides four templates based on the completed governance.so proposals reviewed for October Performance and Q3 2026 Merit. GRIP Performance distributes GRAPE for work; GUBA Performance covers USDC and SOL incentives in one proposal; GRAPE Merit and GUBA Merit are separate quarterly awards. GRIP is not the label for a combined cross-program token export.",
+      "Select Reward program / payout stream and check Proposal reward period. Performance and Merit periods are separately editable. Imported workbooks infer these from their score tabs and workbook year. Templates use current draft figures and contain a summary, abstract, applied methodology, budget/distribution/productivity, pool allocations, recipient wallets, evidence, YES/NO authorization wording and references to the prior proposal and relevant source material.",
+      "Use the preview, Download template draft, Export [stream] proposal, Copy proposal text or Copy proposal title. Ready exports require reviewed evidence, valid distinct rewarded wallets, a funded allocation, no budget overrun, valid calculation inputs and policy confirmation. Export allocation summary is a separate cross-stream report, not a replacement for the selected proposal template.",
+      "Historical payout numbers are not reused. Legacy GRIPv2 rationale is labelled historical, and imported source payouts are preserved until you explicitly enable recalculation. The proposal does not assert that governance instructions exist or match; compare the actual decoded instructions before submission.",
+    ],
+    destination: "rewards",
+    rewardStep: "proposal",
+    action: "Choose a proposal template",
+  },
+  {
+    id: "reward-batches",
+    title: "Batch transfers, grants and governance.so",
+    icon: Copy,
+    summary:
+      "Copy plain wallet,amount rows for the selected reward stream and token.",
+    paragraphs: [
+      "In Reward proposals & batch transfers / grants, choose the reward stream and token, then Copy [stream] batch or Download batch CSV. Each line contains a Solana wallet, a comma and its amount. There is no header, member name, token symbol or extra column. Zero recipients are omitted. These are batch recipient lists for governance.so, not the multi-column Allocation CSV report.",
+      "A GUBA Performance proposal authorizes USDC and SOL allocations together, but each token needs its own recipient list: select GUBA Performance — USDC, then GUBA SOL incentive — SOL. GRIP Performance GRAPE, GRAPE Merit GRAPE and GUBA Merit USDC each have their own stream. Custom combined token lists add Performance and Merit for that token and have no historical proposal template. Use either separate streams or a combined list to avoid including the same rewards twice.",
+      "Proposal recipient rows and totals use the same amounts as the batch exports: six decimal places for GRAPE/USDC and nine for SOL, with trailing zeros removed. Before submission, compare governance.so’s decoded instructions, recipient counts and token totals against the proposal and batches. Historical proposal text and displayed executable totals can differ.",
+      "Exports prepare a draft decision and recipient lists. They do not submit a proposal, request a spending signature, or execute transfers or grants. Attendance, raffles and proposal-voting participation rewards remain a separate program.",
+    ],
+    destination: "rewards",
+    rewardStep: "proposal",
+    action: "Open batch exports",
+  },
+  {
+    id: "reward-drafts",
+    title: "Reward drafts, calls and backups",
+    icon: Download,
+    summary:
+      "Keep call notes and scoring work portable between periods and browsers.",
+    paragraphs: [
+      "Rewards save as you edit in this browser. Use Backup for the rewards JSON draft and Import backup to restore that format on another device. Browser-local drafts are not shared live with other DAO members. If browser storage is unavailable or full, download a backup before leaving.",
+      "Back up & start new cycle downloads the current draft and starts a fresh cycle with the member directory retained. Scores, calls, pools and policy need to be established for the new cycle. Reimporting a workbook replaces the current reward draft after downloading a backup.",
+      "1. Members & calls stores dated attendance and recaps to support contribution review. Checking attendance does not allocate participation rewards. Wallets can be completed later, but every rewarded member needs a valid distinct wallet before a ready export. Source wallet conflicts reported during import should be resolved in the source workbook.",
+    ],
+    destination: "rewards",
+    rewardStep: "call",
+    action: "Manage reward drafts",
+  },
+);
 const faqs = [
   {
     question: "Why do I see a snapshot when I open the app?",
@@ -221,12 +413,48 @@ const faqs = [
       "Export the JSON watchlist from Settings and send the file to the other member. They can import and merge or replace their browser’s list. They will use their own RPC settings and refresh their own balances. This does not grant access to funds or synchronize future edits.",
   },
 ];
+faqs.push(
+  {
+    question: "Why can’t I change an imported level?",
+    answer:
+      "Original-payout mode keeps imported scores locked. Open DAO calls & rewards → 2. Set levels → Back up & enable level editing. This downloads a backup and enables the source workbook’s GRIPv2 or GRIPv3 calculation rules. Changing a level then recalculates the task and marks the row unreviewed.",
+  },
+  {
+    question: "How do we decide whether someone gets Level 1, 2 or 3?",
+    answer:
+      "The DAO assigns the level against the agreed task and evidence during review. Use Define level criteria for a task to record what each level means. The app’s starter cues are suggestions, not adopted thresholds. Levels map to 0%, 33%, 66% and 100%; the app does not infer a score from attendance or automatically judge delivery.",
+  },
+  {
+    question: "Why did someone else’s reward change when I changed a level?",
+    answer:
+      "Members sharing a task share its pool by score under the selected profile. Changing a contributor’s level changes the denominator and can change everyone’s task reward. A Level 0 row can also affect legacy or Merit count-based branches. Row amounts are before member caps; all-member totals include caps.",
+  },
+  {
+    question: "Why is a reward proposal or batch export disabled?",
+    answer:
+      "Check the review items in 4. Proposal: reward period, accepted policy, reviewed evidence, funded allocations, valid distinct wallets, budget overruns and import reconciliation issues. Calculation changes in original-payout mode invalidate its saved payouts. Reimport or enable recalculation, then review and reconfirm. A stream with no payable recipients has no ready proposal export.",
+  },
+  {
+    question: "Can I import a private Google Sheet without changing sharing?",
+    answer:
+      "Yes. In Google Sheets use File → Download → Microsoft Excel (.xlsx), then Upload .xlsx in the workbook importer. Use the complete unchanged workbook, up to 12 MB. Let Sheets calculate required formulas first. The application cannot use this chat’s Google Drive connection to read a private link.",
+  },
+  {
+    question: "Is the Allocation CSV the same as the governance.so batch list?",
+    answer:
+      "No. Allocation CSV is a multi-column report. Select a reward stream in the batch section to copy or download plain wallet,amount rows with no header. For GUBA Performance, export USDC and SOL separately even though both belong to one proposal.",
+  },
+);
 export default function UserGuide({
   onNavigate,
   step,
   onStep,
+  tutorial,
+  onTutorial,
 }: {
-  onNavigate: (destination: GuideDestination) => void;
+  onNavigate: (destination: GuideDestination, rewardStep?: RewardStep) => void;
+  tutorial: GuideTutorial;
+  onTutorial: (tutorial: GuideTutorial) => void;
   step: number;
   onStep: (step: number) => void;
 }) {
@@ -240,20 +468,22 @@ export default function UserGuide({
   const visibleFaqs = faqs.filter((f) =>
     `${f.question} ${f.answer}`.toLowerCase().includes(normalized),
   );
-  const active = steps[step];
+  const steps = tutorial === "rewards" ? rewardSteps : treasurySteps;
+  const activeStep = Math.min(Math.max(step, 0), steps.length - 1);
+  const active = steps[activeStep];
   const Icon = active.icon;
   return (
     <div className="user-guide">
       <div className="guide-search-row">
         <div>
           <BookOpen size={18} />
-          <span>Practical help for your treasury workspace</span>
+          <span>Practical help for treasury and DAO rewards</span>
         </div>
         <label className="search-box">
           <Search size={16} />
           <input
             aria-label="Search the user guide"
-            placeholder="Search wallet, report, RPC…"
+            placeholder="Search levels, sheets, proposals, RPC…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -266,10 +496,34 @@ export default function UserGuide({
         >
           <div className="tutorial-intro">
             <span className="small-badge">GETTING STARTED</span>
-            <h2 id="tutorial-title">Your first treasury review</h2>
+            <div
+              className="filter-tabs guide-tutorial-tracks"
+              role="group"
+              aria-label="Choose a tutorial"
+            >
+              <button
+                className={tutorial === "treasury" ? "selected" : ""}
+                aria-pressed={tutorial === "treasury"}
+                onClick={() => onTutorial("treasury")}
+              >
+                Treasury review
+              </button>
+              <button
+                className={tutorial === "rewards" ? "selected" : ""}
+                aria-pressed={tutorial === "rewards"}
+                onClick={() => onTutorial("rewards")}
+              >
+                DAO calls & rewards
+              </button>
+            </div>
+            <h2 id="tutorial-title">
+              {tutorial === "rewards"
+                ? "From DAO call to reward proposal"
+                : "Your first treasury review"}
+            </h2>
             <p>
-              Follow five steps at your own pace. Use the shortcuts to try each
-              task in the app.
+              Follow {steps.length} steps at your own pace. Use the shortcuts to
+              try each task in the app.
             </p>
           </div>
           <div className="tutorial-layout">
@@ -278,10 +532,10 @@ export default function UserGuide({
                 <button
                   key={s.title}
                   className={
-                    step === i ? "tutorial-step current" : "tutorial-step"
+                    activeStep === i ? "tutorial-step current" : "tutorial-step"
                   }
                   onClick={() => onStep(i)}
-                  aria-current={step === i ? "step" : undefined}
+                  aria-current={activeStep === i ? "step" : undefined}
                 >
                   <s.icon size={17} />
                   <span>{s.title}</span>
@@ -290,7 +544,7 @@ export default function UserGuide({
             </nav>
             <div className="tutorial-body">
               <div className="tutorial-step-meta">
-                STEP {step + 1} OF {steps.length}
+                STEP {activeStep + 1} OF {steps.length}
               </div>
               <h3>
                 <Icon size={20} />
@@ -304,24 +558,29 @@ export default function UserGuide({
               </ol>
               <button
                 className="button primary"
-                onClick={() => onNavigate(active.destination)}
+                onClick={() =>
+                  onNavigate(active.destination, active.rewardStep)
+                }
               >
                 {active.action}
               </button>
               <div className="tutorial-controls">
                 <button
                   className="text-button"
-                  disabled={step === 0}
-                  onClick={() => onStep(step - 1)}
+                  disabled={activeStep === 0}
+                  onClick={() => onStep(activeStep - 1)}
                 >
                   <ChevronLeft size={15} />
                   Previous
                 </button>
                 <span aria-live="polite">
-                  {step + 1} / {steps.length}
+                  {activeStep + 1} / {steps.length}
                 </span>
-                {step < steps.length - 1 ? (
-                  <button className="button" onClick={() => onStep(step + 1)}>
+                {activeStep < steps.length - 1 ? (
+                  <button
+                    className="button"
+                    onClick={() => onStep(activeStep + 1)}
+                  >
                     Next step
                   </button>
                 ) : (
@@ -359,7 +618,7 @@ export default function UserGuide({
             ))}
             <button
               className="button"
-              onClick={() => onNavigate(a.destination)}
+              onClick={() => onNavigate(a.destination, a.rewardStep)}
             >
               {a.action}
             </button>
@@ -387,7 +646,7 @@ export default function UserGuide({
         <div className="empty-state">
           <Search size={27} />
           <h3>No matching guide entries</h3>
-          <p>Try “RPC”, “wallet”, “PDF”, or “snapshot”.</p>
+          <p>Try “levels”, “import”, “batch”, “Merit”, “RPC”, or “snapshot”.</p>
           <button className="button" onClick={() => setQuery("")}>
             Clear search
           </button>
@@ -396,9 +655,10 @@ export default function UserGuide({
       <div className="guide-bottom-note">
         <ShieldCheck size={18} />
         <p>
-          Tracking and reporting are read-only. The app never asks for a seed
-          phrase, private key, or transaction approval. Membership login uses a
-          message signature that grants no spending permission.
+          Treasury reads and reward exports do not execute transactions. The app
+          never asks for a seed phrase, private key, or transaction approval.
+          Membership login uses a message signature that grants no spending
+          permission.
         </p>
       </div>
     </div>

@@ -1,0 +1,513 @@
+"use client";
+import { useMemo, useState } from "react";
+import { Plus, Trash2, RotateCcw } from "lucide-react";
+import {
+  calculateRewards,
+  type Contribution,
+  type RewardCycle,
+} from "@/lib/rewards";
+import { editContribution, REWARD_LEVELS } from "@/lib/reward-scoring";
+import {
+  importedSnapshotActive,
+  rewardFormulaProfile,
+} from "@/lib/reward-source";
+import { download } from "@/lib/treasury";
+const format = (n: number) =>
+  n.toLocaleString(undefined, { maximumFractionDigits: 9 });
+export default function RewardLevelReview({
+  cycle,
+  onChange,
+  onManageMembers,
+}: {
+  cycle: RewardCycle;
+  onChange: (cycle: RewardCycle) => void;
+  onManageMembers: () => void;
+}) {
+  const [track, setTrack] = useState<"performance" | "merit">("performance");
+  const [memberFilter, setMemberFilter] = useState("");
+  const [taskFilter, setTaskFilter] = useState("");
+  const [newMember, setNewMember] = useState("");
+  const [newTask, setNewTask] = useState("");
+  const [guidanceTask, setGuidanceTask] = useState("");
+  const [error, setError] = useState("");
+  const [undo, setUndo] = useState<RewardCycle | null>(null);
+  const categories = cycle.categories.filter((c) => c.track === track);
+  const visible = cycle.contributions.filter(
+    (row) =>
+      categories.some((cat) => cat.id === row.category) &&
+      (!memberFilter || row.member === memberFilter) &&
+      (!taskFilter || row.category === taskFilter),
+  );
+  const result = useMemo(() => calculateRewards(cycle), [cycle]);
+  const editing =
+    !cycle.sheetImport || cycle.sheetImport.mode === "recalculate";
+  const profile = rewardFormulaProfile(cycle).toUpperCase();
+  const rubric = categories.find((c) => c.id === guidanceTask) ?? categories[0];
+  const duplicates = new Set(
+    cycle.contributions
+      .filter((r, i, all) =>
+        all.some(
+          (other, j) =>
+            i !== j &&
+            r.member === other.member &&
+            r.category === other.category,
+        ),
+      )
+      .map((r) => r.id),
+  );
+  function save(next: RewardCycle) {
+    setUndo(cycle);
+    setError("");
+    onChange(next);
+  }
+  function edit(id: string, patch: Parameters<typeof editContribution>[2]) {
+    try {
+      save(editContribution(cycle, id, patch));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to update row.");
+    }
+  }
+  const markable = visible.filter((r) => !r.reviewed && r.evidence.trim());
+  return (
+    <section className="panel rewards-panel rewards-level-review">
+      <div className="rewards-section-title">
+        <div>
+          <h2>Set levels during the DAO call</h2>
+          <p>
+            Choose the member, task and performance level on each row. One
+            Performance score drives GRIP GRAPE, GUBA USDC and SOL; Merit is
+            reviewed separately.
+          </p>
+        </div>
+        <button className="button" onClick={onManageMembers}>
+          Manage members
+        </button>
+      </div>
+      <div className="filter-tabs">
+        {(["performance", "merit"] as const).map((t) => (
+          <button
+            key={t}
+            className={track === t ? "selected" : ""}
+            onClick={() => {
+              setTrack(t);
+              setTaskFilter("");
+              setNewTask("");
+              setGuidanceTask("");
+            }}
+          >
+            {t === "performance"
+              ? "WORK / Performance (GRIP + GUBA)"
+              : "MERIT (GRAPE + GUBA Merit)"}
+          </button>
+        ))}
+      </div>
+      <div className="rewards-level-key">
+        {REWARD_LEVELS.map((l) => (
+          <div key={l.value} className={`rewards-level-pill level-${l.value}`}>
+            <strong>{l.label}</strong>
+            <span>{l.cue}</span>
+          </div>
+        ))}
+      </div>
+      <p>
+        These are starter review cues, not adopted DAO criteria. Agree on the
+        task expectations and evidence, then assign the level together. A 66%
+        score is a weighting input; it is not always 66% of a member’s payout
+        when a task is shared.
+      </p>
+      {!editing ? (
+        <div className="rewards-issues">
+          <strong>Imported levels · original member payouts preserved</strong>
+          <p>
+            Levels are visible below. To change member/task assignments or
+            scores, start a level review using this workbook’s {profile} rules.
+            Existing source payouts remain in the backup; changed rows need
+            review again.
+          </p>
+          <button
+            className="button primary"
+            onClick={() => {
+              download(
+                "grape-rewards-before-level-review.json",
+                JSON.stringify(cycle, null, 2),
+              );
+              save({
+                ...cycle,
+                calculationProfile: rewardFormulaProfile(cycle),
+                sheetImport: { ...cycle.sheetImport!, mode: "recalculate" },
+                policyConfirmed: false,
+              });
+            }}
+          >
+            Back up & enable level editing ({profile})
+          </button>
+        </div>
+      ) : (
+        <p className="rewards-ready">
+          Live {profile} calculation · changing a level recalculates the task’s
+          shared rewards and member totals.
+        </p>
+      )}
+      <div className="rewards-totals">
+        {(["grape", "usdc", "sol"] as const).map((token) => (
+          <div key={token}>
+            <small>{token.toUpperCase()} · ALL MEMBERS, AFTER CAPS</small>
+            <strong>{format(result.allocated[token])}</strong>
+          </div>
+        ))}
+      </div>
+      <details className="rewards-task-guidance">
+        <summary>Define level criteria for a task</summary>
+        <p>
+          Write what Level 0–3 means for this task. Saved criteria appear with
+          its scoring rows and proposal evidence.
+        </p>
+        <label>
+          Task
+          <select
+            value={rubric?.id ?? ""}
+            onChange={(e) => setGuidanceTask(e.target.value)}
+          >
+            {categories.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {cat.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {rubric &&
+          REWARD_LEVELS.map((l) => (
+            <label key={l.value}>
+              {l.label} — agreed criteria
+              <textarea
+                rows={2}
+                placeholder={l.cue}
+                value={rubric.levelGuidance?.[l.value] ?? ""}
+                onChange={(e) =>
+                  save({
+                    ...cycle,
+                    categories: cycle.categories.map((cat) =>
+                      cat.id === rubric.id
+                        ? {
+                            ...cat,
+                            levelGuidance: {
+                              ...cat.levelGuidance,
+                              [l.value]: e.target.value,
+                            },
+                          }
+                        : cat,
+                    ),
+                    contributions: cycle.contributions.map((row) =>
+                      row.category === rubric.id
+                        ? { ...row, reviewed: false }
+                        : row,
+                    ),
+                    policyConfirmed: false,
+                  })
+                }
+              />
+            </label>
+          ))}
+      </details>
+      <form
+        className="rewards-add"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const task = newTask || categories[0]?.id;
+          if (!newMember || !task) return;
+          if (
+            cycle.contributions.some(
+              (r) => r.member === newMember && r.category === task,
+            )
+          ) {
+            setError(
+              "This member already has that task. Edit the existing row.",
+            );
+            return;
+          }
+          save({
+            ...cycle,
+            contributions: [
+              ...cycle.contributions,
+              {
+                id: crypto.randomUUID(),
+                member: newMember,
+                category: task,
+                level: 0,
+                evidence: "",
+                reviewed: false,
+              },
+            ],
+            policyConfirmed: false,
+          });
+        }}
+      >
+        <label>
+          Member
+          <select
+            required
+            disabled={!editing}
+            value={newMember}
+            onChange={(e) => setNewMember(e.target.value)}
+          >
+            <option value="">Select member</option>
+            {cycle.members.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Task
+          <select
+            disabled={!editing}
+            value={newTask || categories[0]?.id || ""}
+            onChange={(e) => setNewTask(e.target.value)}
+          >
+            {categories.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {cat.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="button primary" disabled={!editing || !newMember}>
+          <Plus size={16} /> Add scoring row
+        </button>
+      </form>
+      <div className="rewards-fields">
+        <label>
+          Filter by member
+          <select
+            value={memberFilter}
+            onChange={(e) => setMemberFilter(e.target.value)}
+          >
+            <option value="">All members</option>
+            {cycle.members.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Filter by task
+          <select
+            value={taskFilter}
+            onChange={(e) => setTaskFilter(e.target.value)}
+          >
+            <option value="">All tasks</option>
+            {categories.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {cat.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="rewards-section-title">
+        <p>
+          {visible.length} scoring rows ·{" "}
+          {visible.filter((r) => r.reviewed).length} reviewed ·{" "}
+          {visible.filter((r) => !r.reviewed).length} pending
+        </p>
+        <div className="rewards-actions">
+          <button
+            className="button"
+            disabled={!markable.length}
+            onClick={() =>
+              save({
+                ...cycle,
+                contributions: cycle.contributions.map((row) =>
+                  markable.some((r) => r.id === row.id)
+                    ? { ...row, reviewed: true }
+                    : row,
+                ),
+                policyConfirmed: false,
+              })
+            }
+          >
+            Mark shown evidenced rows reviewed ({markable.length})
+          </button>
+          <button
+            className="button"
+            disabled={!undo}
+            onClick={() => {
+              if (undo) {
+                onChange(undo);
+                setUndo(null);
+                setError("");
+              }
+            }}
+          >
+            <RotateCcw size={15} /> Undo last edit
+          </button>
+        </div>
+      </div>
+      {error && (
+        <p className="rewards-issues" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="rewards-table-wrap rewards-scoring-scroll">
+        <table className="rewards-scoring-table">
+          <thead>
+            <tr>
+              <th>Member</th>
+              <th>Task / category</th>
+              <th>Set level</th>
+              <th>GRAPE</th>
+              <th>USDC</th>
+              {track === "performance" && <th>SOL</th>}
+              <th>Evidence & review</th>
+              <th>Remove</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((row) => {
+              const cat = cycle.categories.find((c) => c.id === row.category)!;
+              const label = cycle.members.find(
+                (m) => m.id === row.member,
+              )!.name;
+              const amount = result.rows.find((r) => r.id === row.id)!.amount;
+              return (
+                <tr
+                  key={row.id}
+                  className={!row.reviewed ? "rewards-scoring-pending" : ""}
+                >
+                  <td>
+                    <select
+                      disabled={!editing}
+                      aria-label={`${label} member assignment`}
+                      value={row.member}
+                      onChange={(e) => edit(row.id, { member: e.target.value })}
+                    >
+                      {cycle.members.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </select>
+                    {duplicates.has(row.id) && (
+                      <small className="rewards-duplicate">
+                        Repeated member/task in source; review separately.
+                      </small>
+                    )}
+                  </td>
+                  <td>
+                    <select
+                      disabled={!editing}
+                      aria-label={`${label} task assignment`}
+                      value={row.category}
+                      onChange={(e) =>
+                        edit(row.id, { category: e.target.value })
+                      }
+                    >
+                      {categories.map((cat) => (
+                        <option key={cat.id} value={cat.id}>
+                          {cat.name}
+                        </option>
+                      ))}
+                    </select>
+                    <small>{cat.id}</small>
+                  </td>
+                  <td>
+                    <select
+                      className={`rewards-level-select level-${row.level}`}
+                      disabled={!editing}
+                      aria-label={`${label} ${cat.name} performance level`}
+                      value={row.level}
+                      onChange={(e) =>
+                        edit(row.id, { level: Number(e.target.value) })
+                      }
+                    >
+                      {REWARD_LEVELS.map((l) => (
+                        <option key={l.value} value={l.value}>
+                          {l.label}
+                        </option>
+                      ))}
+                    </select>
+                    {row.importedLevel !== undefined &&
+                      row.importedLevel !== row.level && (
+                        <small>
+                          Source:{" "}
+                          {
+                            REWARD_LEVELS.find(
+                              (l) => l.value === row.importedLevel,
+                            )?.label
+                          }
+                        </small>
+                      )}
+                    {cat.levelGuidance?.[row.level as 0 | 33 | 66 | 100] && (
+                      <small>
+                        {cat.levelGuidance[row.level as 0 | 33 | 66 | 100]}
+                      </small>
+                    )}
+                  </td>
+                  <td>{editing ? format(amount.grape) : "—"}</td>
+                  <td>{editing ? format(amount.usdc) : "—"}</td>
+                  {track === "performance" && (
+                    <td>{editing ? format(amount.sol) : "—"}</td>
+                  )}
+                  <td>
+                    <textarea
+                      rows={2}
+                      aria-label={`${label} ${cat.name} work evidence`}
+                      placeholder="Work delivered, links or dated call notes"
+                      value={row.evidence}
+                      onChange={(e) =>
+                        edit(row.id, { evidence: e.target.value })
+                      }
+                    />
+                    <label className="rewards-check">
+                      <input
+                        type="checkbox"
+                        checked={row.reviewed}
+                        disabled={!row.evidence.trim()}
+                        onChange={(e) =>
+                          edit(row.id, { reviewed: e.target.checked })
+                        }
+                      />{" "}
+                      {row.reviewed ? "Reviewed" : "Needs DAO review"}
+                    </label>
+                  </td>
+                  <td>
+                    <button
+                      className="icon-button"
+                      disabled={!editing}
+                      aria-label={`Remove ${label} ${cat.name} scoring row`}
+                      onClick={() =>
+                        save({
+                          ...cycle,
+                          contributions: cycle.contributions.filter(
+                            (r) => r.id !== row.id,
+                          ),
+                          policyConfirmed: false,
+                        })
+                      }
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {!visible.length && (
+        <p className="rewards-empty">
+          No scoring rows match. Add a member and task above to start assigning
+          levels.
+        </p>
+      )}
+      <small>
+        Row amounts are calculated task rewards before member caps. Totals above
+        include caps across all rows. In imported-payout mode, task amounts are
+        hidden because the original workbook’s final member payouts are
+        authoritative.
+      </small>
+    </section>
+  );
+}

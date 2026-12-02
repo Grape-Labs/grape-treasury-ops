@@ -1,0 +1,1799 @@
+{
+  "source": "Anonymous score/output rows from the December 2025 GRIPv2 workbook; no member identities",
+  "performance": {
+    "grape": 3939766.58,
+    "usdc": 3403.92,
+    "sol": 10.36987382
+  },
+  "merit": {
+    "grape": 3925519.58,
+    "usdc": 1124.5,
+    "sol": 0
+  },
+  "months": 3,
+  "categories": [
+    {
+      "id": "GTASK01",
+      "name": "Approved Proposal Architect",
+      "track": "performance",
+      "ratio": 0.035500000002538216,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.035500000000000004,
+        "sol": 0.03549999999903567
+      }
+    },
+    {
+      "id": "GTASK02",
+      "name": "Metrics: Work (Monitor)",
+      "track": "performance",
+      "ratio": 0,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0,
+        "sol": 0
+      }
+    },
+    {
+      "id": "GTASK03",
+      "name": "Moderate (Discord / Calls)",
+      "track": "performance",
+      "ratio": 0.027799999993908267,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.0278,
+        "sol": 0.027800000000385735
+      }
+    },
+    {
+      "id": "GTASK04",
+      "name": "Call Documentation Upkeep (Discord / Recap)",
+      "track": "performance",
+      "ratio": 0.022200000001015286,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.0222,
+        "sol": 0.022199999999614264
+      }
+    },
+    {
+      "id": "GTASK05",
+      "name": "Moderate (Discourse / Admin)",
+      "track": "performance",
+      "ratio": 0,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0,
+        "sol": 0
+      }
+    },
+    {
+      "id": "GTASK06",
+      "name": "Product UAT DAO",
+      "track": "performance",
+      "ratio": 0.038799999998984716,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.038799999999999994,
+        "sol": 0.03879999999845706
+      }
+    },
+    {
+      "id": "GTASK07",
+      "name": "Quality Control Quorum Committee",
+      "track": "performance",
+      "ratio": 0.1525000000126911,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.1525,
+        "sol": 0.15250000004339492
+      }
+    },
+    {
+      "id": "GTASK08",
+      "name": "Creative Content & Videography",
+      "track": "performance",
+      "ratio": 0.0358000000091376,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.0358,
+        "sol": 0.03580000000424306
+      }
+    },
+    {
+      "id": "GTASK09",
+      "name": "Product Updates - Code Pushes",
+      "track": "performance",
+      "ratio": 0.16,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.16,
+        "sol": 0.15999999998071335
+      }
+    },
+    {
+      "id": "GTASK10",
+      "name": "Exploratory Committee",
+      "track": "performance",
+      "ratio": 0.027799999993908267,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.0278,
+        "sol": 0.027800000000385735
+      }
+    },
+    {
+      "id": "GTASK11",
+      "name": "Partner Relationship Communications",
+      "track": "performance",
+      "ratio": 0.033299999996446485,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.0333,
+        "sol": 0.0332999999994214
+      }
+    },
+    {
+      "id": "GTASK12",
+      "name": "Documentation: DAO & Community",
+      "track": "performance",
+      "ratio": 0.027799999993908267,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.0278,
+        "sol": 0.027800000000385735
+      }
+    },
+    {
+      "id": "GTASK13",
+      "name": "Metrics: DAO (Track & Monitor)",
+      "track": "performance",
+      "ratio": 0.013799999998984711,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.0138,
+        "sol": 0.013799999998457067
+      }
+    },
+    {
+      "id": "GTASK14",
+      "name": "Management: Calendar/Event",
+      "track": "performance",
+      "ratio": 0,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0,
+        "sol": 0
+      }
+    },
+    {
+      "id": "GTASK15",
+      "name": "Metrics: Syndicate (Track, Monitor, Update)",
+      "track": "performance",
+      "ratio": 0.022700000001015287,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.0227,
+        "sol": 0.022699999998649936
+      }
+    },
+    {
+      "id": "GTASK16",
+      "name": "Workshop Organizer & Participants",
+      "track": "performance",
+      "ratio": 0.01420000000101529,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.0142,
+        "sol": 0.01419999999575694
+      }
+    },
+    {
+      "id": "GTASK17",
+      "name": "Social Media (Twitter)",
+      "track": "performance",
+      "ratio": 0.11650000000761467,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.11649999999999999,
+        "sol": 0.116499999997107
+      }
+    },
+    {
+      "id": "GTASK18",
+      "name": "Discord Admin & Management",
+      "track": "performance",
+      "ratio": 0.05539999999187769,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.0554,
+        "sol": 0.055399999997299866
+      }
+    },
+    {
+      "id": "GTASK19",
+      "name": "Research, Alpha, Tokens & NFTs",
+      "track": "performance",
+      "ratio": 0.07810000000050765,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.0781,
+        "sol": 0.07809999999594981
+      }
+    },
+    {
+      "id": "GTASK20",
+      "name": "Treasury Controller & Grape Emissions Execution Committee",
+      "track": "performance",
+      "ratio": 0.10559999998781654,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.1056,
+        "sol": 0.10559999996219818
+      }
+    },
+    {
+      "id": "GTASK21",
+      "name": "Community Coordinator",
+      "track": "performance",
+      "ratio": 0.03220000000609173,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.0322,
+        "sol": 0.032199999999614266
+      }
+    },
+    {
+      "id": "GMERIT01",
+      "name": "Mentorship",
+      "track": "merit",
+      "ratio": 0.05732040299745493,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.05732040299392323
+      }
+    },
+    {
+      "id": "GMERIT02",
+      "name": "Treasury Growth",
+      "track": "merit",
+      "ratio": 0.05732040299745493,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.05732040299392323
+      }
+    },
+    {
+      "id": "GMERIT03",
+      "name": "Treasury Growth - OTHER",
+      "track": "merit",
+      "ratio": 0.02869999999677325,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.0287
+      }
+    },
+    {
+      "id": "GMERIT04",
+      "name": "Tool Building",
+      "track": "merit",
+      "ratio": 0.10317672537673768,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.1031767253890618
+      }
+    },
+    {
+      "id": "GMERIT05",
+      "name": "Tool Usage",
+      "track": "merit",
+      "ratio": 0.05732040299745493,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.05732040299392323
+      }
+    },
+    {
+      "id": "GMERIT06",
+      "name": "Community Growth + Active Members",
+      "track": "merit",
+      "ratio": 0.05732040299745493,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.05732040299392323
+      }
+    },
+    {
+      "id": "GMERIT07",
+      "name": "Resource Size / Assets / NFTs",
+      "track": "merit",
+      "ratio": 0.10317672537673768,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.1031767253890618
+      }
+    },
+    {
+      "id": "GMERIT08",
+      "name": "Brand Recognition",
+      "track": "merit",
+      "ratio": 0.06563759347410175,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.06563759347858307
+      }
+    },
+    {
+      "id": "GMERIT09",
+      "name": "Research",
+      "track": "merit",
+      "ratio": 0.10317672537673768,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.1031767253890618
+      }
+    },
+    {
+      "id": "GMERIT10",
+      "name": "Excellence",
+      "track": "merit",
+      "ratio": 0.10317672537673768,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.1031767253890618
+      }
+    },
+    {
+      "id": "GMERIT11",
+      "name": "Opportunity Creation",
+      "track": "merit",
+      "ratio": 0.10317672537673768,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.1031767253890618
+      }
+    },
+    {
+      "id": "GMERIT12",
+      "name": "DAO DOER",
+      "track": "merit",
+      "ratio": 0.05732040299745493,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.05732040299392323
+      }
+    },
+    {
+      "id": "GMERIT13",
+      "name": "Consistency",
+      "track": "merit",
+      "ratio": 0.10317672537673768,
+      "singleCap": 1,
+      "multiCap": 1,
+      "tokenRatios": {
+        "usdc": 0.1031767253890618
+      }
+    }
+  ],
+  "rows": [
+    {
+      "category": "GTASK01",
+      "level": 66,
+      "expected": [
+        46386,
+        40,
+        0.1220935395
+      ]
+    },
+    {
+      "category": "GTASK01",
+      "level": 100,
+      "expected": [
+        70282,
+        61,
+        0.1849902114
+      ]
+    },
+    {
+      "category": "GTASK01",
+      "level": 33,
+      "expected": [
+        23193,
+        20,
+        0.06104676975
+      ]
+    },
+    {
+      "category": "GTASK04",
+      "level": 100,
+      "expected": [
+        43731,
+        38,
+        0.1151055994
+      ]
+    },
+    {
+      "category": "GTASK04",
+      "level": 100,
+      "expected": [
+        43731,
+        38,
+        0.1151055994
+      ]
+    },
+    {
+      "category": "GTASK21",
+      "level": 100,
+      "expected": [
+        76422,
+        66,
+        0.2011505645
+      ]
+    },
+    {
+      "category": "GTASK21",
+      "level": 66,
+      "expected": [
+        50439,
+        44,
+        0.1327593725
+      ]
+    },
+    {
+      "category": "GTASK21",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GTASK08",
+      "level": 100,
+      "expected": [
+        70522,
+        61,
+        0.1856207414
+      ]
+    },
+    {
+      "category": "GTASK08",
+      "level": 100,
+      "expected": [
+        70522,
+        61,
+        0.1856207414
+      ]
+    },
+    {
+      "category": "GTASK18",
+      "level": 100,
+      "expected": [
+        109132,
+        94,
+        0.2872455048
+      ]
+    },
+    {
+      "category": "GTASK18",
+      "level": 100,
+      "expected": [
+        109132,
+        94,
+        0.2872455048
+      ]
+    },
+    {
+      "category": "GTASK12",
+      "level": 100,
+      "expected": [
+        109526,
+        47,
+        0.1441412461
+      ]
+    },
+    {
+      "category": "GTASK12",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GTASK10",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GTASK10",
+      "level": 33,
+      "expected": [
+        36143,
+        10,
+        0.03171107414
+      ]
+    },
+    {
+      "category": "GTASK10",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GTASK13",
+      "level": 100,
+      "expected": [
+        27184,
+        23,
+        0.07155212936
+      ]
+    },
+    {
+      "category": "GTASK13",
+      "level": 100,
+      "expected": [
+        27184,
+        23,
+        0.07155212936
+      ]
+    },
+    {
+      "category": "GTASK15",
+      "level": 100,
+      "expected": [
+        89433,
+        77,
+        0.2353961357
+      ]
+    },
+    {
+      "category": "GTASK03",
+      "level": 33,
+      "expected": [
+        27176,
+        23,
+        0.07152873867
+      ]
+    },
+    {
+      "category": "GTASK03",
+      "level": 100,
+      "expected": [
+        82350,
+        71,
+        0.2167537535
+      ]
+    },
+    {
+      "category": "GTASK11",
+      "level": 66,
+      "expected": [
+        65597,
+        57,
+        0.1726583991
+      ]
+    },
+    {
+      "category": "GTASK11",
+      "level": 66,
+      "expected": [
+        65597,
+        57,
+        0.1726583991
+      ]
+    },
+    {
+      "category": "GTASK11",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GTASK06",
+      "level": 100,
+      "expected": [
+        50954,
+        44,
+        0.1341170347
+      ]
+    },
+    {
+      "category": "GTASK06",
+      "level": 100,
+      "expected": [
+        50954,
+        44,
+        0.1341170347
+      ]
+    },
+    {
+      "category": "GTASK06",
+      "level": 100,
+      "expected": [
+        50954,
+        44,
+        0.1341170347
+      ]
+    },
+    {
+      "category": "GTASK09",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GTASK09",
+      "level": 100,
+      "expected": [
+        315181,
+        272,
+        0.8295899056
+      ]
+    },
+    {
+      "category": "GTASK09",
+      "level": 100,
+      "expected": [
+        315181,
+        272,
+        0.8295899056
+      ]
+    },
+    {
+      "category": "GTASK07",
+      "level": 100,
+      "expected": [
+        75102,
+        65,
+        0.1976757197
+      ]
+    },
+    {
+      "category": "GTASK07",
+      "level": 100,
+      "expected": [
+        75102,
+        65,
+        0.1976757197
+      ]
+    },
+    {
+      "category": "GTASK07",
+      "level": 100,
+      "expected": [
+        75102,
+        65,
+        0.1976757197
+      ]
+    },
+    {
+      "category": "GTASK07",
+      "level": 100,
+      "expected": [
+        75102,
+        65,
+        0.1976757197
+      ]
+    },
+    {
+      "category": "GTASK07",
+      "level": 100,
+      "expected": [
+        75102,
+        65,
+        0.1976757197
+      ]
+    },
+    {
+      "category": "GTASK07",
+      "level": 100,
+      "expected": [
+        75102,
+        65,
+        0.1976757197
+      ]
+    },
+    {
+      "category": "GTASK07",
+      "level": 100,
+      "expected": [
+        75102,
+        65,
+        0.1976757197
+      ]
+    },
+    {
+      "category": "GTASK07",
+      "level": 100,
+      "expected": [
+        75102,
+        65,
+        0.1976757197
+      ]
+    },
+    {
+      "category": "GTASK19",
+      "level": 66,
+      "expected": [
+        30677,
+        27,
+        0.08074403564
+      ]
+    },
+    {
+      "category": "GTASK19",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GTASK19",
+      "level": 100,
+      "expected": [
+        46480,
+        40,
+        0.1223394479
+      ]
+    },
+    {
+      "category": "GTASK19",
+      "level": 100,
+      "expected": [
+        46480,
+        40,
+        0.1223394479
+      ]
+    },
+    {
+      "category": "GTASK19",
+      "level": 66,
+      "expected": [
+        30677,
+        27,
+        0.08074403564
+      ]
+    },
+    {
+      "category": "GTASK19",
+      "level": 66,
+      "expected": [
+        30677,
+        27,
+        0.08074403564
+      ]
+    },
+    {
+      "category": "GTASK19",
+      "level": 33,
+      "expected": [
+        15338,
+        13,
+        0.04037201782
+      ]
+    },
+    {
+      "category": "GTASK19",
+      "level": 66,
+      "expected": [
+        30677,
+        27,
+        0.08074403564
+      ]
+    },
+    {
+      "category": "GTASK19",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GTASK19",
+      "level": 33,
+      "expected": [
+        15338,
+        13,
+        0.04037201782
+      ]
+    },
+    {
+      "category": "GTASK19",
+      "level": 66,
+      "expected": [
+        30677,
+        27,
+        0.08074403564
+      ]
+    },
+    {
+      "category": "GTASK19",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GTASK19",
+      "level": 33,
+      "expected": [
+        15338,
+        13,
+        0.04037201782
+      ]
+    },
+    {
+      "category": "GTASK19",
+      "level": 33,
+      "expected": [
+        15338,
+        13,
+        0.04037201782
+      ]
+    },
+    {
+      "category": "GTASK17",
+      "level": 100,
+      "expected": [
+        173201,
+        150,
+        0.4558831321
+      ]
+    },
+    {
+      "category": "GTASK17",
+      "level": 66,
+      "expected": [
+        114313,
+        99,
+        0.3008828672
+      ]
+    },
+    {
+      "category": "GTASK17",
+      "level": 66,
+      "expected": [
+        114313,
+        99,
+        0.3008828672
+      ]
+    },
+    {
+      "category": "GTASK17",
+      "level": 33,
+      "expected": [
+        57156,
+        49,
+        0.1504414336
+      ]
+    },
+    {
+      "category": "GTASK20",
+      "level": 100,
+      "expected": [
+        208020,
+        180,
+        0.5475293377
+      ]
+    },
+    {
+      "category": "GTASK20",
+      "level": 100,
+      "expected": [
+        208020,
+        180,
+        0.5475293377
+      ]
+    },
+    {
+      "category": "GMERIT10",
+      "level": 100,
+      "expected": [
+        243013,
+        70,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT10",
+      "level": 100,
+      "expected": [
+        243013,
+        70,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT10",
+      "level": 100,
+      "expected": [
+        243013,
+        70,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT10",
+      "level": 100,
+      "expected": [
+        243013,
+        70,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT10",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT10",
+      "level": 100,
+      "expected": [
+        243013,
+        70,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT01",
+      "level": 100,
+      "expected": [
+        168759,
+        48,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT01",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT01",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT01",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT02",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT04",
+      "level": 100,
+      "expected": [
+        405022,
+        116,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT04",
+      "level": 100,
+      "expected": [
+        405022,
+        116,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT04",
+      "level": 100,
+      "expected": [
+        405022,
+        116,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT04",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT05",
+      "level": 100,
+      "expected": [
+        168759,
+        48,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT05",
+      "level": 100,
+      "expected": [
+        168759,
+        48,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT05",
+      "level": 100,
+      "expected": [
+        168759,
+        48,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT05",
+      "level": 100,
+      "expected": [
+        168759,
+        48,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT05",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT05",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT09",
+      "level": 100,
+      "expected": [
+        303767,
+        87,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT09",
+      "level": 100,
+      "expected": [
+        303767,
+        87,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT09",
+      "level": 100,
+      "expected": [
+        303767,
+        87,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT09",
+      "level": 100,
+      "expected": [
+        303767,
+        87,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT09",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT12",
+      "level": 33,
+      "expected": [
+        20936,
+        6,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT13",
+      "level": 33,
+      "expected": [
+        37685,
+        11,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT12",
+      "level": 100,
+      "expected": [
+        63443,
+        18,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT13",
+      "level": 100,
+      "expected": [
+        114198,
+        33,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT12",
+      "level": 100,
+      "expected": [
+        63443,
+        18,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT13",
+      "level": 100,
+      "expected": [
+        114198,
+        33,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT12",
+      "level": 100,
+      "expected": [
+        63443,
+        18,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT13",
+      "level": 100,
+      "expected": [
+        114198,
+        33,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT12",
+      "level": 33,
+      "expected": [
+        20936,
+        6,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT13",
+      "level": 33,
+      "expected": [
+        37685,
+        11,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT12",
+      "level": 33,
+      "expected": [
+        20936,
+        6,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT13",
+      "level": 33,
+      "expected": [
+        37685,
+        11,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT12",
+      "level": 100,
+      "expected": [
+        63443,
+        18,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT13",
+      "level": 100,
+      "expected": [
+        114198,
+        33,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT12",
+      "level": 100,
+      "expected": [
+        63443,
+        18,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT13",
+      "level": 100,
+      "expected": [
+        114198,
+        33,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT12",
+      "level": 33,
+      "expected": [
+        20936,
+        6,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT13",
+      "level": 33,
+      "expected": [
+        37685,
+        11,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT12",
+      "level": 100,
+      "expected": [
+        63443,
+        18,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT13",
+      "level": 100,
+      "expected": [
+        114198,
+        33,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT12",
+      "level": 100,
+      "expected": [
+        63443,
+        18,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT13",
+      "level": 100,
+      "expected": [
+        114198,
+        33,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT12",
+      "level": 100,
+      "expected": [
+        63443,
+        18,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT13",
+      "level": 100,
+      "expected": [
+        114198,
+        33,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT12",
+      "level": 33,
+      "expected": [
+        20936,
+        6,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT13",
+      "level": 33,
+      "expected": [
+        37685,
+        11,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT12",
+      "level": 33,
+      "expected": [
+        20936,
+        6,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT13",
+      "level": 33,
+      "expected": [
+        37685,
+        11,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT12",
+      "level": 33,
+      "expected": [
+        20936,
+        6,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT13",
+      "level": 33,
+      "expected": [
+        37685,
+        11,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT12",
+      "level": 33,
+      "expected": [
+        20936,
+        6,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT13",
+      "level": 33,
+      "expected": [
+        37685,
+        11,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT08",
+      "level": 100,
+      "expected": [
+        97231,
+        28,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT08",
+      "level": 100,
+      "expected": [
+        97231,
+        28,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT08",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT08",
+      "level": 100,
+      "expected": [
+        97231,
+        28,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT08",
+      "level": 66,
+      "expected": [
+        64172,
+        18,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT08",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT11",
+      "level": 100,
+      "expected": [
+        405022,
+        116,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT11",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT11",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT11",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT11",
+      "level": 100,
+      "expected": [
+        405022,
+        116,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT11",
+      "level": 100,
+      "expected": [
+        405022,
+        116,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT11",
+      "level": 0,
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT06",
+      "level": 100,
+      "expected": [
+        101969,
+        29,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT06",
+      "level": 100,
+      "expected": [
+        101969,
+        29,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT06",
+      "level": 66,
+      "expected": [
+        67300,
+        19,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT06",
+      "level": 66,
+      "expected": [
+        67300,
+        19,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT06",
+      "level": 66,
+      "expected": [
+        67300,
+        19,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT06",
+      "level": 66,
+      "expected": [
+        67300,
+        19,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT06",
+      "level": 66,
+      "expected": [
+        67300,
+        19,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT08",
+      "level": 33,
+      "expected": [
+        32086,
+        9,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT08",
+      "level": 33,
+      "expected": [
+        32086,
+        9,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT08",
+      "level": 33,
+      "expected": [
+        32086,
+        9,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT08",
+      "level": 33,
+      "expected": [
+        32086,
+        9,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT08",
+      "level": 33,
+      "expected": [
+        32086,
+        9,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT08",
+      "level": 33,
+      "expected": [
+        32086,
+        9,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT08",
+      "level": 33,
+      "expected": [
+        32086,
+        9,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT08",
+      "level": 33,
+      "expected": [
+        32086,
+        9,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT08",
+      "level": 33,
+      "expected": [
+        32086,
+        9,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT08",
+      "level": 33,
+      "expected": [
+        32086,
+        9,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT08",
+      "level": 33,
+      "expected": [
+        32086,
+        9,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT08",
+      "level": 33,
+      "expected": [
+        32086,
+        9,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT06",
+      "level": 33,
+      "expected": [
+        33650,
+        10,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT06",
+      "level": 33,
+      "expected": [
+        33650,
+        10,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT06",
+      "level": 33,
+      "expected": [
+        33650,
+        10,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT06",
+      "level": 33,
+      "expected": [
+        33650,
+        10,
+        0
+      ]
+    },
+    {
+      "category": "GMERIT08",
+      "level": 33,
+      "expected": [
+        32086,
+        9,
+        0
+      ]
+    }
+  ]
+}

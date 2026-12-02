@@ -33,7 +33,9 @@ import WalletConnect from "./WalletConnect";
 import AccountDrawer from "./AccountDrawer";
 import ExecutiveReport from "./ExecutiveReport";
 import { saveBrowserCapture } from "@/lib/report-history";
-import UserGuide from "./UserGuide";
+import UserGuide, { type GuideTutorial } from "./UserGuide";
+import type { RewardStep } from "@/lib/rewards";
+import DaoRewards from "./DaoRewards";
 import { useDialogFocus } from "@/lib/useDialogFocus";
 import { DEFAULT_ACCOUNTS, ASSETS } from "@/lib/grape-config";
 import {
@@ -66,7 +68,8 @@ const COLORS = [
   "#ec9fc9",
 ];
 const DEFAULT_RPC = "https://api.mainnet-beta.solana.com";
-type View = "overview" | "wallets" | "assets" | "settings" | "guide";
+type View =
+  "overview" | "wallets" | "assets" | "settings" | "guide" | "rewards";
 function defaults(): Account[] {
   return DEFAULT_ACCOUNTS.map((a) => ({
     ...a,
@@ -79,6 +82,8 @@ export default function Treasury() {
   const [readings, setReadings] = useState<Record<string, Reading>>({});
   const [view, setView] = useState<View>("overview");
   const [tutorialStep, setTutorialStep] = useState(0);
+  const [tutorialTrack, setTutorialTrack] = useState<GuideTutorial>("treasury");
+  const [rewardGuideStep, setRewardGuideStep] = useState<RewardStep>("call");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [showUnreviewed, setShowUnreviewed] = useState(false);
@@ -455,6 +460,7 @@ export default function Treasury() {
               ["overview", LayoutDashboard, "Overview"],
               ["wallets", Wallet, "Wallet accounts"],
               ["assets", Coins, "Asset holdings"],
+              ["rewards", Activity, "DAO calls & rewards"],
               ["settings", Settings2, "Settings"],
               ["guide", BookOpen, "Guide & tutorial"],
             ] as const
@@ -516,9 +522,11 @@ export default function Treasury() {
                   ? "Wallet accounts"
                   : view === "assets"
                     ? "Asset holdings"
-                    : view === "guide"
-                      ? "Guide & tutorial"
-                      : "Settings"}
+                    : view === "rewards"
+                      ? "DAO calls & rewards"
+                      : view === "guide"
+                        ? "Guide & tutorial"
+                        : "Settings"}
             </strong>
           </div>
           <div className="top-actions">
@@ -560,9 +568,11 @@ export default function Treasury() {
                     ? "Your treasury accounts"
                     : view === "assets"
                       ? "Every asset, in one place"
-                      : view === "guide"
-                        ? "Get to know Treasury OPS"
-                        : "Make it your workspace"}
+                      : view === "rewards"
+                        ? "DAO calls & rewards"
+                        : view === "guide"
+                          ? "Treasury and rewards, explained"
+                          : "Make it your workspace"}
               </h1>
               <p>
                 {view === "overview"
@@ -571,33 +581,37 @@ export default function Treasury() {
                     ? "Organize, label, and track your Solana accounts."
                     : view === "assets"
                       ? "Explore holdings across your tracked treasury accounts."
-                      : view === "guide"
-                        ? "A practical guide to tracking, reviewing, and reporting your treasury."
-                        : "Manage your connection and your browser’s watchlist."}
+                      : view === "rewards"
+                        ? "Review member work, calculate rewards, and prepare a DAO proposal."
+                        : view === "guide"
+                          ? "Practical tutorials for treasury reviews, DAO calls, reward levels, and proposals."
+                          : "Manage your connection and your browser’s watchlist."}
               </p>
             </div>
             <div className="heading-actions">
-              {view !== "settings" && view !== "guide" && (
-                <>
-                  <ExecutiveReport
-                    accounts={accounts}
-                    readings={readings}
-                    busy={busy || !ready}
-                  />
-                  <button className="button" onClick={exportBalances}>
-                    <Download size={16} />
-                    Export
-                  </button>
-                  <button
-                    className="button primary"
-                    onClick={() => openAdd()}
-                    disabled={busy}
-                  >
-                    <Plus size={17} />
-                    Add account
-                  </button>
-                </>
-              )}
+              {view !== "settings" &&
+                view !== "guide" &&
+                view !== "rewards" && (
+                  <>
+                    <ExecutiveReport
+                      accounts={accounts}
+                      readings={readings}
+                      busy={busy || !ready}
+                    />
+                    <button className="button" onClick={exportBalances}>
+                      <Download size={16} />
+                      Export
+                    </button>
+                    <button
+                      className="button primary"
+                      onClick={() => openAdd()}
+                      disabled={busy}
+                    >
+                      <Plus size={17} />
+                      Add account
+                    </button>
+                  </>
+                )}
             </div>
           </div>
           {error && (
@@ -613,7 +627,7 @@ export default function Treasury() {
               </button>
             </div>
           )}
-          {view !== "settings" && view !== "guide" && (
+          {view !== "settings" && view !== "guide" && view !== "rewards" && (
             <div className="data-banner">
               <div>
                 <span
@@ -1151,9 +1165,19 @@ export default function Treasury() {
               </div>
             </section>
           )}
+          {view === "rewards" && <DaoRewards initialStep={rewardGuideStep} />}
           {view === "guide" && (
             <UserGuide
-              onNavigate={navigate}
+              onNavigate={(destination, rewardStep) => {
+                if (destination === "rewards")
+                  setRewardGuideStep(rewardStep ?? "call");
+                navigate(destination);
+              }}
+              tutorial={tutorialTrack}
+              onTutorial={(track) => {
+                setTutorialTrack(track);
+                setTutorialStep(0);
+              }}
               step={tutorialStep}
               onStep={setTutorialStep}
             />
@@ -1271,7 +1295,7 @@ export default function Treasury() {
               </section>
             </div>
           )}
-          {view !== "settings" && view !== "guide" && (
+          {view !== "settings" && view !== "guide" && view !== "rewards" && (
             <div className="valuation-note">
               <CircleHelp size={15} />
               <span>
