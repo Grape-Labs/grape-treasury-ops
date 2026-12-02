@@ -125,11 +125,11 @@ test("different account scopes, reference/RPC bases, and incomplete captures are
   assert.equal(partial.cashRunway, null);
   assert.equal(partial.valueChange, null);
 });
-test("stake is an explicit scenario; Stake #4 cannot be included by relabelling it", () => {
+test("combined runway includes all recorded stake SOL, including Stake #4", () => {
   const list: Account[] = [
     ...accounts,
     { address: stake, label: "Stake", accountType: "S" },
-    { address: STAKE_ACCOUNT_4.address, label: "Unverified", accountType: "W" },
+    { address: STAKE_ACCOUNT_4.address, label: "Stake #4", accountType: "S" },
   ];
   const readings = rows(start);
   for (const address of [stake, STAKE_ACCOUNT_4.address])
@@ -143,8 +143,8 @@ test("stake is an explicit scenario; Stake #4 cannot be included by relabelling 
       ],
     };
   const c = makeCapture(list, readings);
-  assert.equal(captureMetrics(c).sol, 100);
-  assert.equal(captureMetrics(c, true).sol, 110);
+  assert.equal(captureMetrics(c).sol, 120);
+  assert.equal(captureMetrics(c, true).sol, 120);
   assert.equal(captureMetrics(c, true).totalSol, 120);
   const a = reportAnalytics(
     list,
@@ -152,7 +152,7 @@ test("stake is an explicit scenario; Stake #4 cannot be included by relabelling 
     { burnMode: "budget", monthlyBudgetUsd: 2000, includeStakedSol: true },
     start,
   );
-  near(a.combinedRunway, 10.5);
+  near(a.combinedRunway, 11);
 });
 test("net inflows have no finite depletion runway; missing quotes do not become zero valuations", () => {
   const old = makeCapture(accounts, rows(start));

@@ -37,7 +37,6 @@ export default function ExecutiveReport({
     "legacy",
   );
   const [budget, setBudget] = useState("");
-  const [includeStake, setIncludeStake] = useState(false);
   const [includeAppendix, setIncludeAppendix] = useState(false);
   const [legacyHistory, setLegacyHistory] = useState<LegacyHistory | null>(
     null,
@@ -79,7 +78,6 @@ export default function ExecutiveReport({
               burnMode,
               legacyHistory: legacyHistory ?? undefined,
               monthlyBudgetUsd: budget.trim() ? Number(budget) : null,
-              includeStakedSol: includeStake,
             },
           )
         : null,
@@ -90,7 +88,6 @@ export default function ExecutiveReport({
       history,
       burnMode,
       budget,
-      includeStake,
       includeAppendix,
       legacyHistory,
     ],
@@ -313,14 +310,6 @@ export default function ExecutiveReport({
                     />
                   </label>
                 )}
-                <label className="report-stake-option">
-                  <input
-                    type="checkbox"
-                    checked={includeStake}
-                    onChange={(e) => setIncludeStake(e.target.checked)}
-                  />
-                  Assume other staked SOL is available (excludes Stake #4)
-                </label>
                 <label className="report-stake-option">
                   <input
                     type="checkbox"

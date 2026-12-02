@@ -7,7 +7,6 @@ import {
   parseWatchlist,
   SOL_MINT,
 } from "./treasury";
-import { STAKE_ACCOUNT_4 } from "./grape-config";
 export const HISTORY_KEY = "grape-treasury-ops:captures:v1";
 export const MAX_CAPTURES = 120;
 export const MONTH_MS = (86400000 * 365.2425) / 12;
@@ -167,7 +166,7 @@ export function parseCaptureArchive(
   });
   return mergeCaptures([], captures);
 }
-export function captureMetrics(c: Capture, includeStakedSol = false) {
+export function captureMetrics(c: Capture, includeStakedSol = true) {
   let value = 0,
     usdc = 0,
     cashUsd = 0,
@@ -201,15 +200,11 @@ export function captureMetrics(c: Capture, includeStakedSol = false) {
       }
       if (h.mint === SOL_MINT) {
         totalSol += h.amount;
-        if (a.address === STAKE_ACCOUNT_4.address) continue;
         if (liquid) {
           liquidSol += h.amount;
           if (h.value === null) solPriced = false;
           else liquidSolUsd += h.value;
-        } else if (
-          a.accountType === "S" &&
-          a.address !== STAKE_ACCOUNT_4.address
-        ) {
+        } else if (a.accountType === "S") {
           stakedSol += h.amount;
           if (includeStakedSol && h.value === null) solPriced = false;
           else stakedSolUsd += h.value ?? 0;
@@ -260,17 +255,17 @@ export function reportAnalytics(
       )
     : [];
   const timeline = all.map((c) => ({
-    ...captureMetrics(c, options.includeStakedSol),
+    ...captureMetrics(c),
     comparableToCurrent:
       !!current &&
       scopeKey(c) === scopeKey(current) &&
       basisKey(c) === basisKey(current),
   }));
   const currentMetrics = current
-    ? captureMetrics(current, options.includeStakedSol)
+    ? captureMetrics(current)
     : null;
   const comparable = matches
-    .map((c) => captureMetrics(c, options.includeStakedSol))
+    .map((c) => captureMetrics(c))
     .filter((m) => m.complete);
   const previous = currentMetrics?.complete
     ? (comparable
@@ -402,7 +397,7 @@ export function reportAnalytics(
     combinedReserve,
     cashRunway: runway(cashReserve, cashBurn),
     combinedRunway: runway(combinedReserve, combinedBurn),
-    includeStakedSol: !!options.includeStakedSol,
+    includeStakedSol: true,
     scopeMismatch: history.filter(
       (c) =>
         current &&
