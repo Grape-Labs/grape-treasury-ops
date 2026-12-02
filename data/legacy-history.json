@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "sourceUrl": "https://grape-treasury.starhorizonsofficial.workers.dev/treasury-report.html",
+  "observedOn": "2026-12-02",
+  "provenance": "Transcribed from the authorized original report\u2019s accessible trend data table on 2 December 2026. Preserve displayed precision; adjusted historical values are approximate. UTC dates have day precision.",
+  "notes": [
+    "The source marks Treasury Report records as adjusted. Their valuations and account coverage differ from Treasury OPS and are not recomputed under its configured-mint policy.",
+    "Source liquid USDC includes Squads: Agility Pool and Inflows & Donations. Original SOL totals include wallet and stake balances, including Stake #4 in parts of the history.",
+    "Original GRAPE totals include estimated LP reserves. The latest daily row did not provide a complete treasury value or GRAPE total; these remain unavailable."
+  ],
+  "records": [
+    {
+      "utcDay": "2025-12-01",
+      "reportedValue": 776081,
+      "liquidUsdc": 303006,
+      "totalSol": 3180.3634,
+      "grape": 613763859.5368,
+      "approximate": true
+    },
+    {
+      "utcDay": "2026-01-02",
+      "reportedValue": 771463,
+      "liquidUsdc": 291650,
+      "totalSol": 3183.8024,
+      "grape": 595407061.1599,
+      "approximate": true
+    },
+    {
+      "utcDay": "2026-02-01",
+      "reportedValue": 677857,
+      "liquidUsdc": 277583,
+      "totalSol": 3175.7703,
+      "grape": 591629386.851,
+      "approximate": true
+    },
+    {
+      "utcDay": "2026-03-01",
+      "reportedValue": 610131,
+      "liquidUsdc": 270994,
+      "totalSol": 3177.3804,
+      "grape": 575599514.9331,
+      "approximate": true
+    },
+    {
+      "utcDay": "2026-04-01",
+      "reportedValue": 603067,
+      "liquidUsdc": 266861,
+      "totalSol": 3175.6368,
+      "grape": 571511263.4035,
+      "approximate": true
+    },
+    {
+      "utcDay": "2026-05-01",
+      "reportedValue": 599291,
+      "liquidUsdc": 262656,
+      "totalSol": 3178.9331,
+      "grape": 571393844.7437,
+      "approximate": true
+    },
+    {
+      "utcDay": "2026-06-01",
+      "reportedValue": 555241,
+      "liquidUsdc": 253147,
+      "totalSol": 3179.098,
+      "grape": 552496882.4244,
+      "approximate": true
+    },
+    {
+      "utcDay": "2026-07-01",
+      "reportedValue": 533823,
+      "liquidUsdc": 248340,
+      "totalSol": 3178.7578,
+      "grape": 544566841.0209,
+      "approximate": true
+    },
+    {
+      "utcDay": "2026-08-02",
+      "reportedValue": 518712,
+      "liquidUsdc": 243772,
+      "totalSol": 3178.8939,
+      "grape": 539710249.2437,
+      "approximate": true
+    },
+    {
+      "utcDay": "2026-09-01",
+      "reportedValue": 569827,
+      "liquidUsdc": 235857.42,
+      "totalSol": 3178.2201,
+      "grape": 523536118.6576,
+      "approximate": true
+    },
+    {
+      "utcDay": "2026-10-01",
+      "reportedValue": 670467,
+      "liquidUsdc": 230157.56,
+      "totalSol": 3176.3086,
+      "grape": 514568933.3709,
+      "approximate": true
+    },
+    {
+      "utcDay": "2026-11-01",
+      "reportedValue": 602003,
+      "liquidUsdc": 225846.55,
+      "totalSol": 3172.1974,
+      "grape": 509724682.3291,
+      "approximate": true
+    },
+    {
+      "utcDay": "2026-11-30",
+      "reportedValue": 507394.99,
+      "liquidUsdc": 217766.3,
+      "totalSol": 3171.2728,
+      "grape": 494050548.01,
+      "approximate": false
+    },
+    {
+      "utcDay": "2026-12-02",
+      "reportedValue": null,
+      "liquidUsdc": 217766.3,
+      "totalSol": 3171.9834,
+      "grape": null,
+      "approximate": false
+    }
+  ]
+}

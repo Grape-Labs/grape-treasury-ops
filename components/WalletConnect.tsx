@@ -1,0 +1,153 @@
+"use client";
+import { useEffect, useState } from "react";
+import type { Wallet as StandardWallet } from "@wallet-standard/base";
+import { useWallet } from "./WalletProvider";
+import { Wallet, X, LogOut, Copy, ExternalLink } from "lucide-react";
+import { short } from "@/lib/treasury";
+import { useDialogFocus } from "@/lib/useDialogFocus";
+export default function WalletConnect({
+  onConnected,
+  label = "Connect wallet",
+}: {
+  onConnected?: (address: string) => void;
+  label?: string;
+}) {
+  const {
+    wallets,
+    account,
+    connect: connectWallet,
+    disconnect: disconnectWallet,
+  } = useWallet();
+  const address = account?.address || "";
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useDialogFocus(open);
+  useEffect(() => {
+    if (!open) return;
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [open]);
+  async function connect(w: StandardWallet) {
+    setBusy(true);
+    setError("");
+    try {
+      await connectWallet(w);
+      setOpen(false);
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Wallet connection was cancelled.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function disconnect() {
+    try {
+      await disconnectWallet();
+      setOpen(false);
+    } catch {
+      setError("Could not disconnect. Try again in your wallet.");
+    }
+  }
+  return (
+    <>
+      <button className="button connect" onClick={() => setOpen(true)}>
+        <Wallet size={17} />
+        {address ? short(address) : label}
+      </button>
+      {open && (
+        <div className="modal-backdrop" onClick={() => setOpen(false)}>
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="wallet-title"
+            className="modal wallet-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              className="icon-button modal-close"
+              aria-label="Close wallet dialog"
+              onClick={() => setOpen(false)}
+            >
+              <X size={20} />
+            </button>
+            <span className="modal-icon">
+              <Wallet />
+            </span>
+            <h2 id="wallet-title">
+              {address ? "Your wallet" : "Connect a wallet"}
+            </h2>
+            <p className="muted">
+              {address
+                ? onConnected
+                  ? "Track this wallet alongside the treasury."
+                  : "Verify your DAO membership to enter Treasury OPS."
+                : "Use your Solana wallet. No account or password needed."}
+            </p>
+            {address ? (
+              <>
+                <code className="full-address">{address}</code>
+                {onConnected && (
+                  <button
+                    className="button primary wide"
+                    onClick={() => {
+                      onConnected(address);
+                      setOpen(false);
+                    }}
+                  >
+                    Add to watchlist
+                  </button>
+                )}
+                <button className="button wide" onClick={disconnect}>
+                  <LogOut size={16} />
+                  Disconnect
+                </button>
+              </>
+            ) : wallets.length ? (
+              wallets.map((w) => (
+                <button
+                  key={w.name}
+                  disabled={busy}
+                  className="wallet-option"
+                  onClick={() => connect(w)}
+                >
+                  <img src={w.icon} alt="" width={30} height={30} />
+                  {w.name}
+                  <span>{busy ? "Connecting…" : "Connect"}</span>
+                </button>
+              ))
+            ) : (
+              <div className="empty-wallet">
+                <p>No compatible wallet detected.</p>
+                <p className="muted">
+                  Install or enable a Solana Wallet Standard wallet, then reload
+                  this page.
+                </p>
+                <a
+                  className="button"
+                  href="https://phantom.com/"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Get Phantom <ExternalLink size={14} />
+                </a>
+              </div>
+            )}
+            {error && (
+              <p role="alert" className="error-text">
+                {error}
+              </p>
+            )}
+            <p className="wallet-footnote">
+              Connecting does not sign a message or transaction
+            </p>
+          </section>
+        </div>
+      )}
+    </>
+  );
+}
