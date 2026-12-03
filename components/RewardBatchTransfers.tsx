@@ -12,6 +12,9 @@ import {
   REWARD_TEMPLATES,
   proposalPeriod,
   streamProposal,
+  generatedStreamProposal,
+  proposalEditBasis,
+  proposalTextIsStale,
   streamProposalIssues,
   streamProposalTitle,
   streamPolicyNotes,
@@ -22,8 +25,10 @@ import { download } from "@/lib/treasury";
 export default function RewardBatchTransfers({
   cycle,
   onStep,
+  onChange,
 }: {
   cycle: RewardCycle;
+  onChange: (patch: Partial<RewardCycle>) => void;
   onStep: (step: RewardStep) => void;
 }) {
   const templateKey = cycle.proposalProgram ?? "grip";
@@ -34,6 +39,16 @@ export default function RewardBatchTransfers({
   const templateIssues = streamProposalIssues(cycle, templateKey);
   const title = streamProposalTitle(cycle, templateKey);
   const proposalText = streamProposal(cycle, templateKey);
+  const customText = cycle.proposalTextEdits?.[templateKey];
+  const staleText = proposalTextIsStale(cycle, templateKey);
+  function editProposal(text: string) {
+    onChange({
+      proposalTextEdits: {
+        ...cycle.proposalTextEdits,
+        [templateKey]: { text, basis: proposalEditBasis(cycle, templateKey) },
+      },
+    });
+  }
   const policyNotes = streamPolicyNotes(cycle, templateKey);
   const slug = proposalPeriod(cycle, templateKey)
     .replace(/[^a-zA-Z0-9-]+/g, "-")
@@ -147,11 +162,57 @@ export default function RewardBatchTransfers({
               className="rewards-batch-text rewards-proposal-text"
               aria-label={`${template.label} proposal text`}
               rows={16}
-              readOnly
+              maxLength={200000}
               value={proposalText}
-              onFocus={(e) => e.currentTarget.select()}
+              onChange={(event) => editProposal(event.target.value)}
             />
           </label>
+          <p>
+            Correct the proposal here before copying or uploading. Your edits
+            are saved for {template.label} and used by exports, Gist uploads and
+            version snapshots. Editing text does not change batch recipients or
+            amounts.
+          </p>
+          {customText && (
+            <div className="rewards-actions">
+              <button
+                className="button"
+                onClick={() => {
+                  const edits = { ...cycle.proposalTextEdits };
+                  delete edits[templateKey];
+                  onChange({ proposalTextEdits: edits });
+                }}
+              >
+                Reset to generated text
+              </button>
+              {staleText && (
+                <button
+                  className="button"
+                  onClick={() => editProposal(customText.text)}
+                >
+                  Keep edits for current figures
+                </button>
+              )}
+            </div>
+          )}
+          {staleText && (
+            <p className="rewards-issues">
+              Reward inputs changed. Your text has been preserved. Compare the
+              generated proposal below and update any figures before keeping
+              these edits.
+            </p>
+          )}
+          {customText && (
+            <details>
+              <summary>Compare current generated proposal</summary>
+              <textarea
+                readOnly
+                rows={10}
+                value={generatedStreamProposal(cycle, templateKey)}
+                aria-label="Current generated proposal text"
+              />
+            </details>
+          )}
           <div className="rewards-actions">
             <button
               className="button primary"
@@ -203,6 +264,12 @@ export default function RewardBatchTransfers({
             program={templateKey}
             text={proposalText}
             ready={!templateIssues.length}
+            onGuide={(guide) => {
+              const guides = { ...cycle.proposalGistGuides };
+              if (guide) guides[templateKey] = guide;
+              else delete guides[templateKey];
+              onChange({ proposalGistGuides: guides });
+            }}
           />
         </section>
         <section className="rewards-proposal-batches">
@@ -237,7 +304,7 @@ export default function RewardBatchTransfers({
           </ul>
           <div className="rewards-actions">
             <button className="button" onClick={() => onStep("review")}>
-              Review levels & evidence
+              Review levels & work notes
             </button>
             <button className="button" onClick={() => onStep("call")}>
               Check member wallets

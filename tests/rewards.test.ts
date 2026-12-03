@@ -77,14 +77,18 @@ test("member caps apply after aggregation and do not redistribute", () => {
   assert.equal(r.remaining.grape, 175); // includes the unused Merit budget
   assert.equal(r.members[0].total.usdc, 100); // GUBA REF has no member cap
 });
-test("proposal requires policy, evidence, period, reviewed contributions and unique wallets", () => {
+test("proposal requires policy, period, reviewed contributions and unique wallets; work notes are optional", () => {
   const c = fixture("performance", [100]);
+  assert.deepEqual(proposalIssues(c), []);
+  c.contributions[0].evidence = "";
   assert.deepEqual(proposalIssues(c), []);
   c.policyConfirmed = false;
   c.contributions[0].reviewed = false;
   c.contributions[0].evidence = "";
   assert.ok(proposalIssues(c).some((s) => s.includes("Confirm")));
-  assert.ok(proposalIssues(c).some((s) => s.includes("evidence")));
+  assert.ok(
+    proposalIssues(c).some((s) => s.includes("Review every contribution")),
+  );
   assert.match(rewardProposal(c), /DRAFT/);
   const two = fixture("performance", [100, 100]);
   two.members[1].wallet = wallet;

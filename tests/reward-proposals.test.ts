@@ -191,3 +191,69 @@ test("explicit work evidence links are preserved rather than treated as import p
   c.contributions[0].evidence = `${c.sheetImport!.source} — supporting work reviewed by the DAO`;
   assert.ok(streamProposal(c, "grip").includes(c.contributions[0].evidence));
 });
+
+test("legacy editable drafts migrate sheet citations out of native work notes without altering payouts or review", async () => {
+  const { migrateImportedEvidence } = await import("../lib/reward-evidence");
+  const c = fixture();
+  c.contributions[0].evidence = `${c.sheetImport!.source} — SCORE PERFORM & GUBA EMIT, row 6: Work, LEVEL 2 (66%).\nDiscussed delivery in the DAO call.`;
+  c.contributions[1].evidence = `${c.sheetImport!.source} — SCORE MERIT, row 7: Merit, LEVEL 1 (33%).`;
+  const before = calculateRewards(c);
+  const migrated = migrateImportedEvidence(c);
+  assert.equal(
+    migrated.contributions[0].evidence,
+    "Discussed delivery in the DAO call.",
+  );
+  assert.equal(migrated.contributions[1].evidence, "");
+  assert.match(migrated.contributions[0].importProvenance!, /row 6/);
+  assert.equal(migrated.contributions[0].reviewed, c.contributions[0].reviewed);
+  assert.equal(migrated.policyConfirmed, c.policyConfirmed);
+  assert.deepEqual(calculateRewards(migrated).members, before.members);
+  assert.ok(importedSnapshotActive(migrated));
+  assert.match(c.contributions[0].evidence, /docs.google.com/);
+  assert.equal(migrateImportedEvidence(migrated), migrated);
+  assert.doesNotThrow(() => parseCycle(migrated));
+});
+
+test("proposal corrections persist per program and stale edits are preserved until reviewed", async () => {
+  const { proposalEditBasis, proposalTextIsStale, streamProposalIssues } =
+    await import("../lib/reward-proposals");
+  const c = fixture();
+  const generated = streamProposal(c, "guba");
+  const corrected = generated.replace("## Abstract", "## DAO-reviewed context");
+  c.proposalTextEdits = {
+    guba: { text: corrected, basis: proposalEditBasis(c, "guba") },
+  };
+  assert.equal(streamProposal(c, "guba"), corrected);
+  assert.equal(proposalTextIsStale(c, "guba"), false);
+  c.policyConfirmed = false;
+  assert.equal(proposalTextIsStale(c, "guba"), false);
+  assert.equal(
+    parseCycle(JSON.parse(JSON.stringify(c))).proposalTextEdits?.guba?.text,
+    corrected,
+  );
+  assert.notEqual(streamProposal(c, "grip"), corrected);
+  c.proposalPeriods = { ...c.proposalPeriods!, performance: "November 2026" };
+  assert.equal(proposalTextIsStale(c, "guba"), true);
+  assert.equal(streamProposal(c, "guba"), corrected);
+  assert.ok(
+    streamProposalIssues(c, "guba").some((issue) =>
+      issue.includes("Reward inputs changed"),
+    ),
+  );
+  c.proposalTextEdits.guba!.basis = proposalEditBasis(c, "guba");
+  assert.equal(proposalTextIsStale(c, "guba"), false);
+  c.proposalTextEdits.guba!.text = " ";
+  assert.ok(
+    streamProposalIssues(c, "guba").some((issue) =>
+      issue.includes("Enter proposal text"),
+    ),
+  );
+  assert.throws(
+    () =>
+      parseCycle({
+        ...c,
+        proposalTextEdits: { invalid: { text: "x", basis: "x" } },
+      }),
+    /Invalid/,
+  );
+});

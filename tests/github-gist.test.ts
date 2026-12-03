@@ -139,3 +139,167 @@ test("GitHub connection and publishing routes reject cross-origin and unauthenti
     global.fetch = original;
   }
 });
+
+test("personal GitHub connection and paginated Gist browsing require no OAuth app settings", async () => {
+  const { connectPersonalGithub, listPersonalGists, readPersonalGist } =
+    await import("../lib/server/github");
+  const original = global.fetch;
+  const id = "abcdef012345abcdef012345abcdef01";
+  let requests = 0;
+  global.fetch = (async (input, init) => {
+    requests++;
+    assert.equal(
+      (init?.headers as Record<string, string>).Authorization,
+      "Bearer ghp_personal_token_value",
+    );
+    const path = new URL(String(input)).pathname;
+    if (path === "/user") return Response.json({ login: "octocat" });
+    if (path === `/gists/${id}`)
+      return Response.json({
+        owner: { login: "octocat" },
+        description: "My DAO proposal",
+        files: {
+          "proposal.md": {
+            content: "# Past proposal\nOld amounts are reference only.",
+            truncated: false,
+          },
+        },
+      });
+    return Response.json([
+      {
+        id,
+        owner: { login: "octocat" },
+        description: "My DAO proposal",
+        public: false,
+        files: { "proposal.md": { filename: "proposal.md" } },
+      },
+      {
+        id: "bad",
+        owner: { login: "another" },
+        files: { "proposal.md": { filename: "proposal.md" } },
+      },
+    ]);
+  }) as typeof fetch;
+  try {
+    assert.equal(
+      await connectPersonalGithub("ghp_personal_token_value"),
+      "octocat",
+    );
+    const listed = await listPersonalGists(
+      "ghp_personal_token_value",
+      "octocat",
+      1,
+    );
+    assert.equal(listed.gists.length, 1);
+    assert.deepEqual(listed.gists[0].files, ["proposal.md"]);
+    const guide = await readPersonalGist(
+      "ghp_personal_token_value",
+      "octocat",
+      id,
+      "proposal.md",
+    );
+    assert.equal(guide.url, `https://gist.github.com/octocat/${id}`);
+    assert.match(guide.body!, /Past proposal/);
+    assert.equal(requests, 4);
+    await assert.rejects(
+      readPersonalGist(
+        "ghp_personal_token_value",
+        "someone-else",
+        id,
+        "proposal.md",
+      ),
+      /owned/,
+    );
+    await assert.rejects(
+      readPersonalGist(
+        "ghp_personal_token_value",
+        "octocat",
+        "../../user",
+        "proposal.md",
+      ),
+      /Invalid/,
+    );
+    await assert.rejects(
+      listPersonalGists("ghp_personal_token_value", "octocat", 0),
+      /Invalid/,
+    );
+  } finally {
+    global.fetch = original;
+  }
+});
+test("personal Gist guides are references, preserve current rewards, and reject unsafe saved links", async () => {
+  const { freshCycle, parseCycle, calculateRewards } =
+    await import("../lib/rewards");
+  const { streamProposal } = await import("../lib/reward-proposals");
+  const { versionCycle } = await import("../lib/reward-versions");
+  const c = freshCycle(),
+    before = calculateRewards(c);
+  c.proposalGistGuides = {
+    grip: {
+      id: "abcdef012345",
+      url: "https://gist.github.com/octocat/abcdef012345",
+      title: "Personal guide",
+      filename: "proposal.md",
+      body: "OLD WALLET,999999",
+    },
+  };
+  assert.deepEqual(calculateRewards(c), before);
+  assert.match(streamProposal(c, "grip"), /Personal Gist guide/);
+  assert.ok(!streamProposal(c, "grip").includes("OLD WALLET"));
+  assert.equal(
+    parseCycle(JSON.parse(JSON.stringify(c))).proposalGistGuides?.grip?.title,
+    "Personal guide",
+  );
+  assert.equal(versionCycle(c).proposalGistGuides?.grip?.body, undefined);
+  assert.throws(
+    () =>
+      parseCycle({
+        ...c,
+        proposalGistGuides: {
+          grip: { ...c.proposalGistGuides!.grip, url: "https://evil.example/" },
+        },
+      }),
+    /Invalid/,
+  );
+});
+test("personal GitHub and Gist routes enforce origin and member access before external requests", async () => {
+  const { POST: personal } = await import("../app/api/github/personal/route");
+  const { POST: load, GET: list } =
+    await import("../app/api/github/gists/route");
+  const original = global.fetch;
+  global.fetch = (async () => {
+    throw Error("No network allowed");
+  }) as typeof fetch;
+  try {
+    for (const handler of [personal, load]) {
+      assert.equal(
+        (
+          await handler(
+            new NextRequest(`${origin}/api/github/personal`, {
+              method: "POST",
+              headers: { origin: "https://evil.example" },
+            }),
+          )
+        ).status,
+        403,
+      );
+      assert.equal(
+        (
+          await handler(
+            new NextRequest(`${origin}/api/github/personal`, {
+              method: "POST",
+              headers: { origin },
+            }),
+          )
+        ).status,
+        401,
+      );
+    }
+    assert.equal(
+      (await list(new NextRequest(`${origin}/api/github/gists`))).status,
+      401,
+    );
+  } finally {
+    global.fetch = original;
+  }
+});

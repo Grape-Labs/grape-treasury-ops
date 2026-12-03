@@ -58,10 +58,6 @@ export function editContribution(
     next.evidence !== row.evidence
   )
     next.reviewed = false;
-  if (next.reviewed && !next.evidence.trim())
-    throw Error(
-      "Add work evidence or call notes before marking this row reviewed.",
-    );
   return {
     ...c,
     policyConfirmed: false,

@@ -62,7 +62,7 @@ test("four level choices map to exact scores, and changing one row redistributes
   assert.equal(next.policyConfirmed, false);
   assert.equal(c.contributions[0].level, 66);
 });
-test("scoring edits validate member/task/level, preserve source scores and require evidence for review", () => {
+test("scoring edits validate member/task/level, preserve source scores and allow native review without external evidence", () => {
   const c = fixture();
   c.contributions[0].importedLevel = 66;
   assert.equal(
@@ -76,9 +76,10 @@ test("scoring edits validate member/task/level, preserve source scores and requi
   );
   assert.throws(() => editContribution(c, "a", { member: "b" }), /already/);
   const empty = editContribution(c, "a", { evidence: "" });
-  assert.throws(
-    () => editContribution(empty, "a", { reviewed: true }),
-    /evidence/,
+  assert.equal(empty.contributions[0].reviewed, false);
+  assert.equal(
+    editContribution(empty, "a", { reviewed: true }).contributions[0].reviewed,
+    true,
   );
 });
 test("task guidance is descriptive metadata; it appears with proposal evidence without altering source payouts", () => {

@@ -14,7 +14,7 @@ import { rewardFormulaProfile } from "./reward-source";
 import { proposalEvidence } from "./reward-evidence";
 import { GUIDE_PROGRAMS, GUIDE_REALM } from "./proposal-guides";
 import { validAddress } from "./treasury";
-export const CALCULATION_VERSION = "grape-rewards-2026-12-03.1";
+export const CALCULATION_VERSION = "grape-rewards-2026-12-03.4";
 export const VERSION_APP = "grape-treasury-reward-versions";
 export const MAX_VERSION_BYTES = 2 * 1024 * 1024;
 export type RewardVersion = {
@@ -71,12 +71,12 @@ export function versionMessage(hash: string) {
 export function versionCycle(cycle: RewardCycle): RewardCycle {
   const copy = JSON.parse(JSON.stringify(cycle)) as RewardCycle;
   delete copy.versionLineage;
-  copy.contributions = copy.contributions.map((row) => ({
-    ...row,
-    evidence:
-      proposalEvidence(cycle, row) ||
-      "Task assessment recorded in this reward cycle.",
-  }));
+  copy.contributions = copy.contributions.map(
+    ({ importProvenance, ...row }) => ({
+      ...row,
+      evidence: proposalEvidence(cycle, row),
+    }),
+  );
   if (copy.sheetImport)
     copy.sheetImport = {
       ...copy.sheetImport,
@@ -91,6 +91,8 @@ export function versionCycle(cycle: RewardCycle): RewardCycle {
       delete guide.recipients;
       delete guide.recipientNote;
     }
+  for (const guide of Object.values(copy.proposalGistGuides ?? {}))
+    if (guide) delete guide.body;
   return copy;
 }
 export async function createRewardVersion(

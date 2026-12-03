@@ -344,7 +344,8 @@ export function importRewardWorkbook(
         category: cat.id,
         level: Number(level),
         importedLevel: Number(level),
-        evidence: `${source} — ${sheet.name}, row ${i + 1}: ${task}, ${label}.`,
+        evidence: "",
+        importProvenance: `${source} — ${sheet.name}, row ${i + 1}: ${task}, ${label}.`,
         reviewed: false,
       });
     }

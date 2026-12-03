@@ -1,3 +1,5 @@
+import { boundedBytes } from "./reward-workbook";
+import { validateGistGuide } from "../github-gists";
 import {
   createCipheriv,
   createDecipheriv,
@@ -96,11 +98,13 @@ export function githubCookie(
     maxAge,
   });
 }
-export async function githubApi(
-  path: "/user" | "/gists",
-  token: string,
-  body?: unknown,
-) {
+export async function githubApi(path: string, token: string, body?: unknown) {
+  if (
+    !/^\/(?:user|gists(?:\/[a-f0-9]{5,40}|\?per_page=30&page=\d{1,4})?)$/.test(
+      path,
+    )
+  )
+    throw new AuthError("Unsupported GitHub request.", 400);
   const response = await fetch(`https://api.github.com${path}`, {
     method: body ? "POST" : "GET",
     redirect: "error",
@@ -121,7 +125,9 @@ export async function githubApi(
         : "GitHub could not complete this request. Check your Gist permission and try again.",
       response.status === 401 ? 401 : 502,
     );
-  return response.json();
+  return JSON.parse(
+    (await boundedBytes(response.body, 2 * 1024 * 1024)).toString("utf8"),
+  );
 }
 export async function createProposalGist(
   token: string,
@@ -143,4 +149,103 @@ export async function createProposalGist(
   )
     throw Error("Invalid Gist response.");
   return result.html_url as string;
+}
+
+export async function connectPersonalGithub(token: string) {
+  if (
+    typeof token !== "string" ||
+    token.length < 16 ||
+    token.length > 512 ||
+    !/^[A-Za-z0-9_]+$/.test(token)
+  )
+    throw new AuthError(
+      "Enter a GitHub token with Gists read/write access.",
+      400,
+    );
+  const user = await githubApi("/user", token);
+  if (
+    typeof user.login !== "string" ||
+    !/^[A-Za-z0-9-]{1,39}$/.test(user.login)
+  )
+    throw new AuthError("Unable to verify this GitHub account.", 400);
+  await githubApi("/gists?per_page=30&page=1", token);
+  return user.login as string;
+}
+export async function listPersonalGists(
+  token: string,
+  login: string,
+  page: number,
+) {
+  if (!Number.isInteger(page) || page < 1 || page > 9999)
+    throw new AuthError("Invalid Gist page.", 400);
+  const values = await githubApi(`/gists?per_page=30&page=${page}`, token);
+  if (!Array.isArray(values))
+    throw new AuthError("Invalid GitHub Gist response.", 502);
+  return {
+    gists: values.flatMap((g) => {
+      if (
+        g.owner?.login?.toLowerCase() !== login.toLowerCase() ||
+        typeof g.id !== "string" ||
+        !/^[a-f0-9]{5,40}$/.test(g.id)
+      )
+        return [];
+      const files = Object.values(g.files ?? {})
+        .map((f: any) => f.filename)
+        .filter(
+          (name: unknown) =>
+            typeof name === "string" &&
+            /\.(md|markdown|txt)$/i.test(name as string),
+        );
+      if (!files.length) return [];
+      return [
+        {
+          id: g.id,
+          title: String(g.description || files[0]).slice(0, 2000),
+          files,
+          public: g.public === true,
+        },
+      ];
+    }),
+    hasMore: values.length === 30,
+  };
+}
+export async function readPersonalGist(
+  token: string,
+  login: string,
+  id: string,
+  filename: string,
+) {
+  if (
+    !/^[a-f0-9]{5,40}$/.test(id) ||
+    typeof filename !== "string" ||
+    filename.length > 255
+  )
+    throw new AuthError("Invalid Gist selection.", 400);
+  const gist = await githubApi(`/gists/${id}`, token);
+  if (gist.owner?.login?.toLowerCase() !== login.toLowerCase())
+    throw new AuthError(
+      "Select a Gist owned by your connected GitHub account.",
+      403,
+    );
+  const file = Object.prototype.hasOwnProperty.call(gist.files ?? {}, filename)
+    ? gist.files[filename]
+    : null;
+  if (
+    !file ||
+    file.truncated ||
+    typeof file.content !== "string" ||
+    file.content.length > 60000 ||
+    !/\.(md|markdown|txt)$/i.test(filename)
+  )
+    throw new AuthError(
+      "Choose a complete Markdown or text file up to 60,000 characters.",
+      400,
+    );
+  return validateGistGuide({
+    id,
+    url: `https://gist.github.com/${gist.owner.login}/${id}`,
+    title: String(gist.description || filename).slice(0, 2000),
+    filename,
+    body: file.content,
+  });
 }

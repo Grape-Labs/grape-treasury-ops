@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Github, Copy, ExternalLink, Upload } from "lucide-react";
+import PersonalGistPicker from "./PersonalGistPicker";
+import type { PersonalGistGuide } from "@/lib/github-gists";
 import type { RewardCycle } from "@/lib/rewards";
 import type { RewardTemplate } from "@/lib/reward-proposals";
 export default function ProposalGistUpload({
@@ -8,16 +10,20 @@ export default function ProposalGistUpload({
   program,
   text,
   ready,
+  onGuide,
 }: {
   cycle: RewardCycle;
   program: RewardTemplate;
   text: string;
   ready: boolean;
+  onGuide: (guide: PersonalGistGuide | null) => void;
 }) {
   const [account, setAccount] = useState<{
     configured: boolean;
     login: string | null;
   } | null>(null);
+  const [personalOpen, setPersonalOpen] = useState(false);
+  const [personalToken, setPersonalToken] = useState("");
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [isPublic, setPublic] = useState(false);
@@ -69,6 +75,37 @@ export default function ProposalGistUpload({
         error instanceof Error ? error.message : "Unable to connect GitHub.",
       );
     } finally {
+      setPending(false);
+    }
+  }
+  async function connectPersonal() {
+    setPending(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/github/personal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: personalToken }),
+      });
+      const data = await response.json();
+      if (!response.ok)
+        throw Error(data.error ?? "Unable to connect personal GitHub.");
+      setAccount({
+        configured: account?.configured ?? false,
+        login: data.login,
+      });
+      setPersonalOpen(false);
+      setMessage(
+        `Connected to personal GitHub as ${data.login}. You can upload proposals and browse your Gists.`,
+      );
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to connect personal GitHub.",
+      );
+    } finally {
+      setPersonalToken("");
       setPending(false);
     }
   }
@@ -174,6 +211,11 @@ export default function ProposalGistUpload({
           {!ready && (
             <p>Complete the proposal review below to enable upload.</p>
           )}
+          <PersonalGistPicker
+            key={account.login}
+            onUse={onGuide}
+            selected={cycle.proposalGistGuides?.[program]}
+          />
         </>
       ) : (
         <>
@@ -185,8 +227,59 @@ export default function ProposalGistUpload({
             <Github size={16} />
             Connect GitHub
           </button>
+          <button
+            className="button"
+            disabled={pending}
+            onClick={() => setPersonalOpen(!personalOpen)}
+          >
+            Use personal GitHub token
+          </button>
           {account && !account.configured && (
-            <p>GitHub uploads need to be enabled by the app administrator.</p>
+            <p>
+              OAuth sign-in is unavailable here. You can connect your personal
+              GitHub with a token instead.
+            </p>
+          )}
+          {personalOpen && (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void connectPersonal();
+              }}
+            >
+              <label>
+                Personal GitHub token
+                <input
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  required
+                  value={personalToken}
+                  disabled={pending}
+                  onChange={(event) => setPersonalToken(event.target.value)}
+                />
+              </label>
+              <p>
+                Use a token with Gists read/write access (classic token: gist
+                scope). Repository access is not needed. The token is sent to
+                this server for GitHub requests, kept in an encrypted HttpOnly
+                session cookie for one hour, and excluded from drafts and
+                backups.
+              </p>
+              <a
+                href="https://github.com/settings/tokens"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Create or manage GitHub tokens
+              </a>
+              <button
+                className="button primary"
+                disabled={pending || !personalToken.trim()}
+              >
+                Connect personal GitHub
+              </button>
+            </form>
           )}
         </>
       )}

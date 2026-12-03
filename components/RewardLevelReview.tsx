@@ -73,7 +73,7 @@ export default function RewardLevelReview({
   }
   const selectedMember =
     newMember || memberFilter || cycle.members[0]?.id || "";
-  const markable = visible.filter((r) => !r.reviewed && r.evidence.trim());
+  const markable = visible.filter((r) => !r.reviewed);
   return (
     <section className="panel rewards-panel rewards-level-review">
       <div className="rewards-section-title">
@@ -82,7 +82,8 @@ export default function RewardLevelReview({
           <p>
             Select a loaded member to review their tasks and change levels. One
             Performance score drives GRIP GRAPE, GUBA USDC and SOL; Merit is
-            reviewed separately.
+            reviewed separately. Record work notes here when useful; no external
+            sheet or link is required.
           </p>
         </div>
         <button className="button" onClick={onManageMembers}>
@@ -325,7 +326,7 @@ export default function RewardLevelReview({
               })
             }
           >
-            Mark shown evidenced rows reviewed ({markable.length})
+            Mark shown rows reviewed ({markable.length})
           </button>
           <button
             className="button"
@@ -357,7 +358,7 @@ export default function RewardLevelReview({
               <th>GRAPE</th>
               <th>USDC</th>
               {track === "performance" && <th>SOL</th>}
-              <th>Evidence & review</th>
+              <th>Work notes & review</th>
               <th>Remove</th>
             </tr>
           </thead>
@@ -450,8 +451,8 @@ export default function RewardLevelReview({
                   <td>
                     <textarea
                       rows={2}
-                      aria-label={`${label} ${cat.name} work evidence`}
-                      placeholder="Work delivered, links or dated call notes"
+                      aria-label={`${label} ${cat.name} work notes`}
+                      placeholder="Optional: describe work delivered or record the DAO call discussion"
                       value={row.evidence}
                       onChange={(e) =>
                         edit(row.id, { evidence: e.target.value })
@@ -461,7 +462,6 @@ export default function RewardLevelReview({
                       <input
                         type="checkbox"
                         checked={row.reviewed}
-                        disabled={!row.evidence.trim()}
                         onChange={(e) =>
                           edit(row.id, { reviewed: e.target.checked })
                         }

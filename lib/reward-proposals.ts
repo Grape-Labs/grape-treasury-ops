@@ -138,7 +138,7 @@ export const streamProposalTitle = (c: RewardCycle, key: RewardTemplate) =>
 const tokenDecimals = (token: keyof Amounts) => (token === "sol" ? 9 : 6);
 export const tokenAmount = (n: number, token: keyof Amounts) =>
   n.toFixed(tokenDecimals(token)).replace(/\.?0+$/, "");
-export function streamProposalIssues(c: RewardCycle, key: RewardTemplate) {
+function streamCalculationIssues(c: RewardCycle, key: RewardTemplate) {
   const issues = proposalIssues(c);
   const t = REWARD_TEMPLATES[key];
   const result = calculateRewards(c);
@@ -183,11 +183,14 @@ export function streamPolicyNotes(
     );
   return notes;
 }
-export function streamProposal(c: RewardCycle, key: RewardTemplate): string {
+export function generatedStreamProposal(
+  c: RewardCycle,
+  key: RewardTemplate,
+): string {
   const guide = selectedProposalGuide(c, key);
   const t = REWARD_TEMPLATES[key],
     result = calculateRewards(c),
-    issues = streamProposalIssues(c, key);
+    issues = streamCalculationIssues(c, key);
   const selectedTokens = t.tokens as readonly (keyof Amounts)[];
   // Use exactly the rounded wallet amounts exported in each batch, then sum them.
   const recipients = result.members
@@ -282,7 +285,7 @@ export function streamProposal(c: RewardCycle, key: RewardTemplate): string {
     ),
     `Total proposed distribution: ${describe(total)}.`,
     "",
-    "## Contribution evidence",
+    "## Contribution assessments",
     ...c.contributions
       .filter(
         (row) =>
@@ -299,6 +302,11 @@ export function streamProposal(c: RewardCycle, key: RewardTemplate): string {
     "**Reject (NO):** Do not authorize these distributions.",
     "",
     "## References",
+    ...(c.proposalGistGuides?.[key]
+      ? [
+          `- Personal Gist guide: [${clean(c.proposalGistGuides[key]!.title)}](${c.proposalGistGuides[key]!.url}). Reference only; current rewards use this cycle’s reviewed allocations.`,
+        ]
+      : []),
     `- Selected proposal guide: [${clean(guide.title)}](${guide.url}). Status recorded: ${clean(guide.state)}; loaded/reviewed: ${clean(guide.loadedAt)}. Historical recipients and amounts are not imported.`,
     ...(guide.url !== t.precedent
       ? [
@@ -316,4 +324,31 @@ export function streamProposal(c: RewardCycle, key: RewardTemplate): string {
     "## Execution reconciliation",
     "Recipient rows and totals above use the same rounded amounts as this draft’s batch exports (6 decimal places for GRAPE/USDC; 9 for SOL). Before submission, compare governance.so’s decoded instructions, recipient count and token totals with this proposal and the batch files. Historical descriptions and executable totals can differ; this document does not establish that transactions were created or executed.",
   ].join("\n");
+}
+
+// Policy confirmation changes on every edit; it is not a change to the figures
+// the editor started from. Keep custom prose intact until explicitly reset.
+export function proposalEditBasis(c: RewardCycle, key: RewardTemplate): string {
+  return generatedStreamProposal({ ...c, policyConfirmed: true }, key);
+}
+export function proposalTextIsStale(
+  c: RewardCycle,
+  key: RewardTemplate,
+): boolean {
+  const edit = c.proposalTextEdits?.[key];
+  return !!edit && edit.basis !== proposalEditBasis(c, key);
+}
+export function streamProposal(c: RewardCycle, key: RewardTemplate): string {
+  return c.proposalTextEdits?.[key]?.text ?? generatedStreamProposal(c, key);
+}
+export function streamProposalIssues(c: RewardCycle, key: RewardTemplate) {
+  const issues = streamCalculationIssues(c, key);
+  const edit = c.proposalTextEdits?.[key];
+  if (edit && !edit.text.trim())
+    issues.push("Enter proposal text or reset to the generated proposal.");
+  if (proposalTextIsStale(c, key))
+    issues.push(
+      "Reward inputs changed after this proposal was edited. Review the current figures, then keep your edits or reset to generated text.",
+    );
+  return issues;
 }

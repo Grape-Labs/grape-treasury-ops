@@ -531,3 +531,20 @@ test("gateway returns encrypted bytes without receiving a recovery key or decryp
     global.fetch = original;
   }
 });
+
+test("frozen versions and restored drafts retain the exact edited proposal text", async () => {
+  const { proposalEditBasis, streamProposal } =
+    await import("../lib/reward-proposals");
+  const { cycle, author, sign } = await fixture();
+  const text =
+    streamProposal(cycle, "grip") +
+    "\n\n## Correction\nDAO-approved wording before upload.";
+  cycle.proposalTextEdits = {
+    grip: { text, basis: proposalEditBasis(cycle, "grip") },
+  };
+  const version = await createRewardVersion(cycle, author, "frozen", sign);
+  assert.equal(version.files["proposal.md"], text);
+  const restored = await restoreRewardVersion(version);
+  assert.equal(streamProposal(restored, "grip"), text);
+  assert.equal((await verifyRewardVersion(version)).hash, version.hash);
+});

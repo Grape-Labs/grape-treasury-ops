@@ -13,6 +13,7 @@ import {
   type Amounts,
 } from "@/lib/rewards";
 import { rewardRuleDescription } from "@/lib/reward-scoring";
+import { migrateImportedEvidence } from "@/lib/reward-evidence";
 import RewardVersions from "./RewardVersions";
 import RewardLevelReview from "./RewardLevelReview";
 import RewardTemplateSetup from "./RewardTemplateSetup";
@@ -44,7 +45,17 @@ export default function DaoRewards({
       const saved = localStorage.getItem(STORAGE);
       if (saved) {
         const restored = parseCycle(JSON.parse(saved));
-        setCycle(restored);
+        const migrated = migrateImportedEvidence(restored);
+        setCycle(migrated);
+        if (migrated !== restored) {
+          try {
+            localStorage.setItem(STORAGE, JSON.stringify(migrated));
+          } catch {
+            setMessage(
+              "Imported sheet citations were moved out of work notes. Download a backup to preserve this draft; browser storage is unavailable.",
+            );
+          }
+        }
       }
     } catch {
       setMessage(
@@ -54,7 +65,7 @@ export default function DaoRewards({
     setReady(true);
   }, []);
   function update(next: RewardCycle) {
-    next = { ...next, policyConfirmed: false };
+    next = { ...migrateImportedEvidence(next), policyConfirmed: false };
     setCycle(next);
     try {
       localStorage.setItem(STORAGE, JSON.stringify(next));
@@ -157,6 +168,7 @@ export default function DaoRewards({
           ...next,
           proposalProgram: cycle.proposalProgram,
           proposalGuides: cycle.proposalGuides,
+          proposalGistGuides: cycle.proposalGistGuides,
         });
 
         setStep(step === "review" ? "review" : "call");
@@ -701,7 +713,11 @@ export default function DaoRewards({
       )}
       {step === "proposal" && (
         <>
-          <RewardBatchTransfers cycle={cycle} onStep={setStep} />
+          <RewardBatchTransfers
+            cycle={cycle}
+            onChange={patch}
+            onStep={setStep}
+          />
           <div className="panel rewards-panel">
             <h2>Allocation review</h2>
             <div className="rewards-totals">

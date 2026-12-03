@@ -1,3 +1,4 @@
+import { validateGistGuide, type PersonalGistGuide } from "./github-gists";
 import { validLineage, type VersionLineage } from "./version-lineage";
 import { proposalEvidence } from "./reward-evidence";
 import {
@@ -43,6 +44,7 @@ export type Contribution = {
   evidence: string;
   reviewed: boolean;
   importedLevel?: number;
+  importProvenance?: string;
 };
 export type RewardCycle = {
   versionLineage?: VersionLineage;
@@ -53,6 +55,10 @@ export type RewardCycle = {
   period: string;
   proposalPeriods?: { performance: string; merit: string };
   proposalProgram?: GuideProgram;
+  proposalTextEdits?: Partial<
+    Record<GuideProgram, { text: string; basis: string }>
+  >;
+  proposalGistGuides?: Partial<Record<GuideProgram, PersonalGistGuide>>;
   proposalGuides?: Partial<Record<GuideProgram, ProposalGuide>>;
   months: number;
   performance: Amounts;
@@ -222,8 +228,8 @@ export function proposalIssues(c: RewardCycle): string[] {
   if (!c.policyConfirmed)
     issues.push("Confirm budgets, category weights, period and member caps.");
   if (!c.contributions.length) issues.push("Add contributions to review.");
-  if (c.contributions.some((x) => !x.reviewed || !x.evidence.trim()))
-    issues.push("Review every contribution and add evidence or call notes.");
+  if (c.contributions.some((x) => !x.reviewed))
+    issues.push("Review every contribution in this reward cycle.");
   const result = calculateRewards(c);
   const rewarded = result.members.filter((m) =>
     tokens.some((t) => m.total[t] > 0),
@@ -275,7 +281,7 @@ export function rewardProposal(c: RewardCycle) {
           `${clean(m.name)} | ${clean(m.wallet)} | ${m.performance.grape.toFixed(6)} | ${m.performance.usdc.toFixed(6)} | ${m.performance.sol.toFixed(9)} | ${m.merit.grape.toFixed(6)} | ${m.merit.usdc.toFixed(6)}`,
       ),
     "",
-    "## Contribution evidence",
+    "## Contribution assessments",
     ...c.contributions.map(
       (r) =>
         `- ${clean(c.members.find((m) => m.id === r.member)?.name ?? "Unknown")}: ${clean(c.categories.find((x) => x.id === r.category)?.name ?? "Unknown")} — ${r.level}% — ${r.reviewed ? "reviewed" : "pending"}. ${clean(proposalEvidence(c, r))}${c.categories.find((cat) => cat.id === r.category)?.levelGuidance?.[r.level as 0 | 33 | 66 | 100] ? " Task criteria: " + clean(c.categories.find((cat) => cat.id === r.category)!.levelGuidance![r.level as 0 | 33 | 66 | 100]!) : ""}`,
@@ -405,6 +411,38 @@ export function parseCycle(input: unknown): RewardCycle {
     !GUIDE_PROGRAMS.includes(c.proposalProgram)
   )
     throw Error("Invalid proposal program.");
+  if (c.proposalTextEdits !== undefined) {
+    if (
+      !c.proposalTextEdits ||
+      typeof c.proposalTextEdits !== "object" ||
+      Array.isArray(c.proposalTextEdits)
+    )
+      throw Error("Invalid saved proposal edits.");
+    for (const [key, edit] of Object.entries(c.proposalTextEdits)) {
+      if (
+        !GUIDE_PROGRAMS.includes(key as GuideProgram) ||
+        !edit ||
+        typeof edit.text !== "string" ||
+        edit.text.length > 200000 ||
+        typeof edit.basis !== "string" ||
+        edit.basis.length > 1000000
+      )
+        throw Error("Invalid saved proposal text.");
+    }
+  }
+  if (c.proposalGistGuides !== undefined) {
+    if (
+      !c.proposalGistGuides ||
+      typeof c.proposalGistGuides !== "object" ||
+      Array.isArray(c.proposalGistGuides)
+    )
+      throw Error("Invalid saved Gist guides.");
+    for (const [key, guide] of Object.entries(c.proposalGistGuides)) {
+      if (!GUIDE_PROGRAMS.includes(key as GuideProgram))
+        throw Error("Invalid Gist guide program.");
+      validateGistGuide(guide);
+    }
+  }
   if (c.proposalGuides !== undefined) {
     if (
       !c.proposalGuides ||
@@ -428,6 +466,7 @@ export function parseCycle(input: unknown): RewardCycle {
       (r.importedLevel !== undefined &&
         ![0, 33, 66, 100].includes(r.importedLevel)) ||
       !str(r.evidence) ||
+      (r.importProvenance !== undefined && !str(r.importProvenance)) ||
       typeof r.reviewed !== "boolean" ||
       (pairs.has(pair) && !c.sheetImport)
     )
