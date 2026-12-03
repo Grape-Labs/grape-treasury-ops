@@ -100,6 +100,16 @@ export function requestOrigin(request: NextRequest) {
       );
     return url.origin;
   }
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.VERCEL_ENV === "production" &&
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ) {
+    const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    if (!/^[a-zA-Z0-9.-]+$/.test(host) || !host.includes("."))
+      throw Error("Invalid Vercel production domain.");
+    return `https://${host.toLowerCase()}`;
+  }
   if (process.env.NODE_ENV === "production")
     throw new Error("TREASURY_APP_ORIGIN is required in production.");
   // Next.js can normalize request.nextUrl to localhost in development. Host is the actual browser origin.

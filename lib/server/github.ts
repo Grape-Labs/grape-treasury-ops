@@ -6,7 +6,7 @@ import {
   createHash,
   randomBytes,
 } from "node:crypto";
-import type { NextRequest, NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { AuthError, requestOrigin } from "./auth";
 export const GITHUB_SESSION = "grape_ops_github";
 export const GITHUB_FLOW = "grape_ops_github_flow";
@@ -80,7 +80,8 @@ export function githubSession(request: NextRequest, wallet: string) {
 }
 export function githubConfigured() {
   return Boolean(
-    process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET,
+    process.env.GITHUB_CLIENT_ID?.trim() &&
+    process.env.GITHUB_CLIENT_SECRET?.trim(),
   );
 }
 export function githubCookie(
@@ -247,5 +248,41 @@ export async function readPersonalGist(
     title: String(gist.description || filename).slice(0, 2000),
     filename,
     body: file.content,
+  });
+}
+
+export function githubOAuthStatus(request: NextRequest) {
+  const missing = [
+    ...(!process.env.GITHUB_CLIENT_ID?.trim() ? ["GITHUB_CLIENT_ID"] : []),
+    ...(!process.env.GITHUB_CLIENT_SECRET?.trim()
+      ? ["GITHUB_CLIENT_SECRET"]
+      : []),
+  ];
+  return {
+    configured: missing.length === 0,
+    callbackUrl: `${requestOrigin(request)}/api/github/callback`,
+    missing,
+  };
+}
+export function githubCallbackPage(origin: string, ok: boolean) {
+  const nonce = randomBytes(18).toString("base64");
+  const text = ok
+    ? "GitHub connected. Returning to your proposal…"
+    : "GitHub sign-in could not be completed. Return to the app and try again.";
+  const target = JSON.stringify(origin).replaceAll("<", "\\u003c");
+  const href = origin
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;");
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GitHub connection</title><style nonce="${nonce}">body{background:#101113;color:#eeeef0;font:16px system-ui;max-width:38rem;margin:12vh auto;padding:24px;line-height:1.6}a{color:#b4ef79}</style></head><body><h1>${ok ? "GitHub connected" : "GitHub sign-in interrupted"}</h1><p>${text}</p><p>If this window stays open, close it and return to your proposal.</p><a href="${href}">Return to the app</a><script nonce="${nonce}">history.replaceState(null,"","/api/github/callback");if(window.opener){window.opener.postMessage({type:"grape:github-oauth",ok:${ok}},${target});${ok ? "window.close();" : ""}}</script></body></html>`;
+  return new NextResponse(html, {
+    status: ok ? 200 : 400,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "private, no-store, max-age=0",
+      "Referrer-Policy": "no-referrer",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`,
+    },
   });
 }

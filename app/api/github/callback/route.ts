@@ -8,6 +8,8 @@ import {
   githubApi,
   openGithub,
   sealGithub,
+  githubOAuthStatus,
+  githubCallbackPage,
 } from "@/lib/server/github";
 export const runtime = "nodejs";
 export async function GET(request: NextRequest) {
@@ -46,10 +48,10 @@ export async function GET(request: NextRequest) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          client_id: process.env.GITHUB_CLIENT_ID,
-          client_secret: process.env.GITHUB_CLIENT_SECRET,
+          client_id: process.env.GITHUB_CLIENT_ID?.trim(),
+          client_secret: process.env.GITHUB_CLIENT_SECRET?.trim(),
           code,
-          redirect_uri: `${origin}/api/github/callback`,
+          redirect_uri: githubOAuthStatus(request).callbackUrl,
           code_verifier: flow.verifier,
         }),
       },
@@ -67,16 +69,7 @@ export async function GET(request: NextRequest) {
       !/^[A-Za-z0-9-]{1,39}$/.test(user.login)
     )
       throw Error();
-    response = new NextResponse(
-      "GitHub connected. Close this tab and return to your proposal.",
-      {
-        headers: {
-          "Content-Type": "text/plain; charset=utf-8",
-          "Cache-Control": "no-store",
-          "Referrer-Policy": "no-referrer",
-        },
-      },
-    );
+    response = githubCallbackPage(origin, true);
     githubCookie(
       response,
       request,
@@ -92,18 +85,18 @@ export async function GET(request: NextRequest) {
       3600,
     );
   } catch {
-    response = new NextResponse(
-      "GitHub connection could not be completed. Close this tab and try Connect GitHub again.",
-      {
-        status: 400,
-        headers: {
-          "Content-Type": "text/plain; charset=utf-8",
-          "Cache-Control": "no-store",
-          "Referrer-Policy": "no-referrer",
-        },
-      },
-    );
+    let origin: string;
+    try {
+      origin = requestOrigin(request);
+    } catch {
+      origin = request.nextUrl.origin;
+    }
+    response = githubCallbackPage(origin, false);
   }
-  githubCookie(response, request, GITHUB_FLOW, "", 0);
+  try {
+    githubCookie(response, request, GITHUB_FLOW, "", 0);
+  } catch {
+    /* Invalid deployment origin is reported by the completion page. */
+  }
   return response;
 }

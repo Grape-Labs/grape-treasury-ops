@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Github, Copy, ExternalLink, Upload } from "lucide-react";
 import PersonalGistPicker from "./PersonalGistPicker";
 import type { PersonalGistGuide } from "@/lib/github-gists";
@@ -23,7 +23,12 @@ export default function ProposalGistUpload({
   const [account, setAccount] = useState<{
     configured: boolean;
     login: string | null;
+    callbackUrl?: string;
+    missing?: string[];
   } | null>(null);
+  const oauthPopup = useRef<Window | null>(null);
+  const oauthDeadline = useRef(0);
+  const [authenticating, setAuthenticating] = useState(false);
   const [personalOpen, setPersonalOpen] = useState(false);
   const [personalToken, setPersonalToken] = useState("");
   const [pending, setPending] = useState(false);
@@ -36,19 +41,77 @@ export default function ProposalGistUpload({
     text: string;
   } | null>(null);
   useEffect(() => {
-    let active = true;
+    let active = true,
+      refreshing = false;
     async function refresh() {
+      if (refreshing) return;
+      refreshing = true;
       try {
         const response = await fetch("/api/github", { cache: "no-store" });
         const data = await response.json();
-        if (active && response.ok) setAccount(data);
-      } catch {}
+        if (!active) return;
+        if (!response.ok) {
+          setMessage(
+            data.error ??
+              "Verify your wallet session before connecting GitHub.",
+          );
+          return;
+        }
+        setAccount(data);
+        if (data.login && oauthDeadline.current) {
+          oauthDeadline.current = 0;
+          setAuthenticating(false);
+          setMessage(`Signed in to GitHub as ${data.login}.`);
+          try {
+            oauthPopup.current?.close();
+          } catch {}
+          oauthPopup.current = null;
+        }
+      } catch {
+        if (active)
+          setMessage(
+            "Unable to check the GitHub connection. Try signing in again.",
+          );
+      } finally {
+        refreshing = false;
+      }
     }
+    function completed(event: MessageEvent) {
+      if (
+        event.origin !== window.location.origin ||
+        event.source !== oauthPopup.current ||
+        event.data?.type !== "grape:github-oauth"
+      )
+        return;
+      if (event.data.ok) void refresh();
+      else {
+        oauthDeadline.current = 0;
+        setAuthenticating(false);
+        oauthPopup.current = null;
+        setMessage("GitHub sign-in was not completed. Try again when ready.");
+      }
+    }
+    const timer = setInterval(() => {
+      if (!oauthDeadline.current) return;
+      if (Date.now() > oauthDeadline.current) {
+        oauthDeadline.current = 0;
+        setAuthenticating(false);
+        oauthPopup.current = null;
+        setMessage(
+          "GitHub sign-in is taking longer than expected. You can try again; return to this tab after authorizing.",
+        );
+        return;
+      }
+      void refresh();
+    }, 3000);
     void refresh();
     window.addEventListener("focus", refresh);
+    window.addEventListener("message", completed);
     return () => {
       active = false;
+      clearInterval(timer);
       window.removeEventListener("focus", refresh);
+      window.removeEventListener("message", completed);
     };
   }, []);
   async function connect() {
@@ -61,18 +124,24 @@ export default function ProposalGistUpload({
       setMessage("Allow the GitHub sign-in popup, then try again.");
       return;
     }
+    oauthPopup.current = popup;
     setPending(true);
+    setAuthenticating(true);
     setMessage("");
     try {
       const response = await fetch("/api/github", { method: "POST" });
       const data = await response.json();
       if (!response.ok) throw Error(data.error ?? "Unable to connect GitHub.");
+      oauthDeadline.current = Date.now() + 120000;
       popup.location.href = data.url;
       setMessage(
-        "Authorize GitHub in the new window, then close it and return here.",
+        "Complete GitHub sign-in in the new window. This proposal will reconnect automatically.",
       );
     } catch (error) {
       popup.close();
+      oauthDeadline.current = 0;
+      oauthPopup.current = null;
+      setAuthenticating(false);
       setMessage(
         error instanceof Error ? error.message : "Unable to connect GitHub.",
       );
@@ -225,29 +294,86 @@ export default function ProposalGistUpload({
         </>
       ) : (
         <>
-          <button
-            className="button"
-            disabled={pending || !account?.configured}
-            onClick={() => void connect()}
-          >
-            <Github size={16} />
-            Connect GitHub
-          </button>
-          <button
-            className="button"
-            disabled={pending}
-            onClick={() => setPersonalOpen(!personalOpen)}
-          >
-            Use personal GitHub token
-          </button>
+          <div className="rewards-actions github-auth-actions">
+            <button
+              className="button primary"
+              disabled={pending || authenticating || !account?.configured}
+              onClick={() => void connect()}
+            >
+              <Github size={16} />
+              {authenticating ? "Waiting for GitHub…" : "Sign in with GitHub"}
+            </button>
+            <button
+              className="button"
+              disabled={pending || authenticating}
+              aria-expanded={personalOpen}
+              onClick={() => setPersonalOpen(!personalOpen)}
+            >
+              Use personal GitHub token
+            </button>
+          </div>
+          {!account && <p>Checking GitHub connection…</p>}
           {account && !account.configured && (
-            <p>
-              OAuth sign-in is unavailable here. You can connect your personal
-              GitHub with a token instead.
-            </p>
+            <details className="github-oauth-setup">
+              <summary>Enable GitHub sign-in on Vercel</summary>
+              <p>
+                One-time deployment setup is needed. Register a GitHub OAuth
+                app, set its callback to the URL below, add the app credentials
+                in Vercel, then redeploy.
+              </p>
+              <label>
+                GitHub authorization callback URL
+                <input
+                  readOnly
+                  value={account.callbackUrl ?? ""}
+                  onFocus={(event) => event.currentTarget.select()}
+                />
+              </label>
+              <p>
+                Missing Vercel environment variables:{" "}
+                {(
+                  account.missing ?? [
+                    "GITHUB_CLIENT_ID",
+                    "GITHUB_CLIENT_SECRET",
+                  ]
+                ).map((name) => (
+                  <code key={name}>{name} </code>
+                ))}
+                . Keep the secret server-only.
+              </p>
+              <div className="rewards-actions github-auth-actions">
+                <a
+                  className="button"
+                  href="https://github.com/settings/developers"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  GitHub OAuth app settings
+                </a>
+                <button
+                  className="button"
+                  disabled={!account.callbackUrl}
+                  onClick={() =>
+                    void navigator.clipboard
+                      .writeText(account.callbackUrl!)
+                      .then(
+                        () => setMessage("GitHub callback URL copied."),
+                        () =>
+                          setMessage(
+                            "Select the callback URL above and copy it manually.",
+                          ),
+                      )
+                  }
+                >
+                  <Copy size={16} />
+                  Copy callback URL
+                </button>
+              </div>
+            </details>
           )}
           {personalOpen && (
             <form
+              className="github-token-form"
               onSubmit={(event) => {
                 event.preventDefault();
                 void connectPersonal();
@@ -272,19 +398,22 @@ export default function ProposalGistUpload({
                 session cookie for one hour, and excluded from drafts and
                 backups.
               </p>
-              <a
-                href="https://github.com/settings/tokens"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Create or manage GitHub tokens
-              </a>
-              <button
-                className="button primary"
-                disabled={pending || !personalToken.trim()}
-              >
-                Connect personal GitHub
-              </button>
+              <div className="rewards-actions github-auth-actions">
+                <a
+                  className="button"
+                  href="https://github.com/settings/tokens"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Create or manage GitHub tokens
+                </a>
+                <button
+                  className="button primary"
+                  disabled={pending || !personalToken.trim()}
+                >
+                  Connect personal GitHub
+                </button>
+              </div>
             </form>
           )}
         </>

@@ -11,6 +11,7 @@ import {
   GITHUB_FLOW,
   GITHUB_SESSION,
   githubConfigured,
+  githubOAuthStatus,
   githubCookie,
   githubSession,
   sealGithub,
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
     try {
       login = githubSession(request, member.wallet).login;
     } catch {}
-    return privateResponse({ configured: githubConfigured(), login });
+    return privateResponse({ ...githubOAuthStatus(request), login });
   } catch (error) {
     return authFailure(error);
   }
@@ -40,13 +41,14 @@ export async function POST(request: NextRequest) {
         },
         503,
       );
+    const configuration = githubOAuthStatus(request);
     const state = randomBytes(32).toString("base64url"),
       verifier = randomBytes(32).toString("base64url"),
       origin = requestOrigin(request);
     const url = new URL("https://github.com/login/oauth/authorize");
     url.search = new URLSearchParams({
-      client_id: process.env.GITHUB_CLIENT_ID!,
-      redirect_uri: `${origin}/api/github/callback`,
+      client_id: process.env.GITHUB_CLIENT_ID!.trim(),
+      redirect_uri: configuration.callbackUrl,
       scope: "gist",
       state,
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
