@@ -14,6 +14,7 @@ import {
 } from "@/lib/rewards";
 import { rewardRuleDescription } from "@/lib/reward-scoring";
 import { migrateImportedEvidence } from "@/lib/reward-evidence";
+import VineAttendance from "./VineAttendance";
 import RewardVersions from "./RewardVersions";
 import RewardLevelReview from "./RewardLevelReview";
 import RewardTemplateSetup from "./RewardTemplateSetup";
@@ -303,7 +304,7 @@ export default function DaoRewards({
                 <>
                   <p>
                     {importedSnapshotActive(cycle)
-                      ? "Member payouts match the imported workbook. Evidence, attendance and wallet corrections can be edited without changing allocations."
+                      ? "Member payouts match the imported workbook. Evidence and wallet corrections can be edited without changing allocations."
                       : "Calculation inputs have changed. Source payouts are no longer active and proposal export is blocked. Reimport to restore them, or enable level editing with the appropriate calculation profile."}
                   </p>
                   <button className="button" onClick={() => setStep("review")}>
@@ -409,12 +410,44 @@ export default function DaoRewards({
               </p>
             )}
           </div>
+          <VineAttendance
+            members={cycle.members}
+            onSave={(calls) =>
+              patch({
+                calls: [
+                  ...cycle.calls.filter(
+                    (call) =>
+                      !calls.some((incoming) => incoming.id === call.id),
+                  ),
+                  ...calls.map((call) => {
+                    const existing = cycle.calls.find(
+                      (saved) => saved.id === call.id,
+                    );
+                    return existing
+                      ? {
+                          ...call,
+                          attendees: [
+                            ...new Set([
+                              ...existing.attendees,
+                              ...call.attendees,
+                            ]),
+                          ],
+                          title: existing.title,
+                          notes: existing.notes,
+                        }
+                      : call;
+                  }),
+                ],
+              })
+            }
+          />
           <div className="rewards-section-title">
-            <h2>DAO calls</h2>
+            <h2>Call notes (optional)</h2>
             <button className="button" onClick={addCall}>
-              <Plus size={16} /> Add call
+              <Plus size={16} /> Add call notes
             </button>
           </div>
+
           {cycle.calls.map((call) => (
             <div className="panel rewards-panel" key={call.id}>
               <div className="rewards-fields">
@@ -448,34 +481,20 @@ export default function DaoRewards({
                   />
                 </label>
               </div>
-              <h3>Attendance · {call.attendees.length} checked in</h3>
-              <div className="rewards-attendees">
-                {cycle.members.map((m) => (
-                  <label key={m.id}>
-                    <input
-                      type="checkbox"
-                      checked={call.attendees.includes(m.id)}
-                      onChange={(e) =>
-                        patch({
-                          calls: cycle.calls.map((x) =>
-                            x.id === call.id
-                              ? {
-                                  ...x,
-                                  attendees: e.target.checked
-                                    ? [...x.attendees, m.id]
-                                    : x.attendees.filter((id) => id !== m.id),
-                                }
-                              : x,
-                          ),
-                        })
-                      }
-                    />
-                    {m.name}
-                  </label>
-                ))}
-              </div>
+              {call.attendees.length > 0 && (
+                <p>
+                  Recorded attendance:{" "}
+                  {call.attendees
+                    .map(
+                      (id) =>
+                        cycle.members.find((member) => member.id === id)
+                          ?.name ?? "Unknown member",
+                    )
+                    .join(", ")}
+                </p>
+              )}
               <label>
-                Call recap / discussion notes
+                Contribution review notes (optional)
                 <textarea
                   value={call.notes}
                   onChange={(e) =>
@@ -488,14 +507,15 @@ export default function DaoRewards({
                 />
               </label>
               <small>
-                Attendance is evidence only; add and review contributions to
-                allocate rewards.
+                Record decisions about tasks and levels if useful. These notes
+                are optional and do not change reward amounts.
               </small>
             </div>
           ))}
           {!cycle.calls.length && (
             <p className="rewards-empty">
-              Add a call to record attendance and the discussion.
+              Add call notes only if you want to keep a recap of
+              contribution-review decisions.
             </p>
           )}
         </>
