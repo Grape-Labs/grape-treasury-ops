@@ -455,11 +455,17 @@ export default function GovernanceDraftBuilder({
             <br />
             Treasury source: <code>{prepared.plan.treasury}</code>
             <br />
-            {prepared.plan.groups.length} recipient actions ·{" "}
-            {prepared.plan.groups.length} recipient actions ·{" "}
-            {prepared.plan.batches.length} packed draft transactions ·{" "}
             {Math.ceil(prepared.plan.batches.length / 16)} batch signing
-            request(s) · execution delay {prepared.plan.holdUpSeconds} seconds.
+            request(s)
+            {" · "}
+            {prepared.plan.groups.length} recipients
+            {" · "}
+            {prepared.plan.batches.length} on-chain transactions
+            {" · "}execution delay {prepared.plan.holdUpSeconds} seconds.
+            <br />
+            Instructions are packed within transaction size limits. Transactions
+            are signed together in batches of up to 16, then submitted in order.
+            Your wallet controls how it displays the signing request.
           </p>
           <details open>
             <summary>Recipient instruction preview</summary>
@@ -545,22 +551,24 @@ export default function GovernanceDraftBuilder({
             instructions. My wallet pays network fees, account rent and any
             required proposal deposit. Do not start voting or execute rewards.
           </label>
-          <button
-            className="button primary rewards-draft-action"
-            disabled={
-              pending ||
-              !consent ||
-              !prepared.plan.canCreate ||
-              progress === prepared.plan.batches.length
-            }
-            onClick={() => void create()}
-          >
-            {pending
-              ? `Creating draft ${progress + 1}/${prepared.plan.batches.length}…`
-              : progress
-                ? "Resume draft creation"
-                : "Sign & create draft only"}
-          </button>
+          <div className="rewards-draft-prepare-row">
+            <button
+              className="button primary rewards-draft-action"
+              disabled={
+                pending ||
+                !consent ||
+                !prepared.plan.canCreate ||
+                progress === prepared.plan.batches.length
+              }
+              onClick={() => void create()}
+            >
+              {pending
+                ? `Creating draft ${progress + 1}/${prepared.plan.batches.length}…`
+                : progress
+                  ? "Resume draft creation"
+                  : "Sign & create draft only"}
+            </button>
+          </div>
         </>
       )}
       {proposal && (
