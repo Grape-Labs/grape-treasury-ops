@@ -12,6 +12,7 @@ type WalletState = {
   connect: (wallet: StandardWallet) => Promise<void>;
   disconnect: () => Promise<void>;
   signMessage: (message: Uint8Array) => Promise<Uint8Array>;
+  signTransaction: (transaction: Uint8Array) => Promise<Uint8Array>;
 };
 const Context = createContext<WalletState | null>(null);
 export function WalletProvider({ children }: { children: React.ReactNode }) {
@@ -88,8 +89,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     setWallet(null);
     setAccount(null);
     const feature = wallet?.features["standard:disconnect"] as
-      | { disconnect: () => Promise<void> }
-      | undefined;
+      { disconnect: () => Promise<void> } | undefined;
     await feature?.disconnect();
   }
   async function signMessage(message: Uint8Array) {
@@ -119,9 +119,42 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       throw new Error("The wallet returned a different signed message.");
     return result.signature;
   }
+  async function signTransaction(transaction: Uint8Array) {
+    if (!wallet || !account) throw Error("Connect a wallet first.");
+    const attempt = generation.current;
+    const feature = wallet.features["solana:signTransaction"] as
+      | {
+          signTransaction: (input: {
+            account: WalletAccount;
+            transaction: Uint8Array;
+            chain: "solana:mainnet";
+          }) => Promise<readonly { signedTransaction: Uint8Array }[]>;
+        }
+      | undefined;
+    if (!feature)
+      throw Error(
+        "This wallet cannot sign draft transactions here. Use governance.so with a compatible wallet.",
+      );
+    const [result] = await feature.signTransaction({
+      account,
+      transaction,
+      chain: "solana:mainnet",
+    });
+    if (attempt !== generation.current || !result?.signedTransaction)
+      throw Error("Wallet changed or returned no signed transaction.");
+    return result.signedTransaction;
+  }
   return (
     <Context.Provider
-      value={{ wallets, wallet, account, connect, disconnect, signMessage }}
+      value={{
+        wallets,
+        wallet,
+        account,
+        connect,
+        disconnect,
+        signMessage,
+        signTransaction,
+      }}
     >
       {children}
     </Context.Provider>

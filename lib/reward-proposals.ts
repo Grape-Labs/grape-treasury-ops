@@ -230,6 +230,9 @@ export function generatedStreamProposal(
       : "The Merit Rewards Program recognizes contributions to the DAO through category-based awards. Its objectives are to recognize member work, encourage high-quality contributions and make the allocation transparent.",
     "",
     "## Methodology and applied policy",
+    selectedTokens.includes("grape")
+      ? "GRAPE awards are grants of governance power: governing tokens are deposited into the Grape realm for each recipient. These are not transfers to recipient token wallets."
+      : "USDC and SOL awards use treasury transfers to the listed recipients. They do not grant GRAPE governance power.",
     ...(importedSnapshotActive(c)
       ? [
           `Allocations preserve the saved final member payouts in the imported ${c.sheetImport!.profile} workbook. They are reconciled to its five EMISSIONS RESULTS totals. This template does not recalculate or retrospectively change those awards.`,

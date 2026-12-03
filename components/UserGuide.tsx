@@ -170,6 +170,7 @@ const rewardSteps: GuideStep[] = [
       "Open 5. Proposal & batches. Resolve pending task reviews, invalid or duplicate rewarded wallets and budget overruns, then confirm the period, budgets, weights and member caps.",
       "Check the saved reward program and proposal title. Use Change template or proposal guide to return to 1. Template if needed; exports use current draft scores and allocations.",
       "In Copy your proposal, use Copy proposal text for the proposal body or Copy title for its title. Beside it, Batch instructions contains the recipient wallet and amount text. Click Copy GRAPE wallet,amount, Copy USDC wallet,amount or Copy SOL wallet,amount and paste into governance.so’s batch transfers / grants recipient field for that token.",
+      "GRAPE awards use Grant governance power, not token transfers. USDC and SOL use batch transfers. To prepare them here, open Create proposal draft here (optional), provide the readable proposal URL and review the generated instructions. Sign & create draft only stores the proposal and instructions; sign-off, voting and reward execution happen later.",
       "GUBA Performance uses one proposal covering both USDC and SOL. The GUBA template shows USDC and SOL recipient lists together, with separate Copy buttons. Each line is wallet,amount with no header, names or extra columns; zero recipients are omitted.",
       "Combined token lists are custom exports, with no historical proposal template. Use separate streams or a combined list for a token, so the same rewards are not included twice.",
       "For a private backup, select a signed version in Versions & permanent archive, choose Encrypt selected version, and save the encrypted package plus its separate recovery key. Only ciphertext is uploaded on this path. Recover by importing both files and choosing Decrypt & verify locally. Keep the key separate; without it the package cannot be recovered.",
@@ -351,6 +352,25 @@ articles.push(
     destination: "rewards",
     rewardStep: "policy",
     action: "Inspect reward policy",
+  },
+  {
+    id: "reward-governance-draft",
+    title: "Create a governance proposal draft directly",
+    icon: FileText,
+    summary:
+      "Optional in-app draft creation with GRAPE governance-power grants and USDC/SOL transfers.",
+    paragraphs: [
+      "GRAPE reward batches use Grant governance power, not a token transfer. The execution instruction deposits GRAPE into the Grape realm for each recipient’s token-owner record. Missing recipient records are prepared for creation. USDC uses treasury SPL token transfers with idempotent recipient token-account creation; SOL uses native treasury transfers. The wallet,amount format is shared, but the action differs by token.",
+      "After completing the reward review in 5. Proposal & batches, open Create proposal draft here (optional). Publish the readable, corrected proposal text to Arweave or Gist and paste its HTTPS URL into Published proposal description URL. Do not use an encrypted backup URL as a public proposal description. The default governance account comes from the reviewed reward precedent, and the native governance treasury is selected as the source. Advanced source settings let you choose another verified governance account belonging to the Grape realm.",
+      "Prepare draft & instructions checks realm/program ownership, source token accounts, current balances, the proposer’s token-owner record and proposal threshold. Inspect the recipient action, wallet, amount and token for each row, and Download prepared instructions if useful. Required voter-weight add-ins are detected; unsupported ones leave direct creation disabled instead of bypassing them. A preparation may also be blocked by an ineligible proposer or insufficient source balance. That does not prevent reviewing or downloading the prepared instruction package.",
+      "Sign & create draft only asks the connected wallet to approve the proposal-account/signatory transaction and each instruction-insertion transaction in sequence. Your wallet pays network fees and account rent. It does not sign off the proposal, start voting, deposit awarded GRAPE or transfer USDC/SOL. The reward actions remain stored instructions requiring later governance approval and execution. Make sure the linked document matches the current edited proposal before signing.",
+      "Each transaction is simulated before wallet signing. The server verifies that the signed transaction matches the prepared message and proposer before submission. A completed step is checked on-chain before it is skipped on retry, and final verification compares the draft’s instruction count, contents, option and execution delay with the prepared package. Completion is reported only while it remains an unsigned-off Draft.",
+      "If an approval is cancelled or confirmation is uncertain, confirmed steps remain on-chain. Resume the same prepared draft within its 30-minute preparation window, or use Open draft in governance.so to finish there. Changing reward inputs, source settings or wallet invalidates the preparation. Leaving the view stops further wallet prompts; an already submitted transaction can still confirm. The last draft link and submitted signatures are kept locally for recovery. No database or server-held signing key is used.",
+      "Recipients in on-chain proposal instructions are publicly visible. Keep Discord/member-to-wallet mappings in encrypted records, and review the public description before creating a draft. Treasury funding and recipient account state can change before execution, so review executable instructions again in governance.so before final sign-off.",
+    ],
+    destination: "rewards",
+    rewardStep: "proposal",
+    action: "Prepare on-chain draft instructions",
   },
   {
     id: "reward-versions",

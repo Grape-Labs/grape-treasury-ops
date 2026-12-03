@@ -14,7 +14,7 @@ import { rewardFormulaProfile } from "./reward-source";
 import { proposalEvidence } from "./reward-evidence";
 import { GUIDE_PROGRAMS, GUIDE_REALM } from "./proposal-guides";
 import { validAddress } from "./treasury";
-export const CALCULATION_VERSION = "grape-rewards-2026-12-03.4";
+export const CALCULATION_VERSION = "grape-rewards-2026-12-03.5";
 export const VERSION_APP = "grape-treasury-reward-versions";
 export const MAX_VERSION_BYTES = 2 * 1024 * 1024;
 export type RewardVersion = {

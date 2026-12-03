@@ -9,9 +9,9 @@ import {
 } from "@/lib/reward-proposals";
 import ProposalGuidePicker from "./ProposalGuidePicker";
 const TEMPLATE_DETAILS: Record<RewardTemplate, string> = {
-  grip: "Performance awards paid in GRAPE",
+  grip: "Performance awards granted as GRAPE governance power",
   guba: "Performance awards paid in USDC, plus SOL incentives",
-  grapeMerit: "Quarterly Merit awards paid in GRAPE",
+  grapeMerit: "Quarterly Merit awards granted as GRAPE governance power",
   gubaMerit: "Quarterly Merit awards paid in USDC",
 };
 export default function RewardTemplateSetup({

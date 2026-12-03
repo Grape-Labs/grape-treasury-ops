@@ -19,6 +19,7 @@ import {
   streamProposalTitle,
   streamPolicyNotes,
 } from "@/lib/reward-proposals";
+import GovernanceDraftBuilder from "./GovernanceDraftBuilder";
 import ProposalGistUpload from "./ProposalGistUpload";
 import { download } from "@/lib/treasury";
 
@@ -77,7 +78,12 @@ export default function RewardBatchTransfers({
     return (
       <section className="rewards-batch-card" key={`${scope}-${token}`}>
         <div className="rewards-section-title">
-          <h4>{symbol} recipients</h4>
+          <h4>
+            {symbol}{" "}
+            {token === "grape"
+              ? "governance-power grants"
+              : "transfer recipients"}
+          </h4>
           <small>{count} wallets</small>
         </div>
         <label>
@@ -103,7 +109,7 @@ export default function RewardBatchTransfers({
             onClick={() =>
               void copy(
                 text,
-                `${label} wallet,amount list copied. Paste it into the ${symbol} batch recipient field in governance.so.`,
+                `${label} wallet,amount list copied. ${token === "grape" ? "Use Grant governance power in governance.so, not a token transfer." : `Use the ${symbol} batch transfer recipient field in governance.so.`}`,
               )
             }
           >
@@ -275,9 +281,9 @@ export default function RewardBatchTransfers({
         <section className="rewards-proposal-batches">
           <h3>Batch instructions</h3>
           <p>
-            These are the recipient wallet and amount lists you paste into
-            governance.so’s batch transfers / grants recipient field. Choose the
-            matching token there.
+            GRAPE lists are for Grant governance power in governance.so, not
+            token transfers. USDC and SOL lists are for batch transfers. Choose
+            the corresponding action and token there.
           </p>
           {templateKey === "guba" && (
             <p>
@@ -294,6 +300,7 @@ export default function RewardBatchTransfers({
           </pre>
         </section>
       </div>
+      <GovernanceDraftBuilder cycle={cycle} ready={!templateIssues.length} />
       {templateIssues.length > 0 && (
         <div className="rewards-issues" role="status">
           <strong>Complete these items to enable copying</strong>

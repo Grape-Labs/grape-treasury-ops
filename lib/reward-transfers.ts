@@ -9,7 +9,7 @@ export type TransferScope = "performance" | "merit" | "combined";
 export const TRANSFER_STREAMS = [
   {
     id: "performance-grape",
-    label: "GRIP Performance — GRAPE",
+    label: "GRIP Performance — GRAPE governance power",
     scope: "performance",
     token: "grape",
   },
@@ -27,7 +27,7 @@ export const TRANSFER_STREAMS = [
   },
   {
     id: "merit-grape",
-    label: "GRAPE Merit — GRAPE",
+    label: "GRAPE Merit — GRAPE governance power",
     scope: "merit",
     token: "grape",
   },

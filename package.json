@@ -12,7 +12,10 @@
   "dependencies": {
     "@ardrive/turbo-upload": "^0.7.0",
     "@solana/addresses": "^8.6.0",
+    "@solana/spl-governance": "^0.3.28",
+    "@solana/web3.js": "^1.98.4",
     "@wallet-standard/app": "^1.1.0",
+    "bn.js": "^5.2.5",
     "bs58": "^6.0.0",
     "exceljs": "^4.4.0",
     "lucide-react": "^0.468.0",
@@ -30,6 +33,10 @@
   "overrides": {
     "exceljs": {
       "uuid": "^11.1.1"
+    },
+    "jayson": {
+      "uuid": "^11.1.1",
+      "stream-json": "^3.6.0"
     }
   }
 }
