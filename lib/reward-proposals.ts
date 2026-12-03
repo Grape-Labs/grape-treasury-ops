@@ -5,6 +5,7 @@ import {
   type Amounts,
   type RewardCycle,
 } from "./rewards";
+import { parseProposalGuideUrl, type ProposalGuide } from "./proposal-guides";
 import { rewardRuleDescription } from "./reward-scoring";
 import { importedSnapshotActive, rewardFormulaProfile } from "./reward-source";
 
@@ -94,6 +95,23 @@ export const REWARD_TEMPLATES = {
   },
 } as const;
 export type RewardTemplate = keyof typeof REWARD_TEMPLATES;
+export function reviewedProposalGuide(key: RewardTemplate): ProposalGuide {
+  const t = REWARD_TEMPLATES[key];
+  const period =
+    t.track === "merit" ? "Q3 2026 (July-September)" : "October 2026";
+  return {
+    ...parseProposalGuideUrl(t.precedent),
+    title: `${t.title}${t.track === "merit" ? " for " : " | "}${period}`,
+    state: "Completed (reviewed Dec 2, 2026)",
+    verified: false,
+    loadedAt: "2026-12-02",
+    note: "Reviewed proposal reference. Load the link to check its current on-chain metadata and source text.",
+  };
+}
+export const selectedProposalGuide = (
+  c: RewardCycle,
+  key: RewardTemplate,
+): ProposalGuide => c.proposalGuides?.[key] ?? reviewedProposalGuide(key);
 export const templateForStream = (id: string): RewardTemplate | null =>
   (
     ({
@@ -166,6 +184,7 @@ export function streamPolicyNotes(
   return notes;
 }
 export function streamProposal(c: RewardCycle, key: RewardTemplate): string {
+  const guide = selectedProposalGuide(c, key);
   const t = REWARD_TEMPLATES[key],
     result = calculateRewards(c),
     issues = streamProposalIssues(c, key);
@@ -314,7 +333,15 @@ export function streamProposal(c: RewardCycle, key: RewardTemplate): string {
     "**Reject (NO):** Do not authorize these distributions.",
     "",
     "## References",
-    `- Prior proposal / template: [${t.precedentLabel}](${t.precedent}). Historical amounts are not reused.`,
+    `- Selected proposal guide: [${clean(guide.title)}](${guide.url}). Status recorded: ${clean(guide.state)}; loaded/reviewed: ${clean(guide.loadedAt)}. Historical recipients and amounts are not imported.`,
+    ...(guide.url !== t.precedent
+      ? [
+          `- Base reward-program format: [${t.precedentLabel}](${t.precedent}). The selected guide does not override this draft’s calculation rules.`,
+        ]
+      : []),
+    ...(guide.descriptionUrl
+      ? [`- Selected guide source text: ${safeSource(guide.descriptionUrl)}`]
+      : []),
     `- Current calculation source: ${safeSource(source)}`,
     ...(knownGids
       ? worksheetIds.map(

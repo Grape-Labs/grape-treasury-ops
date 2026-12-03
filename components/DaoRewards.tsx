@@ -671,6 +671,11 @@ export default function DaoRewards({
       )}
       {step === "proposal" && (
         <>
+          <RewardBatchTransfers
+            cycle={cycle}
+            onChange={patch}
+            onStep={setStep}
+          />
           <div className="panel rewards-panel">
             <h2>Allocation review</h2>
             <div className="rewards-totals">
@@ -711,7 +716,7 @@ export default function DaoRewards({
                 </tbody>
               </table>
             </div>
-            <label className="rewards-check">
+            <label id="reward-policy-confirmation" className="rewards-check">
               <input
                 type="checkbox"
                 checked={cycle.policyConfirmed}
@@ -792,7 +797,6 @@ export default function DaoRewards({
               separately after DAO approval.
             </p>
           </div>
-          <RewardBatchTransfers cycle={cycle} onChange={patch} />
           <details className="panel rewards-panel">
             <summary>Full allocation summary preview</summary>
             <pre className="rewards-preview">{rewardProposal(cycle)}</pre>

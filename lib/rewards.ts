@@ -3,6 +3,12 @@ import {
   rewardFormulaProfile,
   type SheetImport,
 } from "./reward-source";
+import {
+  GUIDE_PROGRAMS,
+  validateProposalGuide,
+  type ProposalGuide,
+  type GuideProgram,
+} from "./proposal-guides";
 import { rewardRuleDescription } from "./reward-scoring";
 import categories from "@/data/reward-categories.json";
 import { validAddress } from "./treasury";
@@ -43,6 +49,7 @@ export type RewardCycle = {
   title: string;
   period: string;
   proposalPeriods?: { performance: string; merit: string };
+  proposalGuides?: Partial<Record<GuideProgram, ProposalGuide>>;
   months: number;
   performance: Amounts;
   merit: Amounts;
@@ -390,6 +397,19 @@ export function parseCycle(input: unknown): RewardCycle {
       )
     )
       throw Error("Invalid level guidance.");
+  }
+  if (c.proposalGuides !== undefined) {
+    if (
+      !c.proposalGuides ||
+      typeof c.proposalGuides !== "object" ||
+      Array.isArray(c.proposalGuides)
+    )
+      throw Error("Invalid saved proposal guides.");
+    for (const [key, guide] of Object.entries(c.proposalGuides)) {
+      if (!GUIDE_PROGRAMS.includes(key as GuideProgram))
+        throw Error("Invalid proposal guide program.");
+      validateProposalGuide(guide);
+    }
   }
   const pairs = new Set<string>();
   for (const r of c.contributions) {

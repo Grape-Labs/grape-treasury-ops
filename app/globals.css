@@ -3166,3 +3166,138 @@ select.form-input,
 .guide-tutorial-tracks button {
   padding: 10px 16px;
 }
+.rewards-template-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0 24px;
+}
+.rewards-template-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.rewards-template-card.selected {
+  border-color: var(--accent);
+  background: #b4ef790a;
+}
+.rewards-template-choice {
+  border: 0;
+  background: transparent;
+  padding: 18px;
+  width: 100%;
+  text-align: left;
+  display: grid;
+  gap: 12px;
+}
+.rewards-template-choice strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.rewards-template-choice > span:not(.rewards-template-action) {
+  color: var(--muted);
+  line-height: 1.5;
+  min-height: 42px;
+}
+.rewards-template-action {
+  color: var(--accent);
+  font-weight: 600;
+}
+.rewards-template-card > a {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 0 18px 18px;
+  font-size: 12px;
+}
+.rewards-proposal-output-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  margin: 24px 0;
+  align-items: start;
+}
+.rewards-proposal-output-grid > section {
+  min-width: 0;
+}
+.rewards-batch-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  padding: 16px;
+  margin: 16px 0;
+}
+.rewards-batch-card h4 {
+  margin: 0 0 12px;
+}
+.rewards-batch-card > small {
+  display: block;
+  margin-top: 12px;
+}
+.dao-rewards .rewards-proposal-text {
+  white-space: pre-wrap;
+  min-height: 440px;
+}
+.rewards-batch-example {
+  color: var(--muted);
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 16px;
+}
+.rewards-copy-status {
+  color: var(--accent) !important;
+}
+#reward-policy-confirmation {
+  scroll-margin-top: 110px;
+}
+@media (max-width: 1200px) {
+  .rewards-template-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rewards-proposal-output-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .rewards-template-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.rewards-guide-picker {
+  margin: 24px 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.rewards-proposal-link-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+  margin-top: 16px;
+}
+.rewards-guide-source,
+.rewards-selected-guide {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  margin-top: 18px;
+}
+.dao-rewards .rewards-guide-source textarea,
+.dao-rewards .rewards-selected-guide textarea {
+  margin-top: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+}
+.rewards-selected-guide > a {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+@media (max-width: 700px) {
+  .rewards-proposal-link-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

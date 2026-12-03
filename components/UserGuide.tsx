@@ -151,12 +151,13 @@ const rewardSteps: GuideStep[] = [
     icon: Settings2,
   },
   {
-    title: "Prepare proposals and batch grants",
+    title: "Use proposal templates and copy batches",
     lead: "Use the historical proposal template for the reward stream, then copy the matching wallet and amount lists into governance.so.",
     instructions: [
       "Open 4. Proposal. Resolve missing evidence, pending reviews, invalid or duplicate rewarded wallets and budget overruns, then confirm the period, budgets, weights and member caps.",
-      "In Reward program / payout stream, select GRIP Performance, GUBA Performance/SOL, GRAPE Merit or GUBA Merit. Check its proposal period, prior proposal link, policy notes and preview. Export the stream proposal or copy its text.",
-      "GUBA Performance uses one proposal covering both USDC and SOL. Select each token stream separately to copy or download its batch. Each line is wallet,amount with no header, names or extra columns; zero recipients are omitted.",
+      "At the top of 4. Proposal, choose Use this template on GRIP Performance, GUBA Performance, GRAPE Merit or GUBA Merit. View original proposal opens the reviewed precedent. Use Select a reviewed or saved proposal to choose a guide, or paste a Grape governance.so proposal URL, select Load proposal guide, review the source and choose Use this proposal as guide. Check the new period and title; the template uses current draft scores and allocations, not the old payout numbers.",
+      "In 2. Copy your proposal, use Copy proposal text for the proposal body or Copy title for its title. Beside it, 3. Copy your batch instructions contains the recipient wallet and amount text. Click Copy GRAPE wallet,amount, Copy USDC wallet,amount or Copy SOL wallet,amount and paste into governance.so’s batch transfers / grants recipient field for that token.",
+      "GUBA Performance uses one proposal covering both USDC and SOL. The GUBA template shows USDC and SOL recipient lists together, with separate Copy buttons. Each line is wallet,amount with no header, names or extra columns; zero recipients are omitted.",
       "Combined token lists are custom exports, with no historical proposal template. Use separate streams or a combined list for a token, so the same rewards are not included twice.",
       "Before submission, compare governance.so’s decoded instructions, recipient counts and token totals with the proposal and batch files. Exports do not create or execute transactions. Use Backup to preserve the draft; Back up & start new cycle retains members and starts a fresh scoring period.",
     ],
@@ -172,6 +173,7 @@ type GuideArticle = {
   icon: typeof Wallet;
   summary: string;
   paragraphs: string[];
+  codeExample?: string;
   destination: GuideDestination;
   rewardStep?: RewardStep;
   action: string;
@@ -341,8 +343,10 @@ articles.push(
       "GRIP Performance, GUBA Performance with SOL, GRAPE Merit and GUBA Merit.",
     paragraphs: [
       "4. Proposal provides four templates based on the completed governance.so proposals reviewed for October Performance and Q3 2026 Merit. GRIP Performance distributes GRAPE for work; GUBA Performance covers USDC and SOL incentives in one proposal; GRAPE Merit and GUBA Merit are separate quarterly awards. GRIP is not the label for a combined cross-program token export.",
-      "Select Reward program / payout stream and check Proposal reward period. Performance and Merit periods are separately editable. Imported workbooks infer these from their score tabs and workbook year. Templates use current draft figures and contain a summary, abstract, applied methodology, budget/distribution/productivity, pool allocations, recipient wallets, evidence, YES/NO authorization wording and references to the prior proposal and relevant source material.",
-      "Use the preview, Download template draft, Export [stream] proposal, Copy proposal text or Copy proposal title. Ready exports require reviewed evidence, valid distinct rewarded wallets, a funded allocation, no budget overrun, valid calculation inputs and policy confirmation. Export allocation summary is a separate cross-stream report, not a replacement for the selected proposal template.",
+      "Choose one of the four Use this template cards at the top of 4. Proposal, then check Proposal reward period. Performance and Merit periods are separately editable. Imported workbooks infer these from their score tabs and workbook year. Templates use current draft figures and contain a summary, abstract, applied methodology, budget/distribution/productivity, pool allocations, recipient wallets, evidence, YES/NO authorization wording and references to the prior proposal and relevant source material.",
+      "Use 2. Copy your proposal to inspect the text, Download draft, Export proposal, Copy proposal text or Copy title. Ready exports require reviewed evidence, valid distinct rewarded wallets, a funded allocation, no budget overrun, valid calculation inputs and policy confirmation. Export allocation summary is a separate cross-stream report, not a replacement for the selected proposal template.",
+      "Choose a source in Select a reviewed or saved proposal, or paste a complete Grape governance.so proposal link and select Load proposal guide. The app verifies the proposal account and Grape DAO ownership on Solana, and displays its title and recorded status. Gist and Arweave source text can be previewed; other hosts remain links. Choose which reward program to guide, then Use this proposal as guide. Saved guides are included in reward backups and appear in the dropdown.",
+      "A selected guide provides a source to compare and cite. Its old recipients, amounts, levels and policies are not imported. The new proposal keeps the selected reward program’s structure and your current draft’s calculation rules, with the selected guide in References. Source text is displayed for comparison. Changing the guide requires policy reconfirmation, without changing allocations.",
       "Historical payout numbers are not reused. Legacy GRIPv2 rationale is labelled historical, and imported source payouts are preserved until you explicitly enable recalculation. The proposal does not assert that governance instructions exist or match; compare the actual decoded instructions before submission.",
     ],
     destination: "rewards",
@@ -356,11 +360,13 @@ articles.push(
     summary:
       "Copy plain wallet,amount rows for the selected reward stream and token.",
     paragraphs: [
-      "In Reward proposals & batch transfers / grants, choose the reward stream and token, then Copy [stream] batch or Download batch CSV. Each line contains a Solana wallet, a comma and its amount. There is no header, member name, token symbol or extra column. Zero recipients are omitted. These are batch recipient lists for governance.so, not the multi-column Allocation CSV report.",
-      "A GUBA Performance proposal authorizes USDC and SOL allocations together, but each token needs its own recipient list: select GUBA Performance — USDC, then GUBA SOL incentive — SOL. GRIP Performance GRAPE, GRAPE Merit GRAPE and GUBA Merit USDC each have their own stream. Custom combined token lists add Performance and Merit for that token and have no historical proposal template. Use either separate streams or a combined list to avoid including the same rewards twice.",
+      "At the top of 4. Proposal, choose a previous-proposal template. Beside its proposal text, 3. Copy your batch instructions shows the wallet lists. Use Copy GRAPE wallet,amount, Copy USDC wallet,amount or Copy SOL wallet,amount, or download the matching CSV. Each line contains a Solana wallet, a comma and its amount. There is no header, member name, token symbol or extra column. Zero recipients are omitted. These are batch recipient lists for governance.so, not the multi-column Allocation CSV report.",
+      "A GUBA Performance proposal authorizes USDC and SOL allocations together, but each token needs its own recipient list: the GUBA template shows both USDC recipients and SOL recipients boxes together; copy each list separately. GRIP Performance GRAPE, GRAPE Merit GRAPE and GUBA Merit USDC each have their own stream. Custom combined token lists add Performance and Merit for that token and have no historical proposal template. Use either separate streams or a combined list to avoid including the same rewards twice.",
+      "The boxes stay visible even when copying is disabled. Read Complete these items to enable copying, then use its shortcuts to review levels/evidence, check wallets and pools, or jump to Confirm proposal policy. After resolving the items, the wallet lists populate and Copy becomes available. If clipboard access fails, click inside the list to select the text and copy manually, or download the token CSV.",
       "Proposal recipient rows and totals use the same amounts as the batch exports: six decimal places for GRAPE/USDC and nine for SOL, with trailing zeros removed. Before submission, compare governance.so’s decoded instructions, recipient counts and token totals against the proposal and batches. Historical proposal text and displayed executable totals can differ.",
       "Exports prepare a draft decision and recipient lists. They do not submit a proposal, request a spending signature, or execute transfers or grants. Attendance, raffles and proposal-voting participation rewards remain a separate program.",
     ],
+    codeExample: "WALLET,AMOUNT\nWALLET2,AMOUNT",
     destination: "rewards",
     rewardStep: "proposal",
     action: "Open batch exports",
@@ -415,6 +421,17 @@ const faqs = [
 ];
 faqs.push(
   {
+    question:
+      "Where do I copy the batch instructions with all recipient wallets and amounts?",
+    answer:
+      "Open DAO calls & rewards → 4. Proposal, choose a Use this template card, then find 3. Copy your batch instructions beside the proposal text. Click Copy GRAPE wallet,amount, Copy USDC wallet,amount or Copy SOL wallet,amount. Paste those lines into governance.so’s batch transfers / grants recipient field for the same token. The text contains wallet,amount rows with no header. GUBA shows separate USDC and SOL lists together. This is different from Copy proposal text and the multi-column Allocation CSV.",
+  },
+  {
+    question: "How do I use a previous reward proposal as a template?",
+    answer:
+      "Choose Use this template on one of the four reviewed proposals at the top of 4. Proposal: GRIP Performance, GUBA Performance, GRAPE Merit or GUBA Merit. View original proposal opens its precedent. Set the current reward period, then use 2. Copy your proposal to copy the new title/body or export Markdown. The format and references follow the precedent, while wallets and amounts come from your current draft. You can also select a reviewed or saved proposal from the dropdown, or paste a specific Grape governance.so proposal URL and use Load proposal guide. Review its title, status and available source text, choose the reward program, then Use this proposal as guide. Its old payments are not imported.",
+  },
+  {
     question: "Why can’t I change an imported level?",
     answer:
       "Original-payout mode keeps imported scores locked. Open DAO calls & rewards → 2. Set levels → Back up & enable level editing. This downloads a backup and enables the source workbook’s GRIPv2 or GRIPv3 calculation rules. Changing a level then recalculates the task and marks the row unreviewed.",
@@ -442,7 +459,7 @@ faqs.push(
   {
     question: "Is the Allocation CSV the same as the governance.so batch list?",
     answer:
-      "No. Allocation CSV is a multi-column report. Select a reward stream in the batch section to copy or download plain wallet,amount rows with no header. For GUBA Performance, export USDC and SOL separately even though both belong to one proposal.",
+      "No. Allocation CSV is a multi-column report. Choose a previous-proposal template in 4. Proposal, then use 3. Copy your batch instructions to copy or download plain wallet,amount rows with no header. For GUBA Performance, export USDC and SOL separately even though both belong to one proposal.",
   },
 );
 export default function UserGuide({
@@ -616,6 +633,14 @@ export default function UserGuide({
             {a.paragraphs.map((p) => (
               <p key={p}>{p}</p>
             ))}
+            {a.codeExample && (
+              <pre
+                className="rewards-batch-example"
+                aria-label="Batch recipient format example"
+              >
+                {a.codeExample}
+              </pre>
+            )}
             <button
               className="button"
               onClick={() => onNavigate(a.destination, a.rewardStep)}
