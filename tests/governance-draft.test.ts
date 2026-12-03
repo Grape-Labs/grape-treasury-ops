@@ -5,10 +5,14 @@ import {
   PublicKey,
   SystemProgram,
   Transaction,
+  Keypair,
+  TransactionInstruction,
 } from "@solana/web3.js";
 import { NextRequest } from "next/server";
 import {
   withCreateProposal,
+  withInsertTransaction,
+  createInstructionData,
   withAddSignatory,
   VoteType,
 } from "@solana/spl-governance";
@@ -24,6 +28,8 @@ import {
   signDraftTicket,
   readDraftTicket,
   draftStep,
+  packDraftInsertions,
+  buildDraftSigningBatch,
 } from "../lib/server/governance-draft";
 import { POST } from "../app/api/rewards/governance/route";
 import { GOVERNANCE_PROGRAM, GRAPE_REALM, GRAPE_MINT } from "../lib/membership";
@@ -152,6 +158,11 @@ test("draft creation uses CreateProposal and AddSignatory only; no sign-off or r
     assert.equal(step.feeLamports, 5000);
     assert.equal(step.estimatedPayerDebitLamports, 6000);
   }
+  const batch = await buildDraftSigningBatch(connection, {...plan,batches:Array.from({length:20},()=>plan.batches[0])},0);
+  assert.equal(batch.steps.length,16);
+  assert.equal(batch.nextIndex,16);
+  assert.equal(batch.steps.filter(step=>!step.skip && step.simulated).length,1);
+  assert.ok(batch.steps.every(step=>!step.skip && Transaction.from(Buffer.from(step.transaction,"base64")).recentBlockhash===PublicKey.default.toBase58()));
   await assert.rejects(draftStep(connection, plan, 1), /Invalid/);
   await assert.rejects(
     draftStep(connection, { ...plan, canCreate: false }, 0),
@@ -251,4 +262,68 @@ test("draft preview shows title and Gist description and links back to the exist
   assert.ok(!uploaded.includes("No description link yet"));
   const stale = render({ url, text: "Old proposal text" });
   assert.match(stale, /proposal text changed after this Gist was uploaded/i);
+});
+
+test("packs 20 real governance grant insertions within wire limits without losing recipient slots", async () => {
+  const payer = Keypair.generate().publicKey,
+    proposal = Keypair.generate().publicKey,
+    record = Keypair.generate().publicKey;
+  const insertions = [];
+  for (let index = 0; index < 20; index++) {
+    const actions = await grantInstructions(
+      3,
+      treasury,
+      Keypair.generate().publicKey,
+      "123.456789",
+      true,
+    );
+    const outer: TransactionInstruction[] = [];
+    await withInsertTransaction(
+      outer,
+      gov,
+      3,
+      treasury,
+      proposal,
+      record,
+      payer,
+      index,
+      0,
+      0,
+      actions.map(createInstructionData),
+      payer,
+    );
+    insertions.push(outer.map(encodeDraftInstruction));
+  }
+  const packed = packDraftInsertions(payer, insertions);
+  assert.ok(packed.batches.length < 20);
+  assert.deepEqual(
+    packed.groupIndices.flat(),
+    Array.from({ length: 20 }, (_, i) => i),
+  );
+  assert.deepEqual(packed.batches.flat(), insertions.flat());
+  for (const batch of packed.batches)
+    assert.ok(
+      new Transaction({
+        feePayer: payer,
+        recentBlockhash: PublicKey.default.toBase58(),
+      })
+        .add(...batch.map(decodeDraftInstruction))
+        .serialize({ requireAllSignatures: false, verifySignatures: false })
+        .length <= 1232,
+    );
+  assert.throws(
+    () =>
+      packDraftInsertions(payer, [
+        [
+          encodeDraftInstruction(
+            new TransactionInstruction({
+              programId: gov,
+              keys: [],
+              data: Buffer.alloc(1400),
+            }),
+          ),
+        ],
+      ]),
+    /size limit/,
+  );
 });

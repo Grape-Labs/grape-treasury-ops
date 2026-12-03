@@ -19,6 +19,7 @@ import {
   signDraftTicket,
   readDraftTicket,
   draftStep,
+  buildDraftSigningBatch,
   verifyCompletedDraft,
 } from "@/lib/server/governance-draft";
 export const runtime = "nodejs";
@@ -76,7 +77,11 @@ export async function POST(request: NextRequest) {
       });
       return privateResponse({ plan, ticket });
     }
-    if (body.action === "build" || body.action === "verify") {
+    if (
+      body.action === "build" ||
+      body.action === "buildBatch" ||
+      body.action === "verify"
+    ) {
       const ticket = readDraftTicket(body.ticket, member.wallet, origin);
       if (
         !body.plan ||
@@ -91,6 +96,31 @@ export async function POST(request: NextRequest) {
         return privateResponse({
           verified: await verifyCompletedDraft(connection, body.plan),
         });
+      if (body.action === "buildBatch") {
+        const batch = await buildDraftSigningBatch(
+          connection,
+          body.plan,
+          body.index,
+        );
+        return privateResponse({
+          ...batch,
+          steps: batch.steps.map((step) => ({
+            ...step,
+            ...(!step.skip
+              ? {
+                  ticket: signDraftTicket({
+                    wallet: member.wallet,
+                    origin,
+                    expires: Date.now() + 120000,
+                    messageHash: step.messageHash,
+                    blockhash: step.blockhash,
+                    lastValidBlockHeight: step.lastValidBlockHeight,
+                  }),
+                }
+              : {}),
+          })),
+        });
+      }
       const step = await draftStep(connection, body.plan, body.index);
       return privateResponse({
         ...step,

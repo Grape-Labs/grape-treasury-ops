@@ -13,6 +13,7 @@ type WalletState = {
   disconnect: () => Promise<void>;
   signMessage: (message: Uint8Array) => Promise<Uint8Array>;
   signTransaction: (transaction: Uint8Array) => Promise<Uint8Array>;
+  signTransactions: (transactions: Uint8Array[]) => Promise<Uint8Array[]>;
 };
 const Context = createContext<WalletState | null>(null);
 export function WalletProvider({ children }: { children: React.ReactNode }) {
@@ -120,29 +121,42 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     return result.signature;
   }
   async function signTransaction(transaction: Uint8Array) {
+    return (await signTransactions([transaction]))[0];
+  }
+  async function signTransactions(transactions: Uint8Array[]) {
     if (!wallet || !account) throw Error("Connect a wallet first.");
     const attempt = generation.current;
     const feature = wallet.features["solana:signTransaction"] as
       | {
-          signTransaction: (input: {
-            account: WalletAccount;
-            transaction: Uint8Array;
-            chain: "solana:mainnet";
-          }) => Promise<readonly { signedTransaction: Uint8Array }[]>;
+          signTransaction: (
+            ...inputs: {
+              account: WalletAccount;
+              transaction: Uint8Array;
+              chain: "solana:mainnet";
+            }[]
+          ) => Promise<readonly { signedTransaction: Uint8Array }[]>;
         }
       | undefined;
     if (!feature)
       throw Error(
         "This wallet cannot sign draft transactions here. Use governance.so with a compatible wallet.",
       );
-    const [result] = await feature.signTransaction({
-      account,
-      transaction,
-      chain: "solana:mainnet",
-    });
-    if (attempt !== generation.current || !result?.signedTransaction)
-      throw Error("Wallet changed or returned no signed transaction.");
-    return result.signedTransaction;
+    const results = await feature.signTransaction(
+      ...transactions.map((transaction) => ({
+        account,
+        transaction,
+        chain: "solana:mainnet" as const,
+      })),
+    );
+    if (
+      attempt !== generation.current ||
+      results.length !== transactions.length ||
+      results.some((result) => !result?.signedTransaction)
+    )
+      throw Error(
+        "Wallet changed or did not return the complete signed batch. No transactions were submitted.",
+      );
+    return results.map((result) => result.signedTransaction);
   }
   return (
     <Context.Provider
@@ -154,6 +168,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         disconnect,
         signMessage,
         signTransaction,
+        signTransactions,
       }}
     >
       {children}

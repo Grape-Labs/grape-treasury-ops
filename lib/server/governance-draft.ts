@@ -47,6 +47,7 @@ import {
   type GovernanceDraftPlan,
   GOVERNANCE_REFERENCE_COMMIT,
   atomicRewardAmount,
+  MAX_DRAFT_SIGN_BATCH,
 } from "../governance-draft";
 import { AuthError } from "./auth";
 const TOKEN = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"),
@@ -167,6 +168,51 @@ export async function grantInstructions(
     for (const key of ix.keys)
       if (key.pubkey.equals(config)) key.isWritable = false;
   return instructions;
+}
+export function packDraftInsertions(
+  payer: PublicKey,
+  insertions: DraftInstruction[][],
+) {
+  const batches: DraftInstruction[][] = [],
+    groupIndices: number[][] = [];
+  let current: DraftInstruction[] = [],
+    indices: number[] = [];
+  function fits(instructions: DraftInstruction[]) {
+    try {
+      return (
+        new Transaction({
+          feePayer: payer,
+          recentBlockhash: PublicKey.default.toBase58(),
+        })
+          .add(...instructions.map(decodeDraftInstruction))
+          .serialize({ requireAllSignatures: false, verifySignatures: false })
+          .length <= 1232
+      );
+    } catch {
+      return false;
+    }
+  }
+  for (let index = 0; index < insertions.length; index++) {
+    const next = [...current, ...insertions[index]];
+    if (current.length && (indices.length >= 4 || !fits(next))) {
+      batches.push(current);
+      groupIndices.push(indices);
+      current = [];
+      indices = [];
+    }
+    current.push(...insertions[index]);
+    indices.push(index);
+    if (!fits(current))
+      throw new AuthError(
+        "A draft instruction exceeds the Solana transaction size limit.",
+        400,
+      );
+  }
+  if (current.length) {
+    batches.push(current);
+    groupIndices.push(indices);
+  }
+  return { batches, groupIndices };
 }
 export async function resolveGovernanceSource(
   connection: Connection,
@@ -399,7 +445,7 @@ export async function prepareGovernanceDraft(
     payer,
     payer,
   );
-  const batches = [base.map(encodeDraftInstruction)];
+  const insertions: DraftInstruction[][] = [];
   for (let index = 0; index < groups.length; index++) {
     const instructions: TransactionInstruction[] = [];
     await withInsertTransaction(
@@ -418,8 +464,11 @@ export async function prepareGovernanceDraft(
       ),
       payer,
     );
-    batches.push(instructions.map(encodeDraftInstruction));
+    insertions.push(instructions.map(encodeDraftInstruction));
   }
+  const packed = packDraftInsertions(payer, insertions);
+  const batches = [base.map(encodeDraftInstruction), ...packed.batches];
+  const batchGroupIndices = [[], ...packed.groupIndices];
   for (const batch of batches) {
     const tx = new Transaction({
       feePayer: payer,
@@ -448,6 +497,7 @@ export async function prepareGovernanceDraft(
     program,
     groups,
     batches,
+    batchGroupIndices,
     proposerRecord: record.toBase58(),
     holdUpSeconds: g.account.config.minInstructionHoldUpTime,
     canCreate: !blockers.length,
@@ -499,6 +549,12 @@ export async function draftStep(
   connection: Connection,
   plan: GovernanceDraftPlan,
   index: number,
+  options: {
+    state?: Awaited<ReturnType<typeof getProposal>> | null;
+    block?: { blockhash: string; lastValidBlockHeight: number };
+    allowFuture?: boolean;
+    simulate?: boolean;
+  } = {},
 ) {
   if (
     !Number.isInteger(index) ||
@@ -508,9 +564,15 @@ export async function draftStep(
   )
     throw new AuthError("Invalid draft creation step.", 400);
   const proposal = new PublicKey(plan.proposal);
-  const exists = await connection.getAccountInfo(proposal, "confirmed");
-  if (exists) {
-    const p = await getProposal(connection, proposal);
+  const state =
+    options.state !== undefined
+      ? options.state
+      : (await connection.getAccountInfo(proposal, "confirmed"))
+        ? await getProposal(connection, proposal)
+        : null;
+  let instructions = plan.batches[index];
+  if (state) {
+    const p = state;
     if (
       !p.owner.equals(GOV) ||
       p.account.state !== ProposalState.Draft ||
@@ -526,74 +588,84 @@ export async function draftStep(
         400,
       );
     if (index === 0) return { skip: true as const };
-    const ixAddress = await getProposalTransactionAddress(
-      GOV,
-      3,
-      proposal,
-      0,
-      index - 1,
-    );
-    if (await connection.getAccountInfo(ixAddress, "confirmed")) {
-      const actual = await getGovernanceAccount(
-        connection,
-        ixAddress,
-        ProposalTransaction,
+    const groupIndices = plan.batchGroupIndices?.[index] ?? [index - 1];
+    const missing: DraftInstruction[] = [];
+    for (let offset = 0; offset < groupIndices.length; offset++) {
+      const groupIndex = groupIndices[offset];
+      const ixAddress = await getProposalTransactionAddress(
+        GOV,
+        3,
+        proposal,
+        0,
+        groupIndex,
       );
-      if (
-        !actual.owner.equals(GOV) ||
-        actual.account.optionIndex !== 0 ||
-        actual.account.instructionIndex !== index - 1 ||
-        actual.account.holdUpTime !== plan.holdUpSeconds ||
-        !actual.account.proposal.equals(proposal) ||
-        canonical(
-          actual.account.instructions.map((ix) =>
-            encodeDraftInstruction(
-              new TransactionInstruction({
-                programId: ix.programId,
-                keys: ix.accounts.map((k) => ({
-                  pubkey: k.pubkey,
-                  isSigner: k.isSigner,
-                  isWritable: k.isWritable,
-                })),
-                data: Buffer.from(ix.data),
-              }),
-            ),
-          ),
-        ) !== canonical(plan.groups[index - 1].instructions)
-      )
-        throw new AuthError(
-          "An existing proposal instruction differs from the prepared rewards.",
-          400,
+      if (await connection.getAccountInfo(ixAddress, "confirmed")) {
+        const actual = await getGovernanceAccount(
+          connection,
+          ixAddress,
+          ProposalTransaction,
         );
-      return { skip: true as const };
+        if (
+          !actual.owner.equals(GOV) ||
+          actual.account.optionIndex !== 0 ||
+          actual.account.instructionIndex !== groupIndex ||
+          actual.account.holdUpTime !== plan.holdUpSeconds ||
+          !actual.account.proposal.equals(proposal) ||
+          canonical(
+            actual.account.instructions.map((ix) =>
+              encodeDraftInstruction(
+                new TransactionInstruction({
+                  programId: ix.programId,
+                  keys: ix.accounts.map((k) => ({
+                    pubkey: k.pubkey,
+                    isSigner: k.isSigner,
+                    isWritable: k.isWritable,
+                  })),
+                  data: Buffer.from(ix.data),
+                }),
+              ),
+            ),
+          ) !== canonical(plan.groups[groupIndex].instructions)
+        )
+          throw new AuthError(
+            "An existing proposal instruction differs from the prepared rewards.",
+            400,
+          );
+      } else missing.push(plan.batches[index][offset]);
     }
-  } else if (index !== 0)
+    if (!missing.length) return { skip: true as const };
+    instructions = missing;
+  } else if (index !== 0 && !options.allowFuture)
     throw new AuthError(
       "Create the proposal account before adding its instructions.",
       400,
     );
-  const block = await connection.getLatestBlockhash("confirmed");
+  const block =
+    options.block ?? (await connection.getLatestBlockhash("confirmed"));
   const tx = new Transaction({
     feePayer: new PublicKey(plan.proposer),
     recentBlockhash: block.blockhash,
-  }).add(...plan.batches[index].map(decodeDraftInstruction));
-  const payerBefore = await connection.getBalance(
-    new PublicKey(plan.proposer),
-    "confirmed",
-  );
-  const simulation = await connection.simulateTransaction(tx, undefined, [
-    new PublicKey(plan.proposer),
-  ]);
-  const payerAfter = simulation.value.accounts?.[0]?.lamports;
-  const estimatedPayerDebitLamports =
-    typeof payerAfter === "number" && payerBefore >= payerAfter
-      ? payerBefore - payerAfter
-      : null;
-  if (simulation.value.err)
-    throw new AuthError(
-      "Draft simulation failed. Check proposal permissions and fee/rent SOL, or finish the draft in governance.so.",
-      400,
+  }).add(...instructions.map(decodeDraftInstruction));
+  let estimatedPayerDebitLamports: number | null = null;
+  if (options.simulate !== false) {
+    const payerBefore = await connection.getBalance(
+      new PublicKey(plan.proposer),
+      "confirmed",
     );
+    const simulation = await connection.simulateTransaction(tx, undefined, [
+      new PublicKey(plan.proposer),
+    ]);
+    const payerAfter = simulation.value.accounts?.[0]?.lamports;
+    estimatedPayerDebitLamports =
+      typeof payerAfter === "number" && payerBefore >= payerAfter
+        ? payerBefore - payerAfter
+        : null;
+    if (simulation.value.err)
+      throw new AuthError(
+        "Draft simulation failed. Check proposal permissions and fee/rent SOL, or finish the draft in governance.so.",
+        400,
+      );
+  }
   const fee = await connection.getFeeForMessage(
     tx.compileMessage(),
     "confirmed",
@@ -607,9 +679,47 @@ export async function draftStep(
     ...block,
     feeLamports: fee.value,
     estimatedPayerDebitLamports,
+    simulated: options.simulate !== false,
   };
 }
 
+export async function buildDraftSigningBatch(
+  connection: Connection,
+  plan: GovernanceDraftPlan,
+  start: number,
+) {
+  if (
+    !Number.isInteger(start) ||
+    start < 0 ||
+    start >= plan.batches.length ||
+    !plan.canCreate
+  )
+    throw new AuthError("Invalid draft signing batch.", 400);
+  const proposal = new PublicKey(plan.proposal);
+  const state = (await connection.getAccountInfo(proposal, "confirmed"))
+    ? await getProposal(connection, proposal)
+    : null;
+  if (!state && start !== 0)
+    throw new AuthError(
+      "Create the proposal account before resuming instruction insertion.",
+      400,
+    );
+  const block = await connection.getLatestBlockhash("confirmed");
+  const steps = [];
+  const end = Math.min(start + MAX_DRAFT_SIGN_BATCH, plan.batches.length);
+  let simulated = false;
+  for (let index = start; index < end; index++) {
+    const step = await draftStep(connection, plan, index, {
+      state,
+      block,
+      allowFuture: true,
+      simulate: !simulated,
+    });
+    if (!step.skip) simulated = true;
+    steps.push({ index, ...step });
+  }
+  return { steps, nextIndex: end };
+}
 export async function verifyCompletedDraft(
   connection: Connection,
   plan: GovernanceDraftPlan,

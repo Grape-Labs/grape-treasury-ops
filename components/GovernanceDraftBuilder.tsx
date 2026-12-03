@@ -23,7 +23,7 @@ export default function GovernanceDraftBuilder({
   ready: boolean;
   publishedDocument?: { url: string; text: string };
 }) {
-  const { account, signTransaction } = useWallet();
+  const { account, signTransactions } = useWallet();
   const [url, setUrl] = useState(publishedDocument?.url ?? ""),
     [governance, setGovernance] = useState(""),
     [source, setSource] = useState("treasury");
@@ -179,35 +179,51 @@ export default function GovernanceDraftBuilder({
       } catch {}
     };
     try {
-      for (let index = 0; index < prepared.plan.batches.length; index++) {
+      let index = 0;
+      while (index < prepared.plan.batches.length) {
         if (!active.current || attempt !== generation.current) return;
         setProgress(index);
-        setMessage(
-          `Preparing draft step ${index + 1} of ${prepared.plan.batches.length}. Each wallet approval only creates the proposal or stores its instructions.`,
-        );
-        const step = await request({ action: "build", ...prepared, index });
-        if (!active.current || attempt !== generation.current) return;
-        if (step.skip) {
-          persist();
-          continue;
-        }
-        setMessage(
-          `Review wallet approval ${index + 1} of ${prepared.plan.batches.length}. Estimated wallet debit from simulation: ${step.estimatedPayerDebitLamports ?? "unknown"} lamports; network fee quote: ${step.feeLamports ?? "unknown"} lamports. Account rent and any required proposal deposit apply.`,
-        );
-        const signed = await signTransaction(fromBase64(step.transaction));
-        if (!active.current || attempt !== generation.current) return;
-        const sent = await request({
-          action: "send",
-          ticket: step.ticket,
-          transaction: toBase64(signed),
+        setMessage("Preparing a batch of draft transactions…");
+        const batch = await request({
+          action: "buildBatch",
+          ...prepared,
+          index,
         });
-        signatures.push(sent.signature);
-        persist();
-        if (!sent.confirmed)
-          throw Error(
-            sent.error ??
-              "Confirmation pending. Check governance.so before resuming.",
+        if (!active.current || attempt !== generation.current) return;
+        const steps = batch.steps.filter(
+          (step: { skip: boolean }) => !step.skip,
+        );
+        if (steps.length) {
+          setMessage(
+            `Review one batch signing request for ${steps.length} transactions. They submit in order and only create the draft and store instructions. Network fees, account rent and any required proposal deposit apply. No rewards execute.`,
           );
+          const signed = await signTransactions(
+            steps.map((step: { transaction: string }) =>
+              fromBase64(step.transaction),
+            ),
+          );
+          for (let offset = 0; offset < steps.length; offset++) {
+            if (!active.current || attempt !== generation.current) return;
+            const step = steps[offset];
+            setProgress(step.index);
+            setMessage(
+              `Submitting draft transaction ${step.index + 1} of ${prepared.plan.batches.length} from the signed batch…`,
+            );
+            const sent = await request({
+              action: "send",
+              ticket: step.ticket,
+              transaction: toBase64(signed[offset]),
+            });
+            signatures.push(sent.signature);
+            persist();
+            if (!sent.confirmed)
+              throw Error(
+                sent.error ??
+                  "Confirmation pending. Check governance.so before resuming.",
+              );
+          }
+        } else persist();
+        index = batch.nextIndex;
       }
       if (!active.current || attempt !== generation.current) return;
       await request({ action: "verify", ...prepared });
@@ -412,17 +428,19 @@ export default function GovernanceDraftBuilder({
           )}
         </div>
       )}
-      <button
-        className="button primary rewards-draft-action"
-        disabled={pending || prepareBlockers.length > 0}
-        aria-describedby={
-          prepareBlockers.length ? `prepare-blockers-${program}` : undefined
-        }
-        title={prepareBlockers.join(" ")}
-        onClick={() => void prepare()}
-      >
-        Prepare draft & instructions
-      </button>
+      <div className="rewards-draft-prepare-row">
+        <button
+          className="button primary rewards-draft-action"
+          disabled={pending || prepareBlockers.length > 0}
+          aria-describedby={
+            prepareBlockers.length ? `prepare-blockers-${program}` : undefined
+          }
+          title={prepareBlockers.join(" ")}
+          onClick={() => void prepare()}
+        >
+          Prepare draft & instructions
+        </button>
+      </div>
       {!ready && (
         <p>
           Complete proposal review first to prepare exact instruction amounts.
@@ -438,8 +456,10 @@ export default function GovernanceDraftBuilder({
             Treasury source: <code>{prepared.plan.treasury}</code>
             <br />
             {prepared.plan.groups.length} recipient actions ·{" "}
-            {prepared.plan.batches.length} draft transactions to approve ·
-            execution delay {prepared.plan.holdUpSeconds} seconds.
+            {prepared.plan.groups.length} recipient actions ·{" "}
+            {prepared.plan.batches.length} packed draft transactions ·{" "}
+            {Math.ceil(prepared.plan.batches.length / 16)} batch signing
+            request(s) · execution delay {prepared.plan.holdUpSeconds} seconds.
           </p>
           <details open>
             <summary>Recipient instruction preview</summary>
@@ -449,7 +469,7 @@ export default function GovernanceDraftBuilder({
                   <tr>
                     <th>Action</th>
                     <th>Recipient</th>
-                    <th>Amount</th>
+                    <th style={{ textAlign: "right" }}>Amount</th>
                     <th>Token</th>
                   </tr>
                 </thead>
@@ -464,7 +484,22 @@ export default function GovernanceDraftBuilder({
                       <td>
                         <code>{group.recipient}</code>
                       </td>
-                      <td>{group.amount}</td>
+                      <td
+                        style={{
+                          textAlign: "right",
+                          fontVariantNumeric: "tabular-nums",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {group.amount
+                          .split(".")
+                          .map((part, index) =>
+                            index === 0
+                              ? part.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
+                              : part,
+                          )
+                          .join(".")}
+                      </td>
                       <td>{group.token.toUpperCase()}</td>
                     </tr>
                   ))}

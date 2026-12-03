@@ -13,6 +13,7 @@ export type DraftGroup = {
   delivery: "governance-power-grant" | "transfer";
   instructions: DraftInstruction[];
 };
+export const MAX_DRAFT_SIGN_BATCH = 16;
 export type GovernanceDraftPlan = {
   schema: 1;
   createdAt: string;
@@ -27,6 +28,7 @@ export type GovernanceDraftPlan = {
   program: string;
   groups: DraftGroup[];
   batches: DraftInstruction[][];
+  batchGroupIndices?: number[][];
   proposerRecord: string;
   holdUpSeconds: number;
   canCreate: boolean;
