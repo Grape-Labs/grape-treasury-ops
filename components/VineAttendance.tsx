@@ -1,4 +1,5 @@
 "use client";
+import { Check, ExternalLink, RefreshCw, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   VINE_DASHBOARD,
@@ -98,154 +99,230 @@ export default function VineAttendance({
     };
   });
   return (
-    <section className="panel rewards-panel">
-      <h2>Attendance from OG Reputation / Vine</h2>
-      <p>
-        Successful 1-point Vine awards load automatically and match your members
-        by wallet. No attendance check-in is needed.
-      </p>
-      <p>
-        Awards are grouped by their on-chain date (UTC), not a verified call ID.
-        Delayed awards may belong to an earlier call. Other reputation changes
-        are excluded; balances are never treated as attendance.
-      </p>
-      <div className="rewards-fields">
-        <label>
-          From
-          <input
-            type="date"
-            value={from}
-            onChange={(event) => setFrom(event.target.value)}
-          />
-        </label>
-        <label>
-          To
-          <input
-            type="date"
-            value={to}
-            onChange={(event) => setTo(event.target.value)}
-          />
-        </label>
-      </div>
-      <div className="rewards-actions">
-        <button
-          className="button"
-          disabled={pending}
-          onClick={() => void load()}
-        >
-          {pending ? "Loading Vine awards…" : "Refresh attendance"}
-        </button>
+    <section
+      className="panel rewards-panel vine-attendance"
+      aria-label="Vine attendance"
+    >
+      <header className="vine-heading">
+        <div>
+          <span className="vine-eyebrow">OG REPUTATION / VINE</span>
+          <h2>DAO attendance</h2>
+          <p>
+            Attendance from 1-point awards, matched to your members
+            automatically.
+          </p>
+        </div>
         <a
           className="button"
           href={VINE_DASHBOARD}
           target="_blank"
           rel="noreferrer"
         >
-          Open Vine dashboard
+          Vine dashboard <ExternalLink size={15} />
         </a>
+      </header>
+      <div className="vine-toolbar">
+        <div className="rewards-fields">
+          <label>
+            From
+            <input
+              type="date"
+              value={from}
+              onChange={(event) => setFrom(event.target.value)}
+            />
+          </label>
+          <label>
+            To
+            <input
+              type="date"
+              value={to}
+              onChange={(event) => setTo(event.target.value)}
+            />
+          </label>
+        </div>
+        <div className="rewards-actions">
+          <button
+            className="button"
+            disabled={pending}
+            onClick={() => void load()}
+          >
+            <RefreshCw size={15} />
+            {pending ? "Loading…" : "Refresh"}
+          </button>
+        </div>
       </div>
       {error && <p role="alert">{error}</p>}
       {status && (
-        <p>
-          {status.scanned} transactions checked.{" "}
-          {status.complete
-            ? "History scan reached the start of this date range."
-            : "Partial history: load earlier records to cover the full range."}
-          {status.unavailable > 0 &&
-            ` ${status.unavailable} records unavailable; attendance may be incomplete.`}
-        </p>
-      )}
-      {rows.length > 0 && (
-        <div className="rewards-table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Award date (UTC)</th>
-                <th>Members with 1-point awards</th>
-                <th>Other wallets</th>
-                <th>Evidence</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.date}>
-                  <td>{row.date}</td>
-                  <td>
-                    {row.matched.map((member) => member.name).join(", ") ||
-                      "No member wallets matched"}
-                  </td>
-                  <td>
-                    {row.unmatched.map((wallet) => (
-                      <div key={wallet}>
-                        <code title={wallet}>
-                          {wallet.slice(0, 6)}…{wallet.slice(-6)}
-                        </code>
-                      </div>
-                    ))}
-                  </td>
-                  <td>
-                    {[...new Set(row.day.map((award) => award.signature))].map(
-                      (signature, index) => (
-                        <div key={signature}>
-                          <a
-                            href={`https://explorer.solana.com/tx/${signature}`}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            Award transaction {index + 1}
-                          </a>
-                        </div>
-                      ),
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="vine-status" role="status">
+          <span
+            className={`vine-badge ${status.complete && !status.unavailable ? "is-complete" : ""}`}
+          >
+            {status.complete && !status.unavailable ? (
+              <>
+                <Check size={14} /> Up to date
+              </>
+            ) : (
+              "Partial results"
+            )}
+          </span>
+          <span>
+            {
+              new Set(
+                awards
+                  .map((award) => award.wallet)
+                  .filter((wallet) =>
+                    members.some((member) => member.wallet === wallet),
+                  ),
+              ).size
+            }{" "}
+            matched members · {rows.length} award{" "}
+            {rows.length === 1 ? "date" : "dates"} · {status.scanned}{" "}
+            transactions checked
+          </span>
+          {!status.complete && (
+            <span>Load earlier records to cover the full range.</span>
+          )}
+          {status.unavailable > 0 && (
+            <span>
+              {status.unavailable} unavailable records; results may be
+              incomplete.
+            </span>
+          )}
         </div>
       )}
+      <div className="vine-dates">
+        {rows.map((row) => {
+          const signatures = [
+            ...new Set(row.day.map((award) => award.signature)),
+          ];
+          return (
+            <article className="vine-date" key={row.date}>
+              <div className="vine-date-heading">
+                <div>
+                  <time dateTime={row.date}>
+                    {new Date(row.date + "T00:00:00Z").toLocaleDateString(
+                      "en-GB",
+                      {
+                        day: "numeric",
+                        month: "long",
+                        year: "numeric",
+                        timeZone: "UTC",
+                      },
+                    )}
+                  </time>
+                  <span>Award date · UTC</span>
+                </div>
+                <span className="vine-count">
+                  <Users size={15} />
+                  {row.matched.length} matched
+                  {row.unmatched.length > 0
+                    ? ` · ${row.unmatched.length} unmatched`
+                    : ""}
+                </span>
+              </div>
+              <div className="vine-members">
+                {row.matched.map((member) => (
+                  <span className="vine-member" key={member.id}>
+                    {member.name}
+                  </span>
+                ))}
+                {!row.matched.length && (
+                  <span className="vine-muted">No member wallets matched</span>
+                )}
+              </div>
+              <div className="vine-date-details">
+                {row.unmatched.length > 0 && (
+                  <details>
+                    <summary>
+                      {row.unmatched.length} unmatched{" "}
+                      {row.unmatched.length === 1 ? "wallet" : "wallets"}
+                    </summary>
+                    <div className="vine-wallets">
+                      {row.unmatched.map((wallet) => (
+                        <code key={wallet}>{wallet}</code>
+                      ))}
+                    </div>
+                  </details>
+                )}
+                <details>
+                  <summary>
+                    View {signatures.length} award{" "}
+                    {signatures.length === 1 ? "transaction" : "transactions"}
+                  </summary>
+                  <div className="vine-evidence">
+                    {signatures.map((signature, index) => (
+                      <a
+                        key={signature}
+                        href={`https://explorer.solana.com/tx/${signature}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Transaction {index + 1}
+                        <ExternalLink size={13} />
+                      </a>
+                    ))}
+                  </div>
+                </details>
+              </div>
+            </article>
+          );
+        })}
+      </div>
       {!pending && !error && status && rows.length === 0 && (
         <p>
           No qualifying 1-point awards found in the records checked. This does
           not establish that no one attended.
         </p>
       )}
-      {cursor && (
-        <button
-          className="button"
-          disabled={pending}
-          onClick={() => void load(true)}
-        >
-          Load earlier records
-        </button>
-      )}
-      {rows.some((row) => row.matched.length > 0) && (
-        <button
-          className="button"
-          disabled={pending || !!error || saved}
-          onClick={() => {
-            onSave(
-              rows
-                .filter((row) => row.matched.length > 0)
-                .map((row) => ({
-                  id: `vine-attendance-${row.date}`,
-                  date: row.date,
-                  title: "Vine attendance awards (award date)",
-                  attendees: row.matched.map((member) => member.id),
-                  notes: `1-point Vine awards grouped by UTC award date; actual call date is not verified. ${[...new Set(row.day.map((award) => award.signature))].map((signature) => `https://explorer.solana.com/tx/${signature}`).join(" ")}`,
-                })),
-            );
-            setSaved(true);
-          }}
-        >
-          {saved ? "Attendance saved" : "Save loaded attendance to this cycle"}
-        </button>
-      )}
-      <small>
-        Saving records matched members only and leaves reward levels and amounts
-        unchanged. Unmatched wallets are shown above; no members are added
-        automatically.
-      </small>
+      <footer className="vine-footer">
+        <div className="vine-footer-actions">
+          {cursor && (
+            <button
+              className="button"
+              disabled={pending}
+              onClick={() => void load(true)}
+            >
+              Load earlier records
+            </button>
+          )}
+          {rows.some((row) => row.matched.length > 0) && (
+            <button
+              className={`button ${saved ? "" : "primary"}`}
+              disabled={pending || !!error || saved}
+              onClick={() => {
+                onSave(
+                  rows
+                    .filter((row) => row.matched.length > 0)
+                    .map((row) => ({
+                      id: `vine-attendance-${row.date}`,
+                      date: row.date,
+                      title: "Vine attendance awards (award date)",
+                      attendees: row.matched.map((member) => member.id),
+                      notes: `1-point Vine awards grouped by UTC award date; actual call date is not verified. ${[...new Set(row.day.map((award) => award.signature))].map((signature) => `https://explorer.solana.com/tx/${signature}`).join(" ")}`,
+                    })),
+                );
+                setSaved(true);
+              }}
+            >
+              {saved && <Check size={16} />}
+              {saved ? "Saved to this cycle" : "Save attendance to cycle"}
+            </button>
+          )}
+        </div>
+        <small>
+          Only matched members are saved. Reward levels and amounts stay
+          unchanged.
+        </small>
+      </footer>
+      <details className="vine-method">
+        <summary>How attendance is identified</summary>
+        <p>
+          We read successful 1-point Vine awards, excluding other reputation
+          changes. Award dates are in UTC and may differ from actual call dates
+          if points were awarded later. Vine does not attach a call ID.
+          Unmatched wallets are never added as members automatically.
+        </p>
+      </details>
     </section>
   );
 }

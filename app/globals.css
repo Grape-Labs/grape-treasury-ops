@@ -3419,3 +3419,44 @@ select.form-input,
   margin-top: 28px;
   margin-bottom: 16px;
 }
+
+.vine-attendance { display: grid; gap: 22px; }
+.vine-attendance h2, .vine-attendance p { margin: 0; }
+.vine-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+.vine-eyebrow { color: var(--accent); font-size: 11px; font-weight: 650; letter-spacing: .12em; }
+.vine-heading h2 { margin: 7px 0 8px; }
+.vine-heading p { color: var(--muted); font-size: 14px; }
+.vine-heading > .button { flex-shrink: 0; }
+.vine-toolbar { display: flex; align-items: end; gap: 14px; padding: 16px; border: 1px solid #303136; border-radius: 12px; background: #111214; }
+.vine-toolbar .rewards-fields { display: grid; grid-template-columns: repeat(2,minmax(0,200px)); gap: 14px; margin: 0; }
+.vine-toolbar label { font-size: 12px; }
+.vine-toolbar .rewards-actions { margin: 0; }
+.vine-toolbar input { min-width: 0; }
+.vine-status { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); }
+.vine-badge { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 20px; border: 1px solid #55503a; color: #e6ca82; }
+.vine-badge.is-complete { background: #b4ef7910; border-color: #b4ef7933; color: var(--accent); }
+.vine-dates { display: grid; gap: 14px; }
+.vine-date { padding: 20px; border: 1px solid #303136; border-radius: 12px; background: #131416; }
+.vine-date-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
+.vine-date-heading time { font-size: 17px; font-weight: 600; }
+.vine-date-heading div > span { display: block; color: var(--muted); font-size: 11px; margin-top: 5px; }
+.vine-count { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
+.vine-members { display: flex; flex-wrap: wrap; gap: 8px; }
+.vine-member { border: 1px solid #b4ef7928; border-radius: 6px; padding: 7px 10px; background: #b4ef790a; font-size: 13px; overflow-wrap: anywhere; }
+.vine-date-details { display: flex; flex-wrap: wrap; align-items: start; gap: 16px; border-top: 1px solid #27282c; margin-top: 18px; padding-top: 12px; }
+.vine-date-details details { flex: 1 1 220px; min-width: 0; }
+.vine-date-details summary, .vine-method summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.vine-evidence { display: grid; grid-template-columns: repeat(auto-fit,minmax(140px,1fr)); gap: 10px; margin-top: 14px; }
+.vine-evidence a { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.vine-wallets { display: grid; gap: 8px; margin-top: 14px; overflow-wrap: anywhere; font-size: 12px; }
+.vine-footer { display: grid; gap: 12px; }
+.vine-footer-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.vine-footer small, .vine-muted { color: var(--muted); font-size: 12px; }
+.vine-method { border-top: 1px solid #303136; padding-top: 16px; }
+.vine-method p { margin-top: 12px; max-width: 850px; color: var(--muted); font-size: 13px; line-height: 1.65; }
+@media (max-width: 650px) {
+  .vine-heading, .vine-date-heading { align-items: start; flex-direction: column; }
+  .vine-toolbar { flex-wrap: wrap; }
+  .vine-toolbar .rewards-fields { width: 100%; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .vine-date { padding: 15px; }
+}
