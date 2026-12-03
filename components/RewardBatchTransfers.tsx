@@ -16,6 +16,7 @@ import {
   streamProposalTitle,
   streamPolicyNotes,
 } from "@/lib/reward-proposals";
+import ProposalGistUpload from "./ProposalGistUpload";
 import { download } from "@/lib/treasury";
 
 export default function RewardBatchTransfers({
@@ -196,6 +197,13 @@ export default function RewardBatchTransfers({
               Copy title
             </button>
           </div>
+          <ProposalGistUpload
+            key={templateKey}
+            cycle={cycle}
+            program={templateKey}
+            text={proposalText}
+            ready={!templateIssues.length}
+          />
         </section>
         <section className="rewards-proposal-batches">
           <h3>Batch instructions</h3>

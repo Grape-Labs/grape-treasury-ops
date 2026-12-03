@@ -163,3 +163,31 @@ test("period and note edits retain snapshot amounts, while extra cap edits inval
   assert.ok(!importedSnapshotActive(c));
   assert.match(streamProposal(c, "guba"), /DRAFT/);
 });
+
+test("published assessments use current levels without spreadsheet provenance or stale source scores", () => {
+  const c = fixture();
+  const row = c.contributions[0];
+  row.level = 33;
+  row.evidence = `${c.sheetImport!.source} — SCORE PERFORM & GUBA EMIT, row 6: Work, LEVEL 2 (66%).\nDelivered proposal draft; reviewed during the DAO call.`;
+  const original = row.evidence;
+  for (const key of Object.keys(
+    REWARD_TEMPLATES,
+  ) as (keyof typeof REWARD_TEMPLATES)[]) {
+    const text = streamProposal(c, key);
+    assert.ok(!text.includes("docs.google.com/spreadsheets"));
+    assert.ok(!text.includes("LEVEL 2 (66%)"));
+    assert.ok(text.includes(REWARD_TEMPLATES[key].precedent));
+  }
+  const text = streamProposal(c, "grip");
+  assert.match(text, /33% — reviewed/);
+  assert.match(text, /Delivered proposal draft; reviewed during the DAO call/);
+  assert.equal(row.evidence, original); // Private audit history is unchanged.
+});
+test("explicit work evidence links are preserved rather than treated as import provenance", () => {
+  const c = fixture();
+  c.contributions[0].evidence =
+    "DAO call notes and completed work: https://example.com/work";
+  assert.match(streamProposal(c, "grip"), /https:\/\/example.com\/work/);
+  c.contributions[0].evidence = `${c.sheetImport!.source} — supporting work reviewed by the DAO`;
+  assert.ok(streamProposal(c, "grip").includes(c.contributions[0].evidence));
+});

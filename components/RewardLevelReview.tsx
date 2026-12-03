@@ -23,7 +23,11 @@ export default function RewardLevelReview({
   onChange: (cycle: RewardCycle) => void;
   onManageMembers: () => void;
 }) {
-  const [track, setTrack] = useState<"performance" | "merit">("performance");
+  const [track, setTrack] = useState<"performance" | "merit">(
+    cycle.proposalProgram?.toLowerCase().includes("merit")
+      ? "merit"
+      : "performance",
+  );
   const [memberFilter, setMemberFilter] = useState("");
   const [taskFilter, setTaskFilter] = useState("");
   const [newMember, setNewMember] = useState("");
@@ -67,6 +71,8 @@ export default function RewardLevelReview({
       setError(e instanceof Error ? e.message : "Unable to update row.");
     }
   }
+  const selectedMember =
+    newMember || memberFilter || cycle.members[0]?.id || "";
   const markable = visible.filter((r) => !r.reviewed && r.evidence.trim());
   return (
     <section className="panel rewards-panel rewards-level-review">
@@ -74,7 +80,7 @@ export default function RewardLevelReview({
         <div>
           <h2>Set levels during the DAO call</h2>
           <p>
-            Choose the member, task and performance level on each row. One
+            Select a loaded member to review their tasks and change levels. One
             Performance score drives GRIP GRAPE, GUBA USDC and SOL; Merit is
             reviewed separately.
           </p>
@@ -101,20 +107,57 @@ export default function RewardLevelReview({
           </button>
         ))}
       </div>
-      <div className="rewards-level-key">
-        {REWARD_LEVELS.map((l) => (
-          <div key={l.value} className={`rewards-level-pill level-${l.value}`}>
-            <strong>{l.label}</strong>
-            <span>{l.cue}</span>
-          </div>
-        ))}
+      <div className="rewards-section-title">
+        <h3>Members · {cycle.members.length} loaded</h3>
+        <button
+          className="button"
+          onClick={() => {
+            setMemberFilter("");
+            setNewMember("");
+          }}
+        >
+          Show all members
+        </button>
       </div>
-      <p>
-        These are starter review cues, not adopted DAO criteria. Agree on the
-        task expectations and evidence, then assign the level together. A 66%
-        score is a weighting input; it is not always 66% of a member’s payout
-        when a task is shared.
-      </p>
+      {!cycle.members.length && (
+        <p className="rewards-empty">
+          Import your workbook to load members and their existing task levels.
+          They will appear here automatically.
+        </p>
+      )}
+      <div className="rewards-member-roster" aria-label="Members to review">
+        {cycle.members.map((member) => {
+          const rows = cycle.contributions.filter(
+            (row) =>
+              row.member === member.id &&
+              categories.some((cat) => cat.id === row.category),
+          );
+          const amounts = result.members.find((m) => m.id === member.id)![
+            track
+          ];
+          return (
+            <button
+              key={member.id}
+              className={`rewards-member-choice ${memberFilter === member.id ? "selected" : ""}`}
+              aria-pressed={memberFilter === member.id}
+              onClick={() => {
+                setMemberFilter(member.id);
+                setNewMember(member.id);
+              }}
+            >
+              <strong>{member.name}</strong>
+              <small>
+                {rows.length} tasks ·{" "}
+                {rows.filter((row) => !row.reviewed).length} pending
+              </small>
+              <span>
+                {format(amounts.grape)} GRAPE · {format(amounts.usdc)} USDC
+                {track === "performance" ? ` · ${format(amounts.sol)} SOL` : ""}
+              </span>
+            </button>
+          );
+        })}
+      </div>
       {!editing ? (
         <div className="rewards-issues">
           <strong>Imported levels · original member payouts preserved</strong>
@@ -156,64 +199,12 @@ export default function RewardLevelReview({
           </div>
         ))}
       </div>
-      <details className="rewards-task-guidance">
-        <summary>Define level criteria for a task</summary>
-        <p>
-          Write what Level 0–3 means for this task. Saved criteria appear with
-          its scoring rows and proposal evidence.
-        </p>
-        <label>
-          Task
-          <select
-            value={rubric?.id ?? ""}
-            onChange={(e) => setGuidanceTask(e.target.value)}
-          >
-            {categories.map((cat) => (
-              <option key={cat.id} value={cat.id}>
-                {cat.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {rubric &&
-          REWARD_LEVELS.map((l) => (
-            <label key={l.value}>
-              {l.label} — agreed criteria
-              <textarea
-                rows={2}
-                placeholder={l.cue}
-                value={rubric.levelGuidance?.[l.value] ?? ""}
-                onChange={(e) =>
-                  save({
-                    ...cycle,
-                    categories: cycle.categories.map((cat) =>
-                      cat.id === rubric.id
-                        ? {
-                            ...cat,
-                            levelGuidance: {
-                              ...cat.levelGuidance,
-                              [l.value]: e.target.value,
-                            },
-                          }
-                        : cat,
-                    ),
-                    contributions: cycle.contributions.map((row) =>
-                      row.category === rubric.id
-                        ? { ...row, reviewed: false }
-                        : row,
-                    ),
-                    policyConfirmed: false,
-                  })
-                }
-              />
-            </label>
-          ))}
-      </details>
       <form
         className="rewards-add"
         onSubmit={(e) => {
           e.preventDefault();
           const task = newTask || categories[0]?.id;
+          const newMember = selectedMember;
           if (!newMember || !task) return;
           if (
             cycle.contributions.some(
@@ -247,7 +238,7 @@ export default function RewardLevelReview({
           <select
             required
             disabled={!editing}
-            value={newMember}
+            value={selectedMember}
             onChange={(e) => setNewMember(e.target.value)}
           >
             <option value="">Select member</option>
@@ -272,7 +263,10 @@ export default function RewardLevelReview({
             ))}
           </select>
         </label>
-        <button className="button primary" disabled={!editing || !newMember}>
+        <button
+          className="button primary"
+          disabled={!editing || !selectedMember}
+        >
           <Plus size={16} /> Add scoring row
         </button>
       </form>
@@ -281,7 +275,10 @@ export default function RewardLevelReview({
           Filter by member
           <select
             value={memberFilter}
-            onChange={(e) => setMemberFilter(e.target.value)}
+            onChange={(e) => {
+              setMemberFilter(e.target.value);
+              setNewMember(e.target.value);
+            }}
           >
             <option value="">All members</option>
             {cycle.members.map((m) => (
@@ -498,10 +495,83 @@ export default function RewardLevelReview({
       </div>
       {!visible.length && (
         <p className="rewards-empty">
-          No scoring rows match. Add a member and task above to start assigning
-          levels.
+          No tasks are assigned in this view. Select a loaded member and task
+          above, then choose Add scoring row to set their level.
         </p>
       )}
+      <details className="rewards-task-guidance">
+        <summary>Level 0–3 reference and scoring guidance</summary>
+        <div className="rewards-level-key">
+          {REWARD_LEVELS.map((l) => (
+            <div
+              key={l.value}
+              className={`rewards-level-pill level-${l.value}`}
+            >
+              <strong>{l.label}</strong>
+              <span>{l.cue}</span>
+            </div>
+          ))}
+        </div>
+        <p>
+          These are starter review cues, not adopted DAO criteria. Agree on the
+          task expectations and evidence, then assign the level together. A 66%
+          score is a weighting input; it is not always 66% of a member’s payout
+          when a task is shared.
+        </p>
+      </details>
+      <details className="rewards-task-guidance">
+        <summary>Define level criteria for a task</summary>
+        <p>
+          Write what Level 0–3 means for this task. Saved criteria appear with
+          its scoring rows and proposal evidence.
+        </p>
+        <label>
+          Task
+          <select
+            value={rubric?.id ?? ""}
+            onChange={(e) => setGuidanceTask(e.target.value)}
+          >
+            {categories.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {cat.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {rubric &&
+          REWARD_LEVELS.map((l) => (
+            <label key={l.value}>
+              {l.label} — agreed criteria
+              <textarea
+                rows={2}
+                placeholder={l.cue}
+                value={rubric.levelGuidance?.[l.value] ?? ""}
+                onChange={(e) =>
+                  save({
+                    ...cycle,
+                    categories: cycle.categories.map((cat) =>
+                      cat.id === rubric.id
+                        ? {
+                            ...cat,
+                            levelGuidance: {
+                              ...cat.levelGuidance,
+                              [l.value]: e.target.value,
+                            },
+                          }
+                        : cat,
+                    ),
+                    contributions: cycle.contributions.map((row) =>
+                      row.category === rubric.id
+                        ? { ...row, reviewed: false }
+                        : row,
+                    ),
+                    policyConfirmed: false,
+                  })
+                }
+              />
+            </label>
+          ))}
+      </details>
       <small>
         Row amounts are calculated task rewards before member caps. Totals above
         include caps across all rows. In imported-payout mode, task amounts are

@@ -13,6 +13,7 @@ import {
   type Amounts,
 } from "@/lib/rewards";
 import { rewardRuleDescription } from "@/lib/reward-scoring";
+import RewardVersions from "./RewardVersions";
 import RewardLevelReview from "./RewardLevelReview";
 import RewardTemplateSetup from "./RewardTemplateSetup";
 import RewardBatchTransfers from "./RewardBatchTransfers";
@@ -148,7 +149,9 @@ export default function DaoRewards({
   const sheetImporter = (
     <RewardSheetImport
       current={cycle}
-      initiallyOpen={step === "call" && !cycle.members.length}
+      initiallyOpen={
+        (step === "call" || step === "review") && !cycle.members.length
+      }
       onImport={(next) => {
         update({
           ...next,
@@ -156,7 +159,7 @@ export default function DaoRewards({
           proposalGuides: cycle.proposalGuides,
         });
 
-        setStep("call");
+        setStep(step === "review" ? "review" : "call");
         setMessage(
           `${next.members.length} members imported with their names and available wallets. Review them below; no manual re-entry is needed.`,
         );
@@ -247,6 +250,21 @@ export default function DaoRewards({
         {message ||
           "Start by choosing a proposal template. Drafts are saved as you edit; export a backup to share."}
       </p>
+      <RewardVersions
+        cycle={cycle}
+        onRestore={update}
+        onLineage={(versionLineage) => {
+          const next = { ...cycle, versionLineage };
+          setCycle(next);
+          try {
+            localStorage.setItem(STORAGE, JSON.stringify(next));
+          } catch {
+            setMessage(
+              "Version saved, but draft storage is full. Download your signed package.",
+            );
+          }
+        }}
+      />
       {step === "template" && (
         <>
           <RewardTemplateSetup
@@ -466,11 +484,14 @@ export default function DaoRewards({
         </>
       )}
       {step === "review" && (
-        <RewardLevelReview
-          cycle={cycle}
-          onChange={update}
-          onManageMembers={() => setStep("call")}
-        />
+        <>
+          {!cycle.members.length && sheetImporter}
+          <RewardLevelReview
+            cycle={cycle}
+            onChange={update}
+            onManageMembers={() => setStep("call")}
+          />
+        </>
       )}
       {step === "policy" && (
         <>

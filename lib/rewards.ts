@@ -1,3 +1,5 @@
+import { validLineage, type VersionLineage } from "./version-lineage";
+import { proposalEvidence } from "./reward-evidence";
 import {
   importedSnapshotActive,
   rewardFormulaProfile,
@@ -43,6 +45,7 @@ export type Contribution = {
   importedLevel?: number;
 };
 export type RewardCycle = {
+  versionLineage?: VersionLineage;
   version: 1;
   calculationProfile?: "gripv2" | "gripv3";
   sheetImport?: SheetImport;
@@ -275,7 +278,7 @@ export function rewardProposal(c: RewardCycle) {
     "## Contribution evidence",
     ...c.contributions.map(
       (r) =>
-        `- ${clean(c.members.find((m) => m.id === r.member)?.name ?? "Unknown")}: ${clean(c.categories.find((x) => x.id === r.category)?.name ?? "Unknown")} — ${r.level}% — ${r.reviewed ? "reviewed" : "pending"}. ${clean(r.evidence)}${c.categories.find((cat) => cat.id === r.category)?.levelGuidance?.[r.level as 0 | 33 | 66 | 100] ? " Task criteria: " + clean(c.categories.find((cat) => cat.id === r.category)!.levelGuidance![r.level as 0 | 33 | 66 | 100]!) : ""}`,
+        `- ${clean(c.members.find((m) => m.id === r.member)?.name ?? "Unknown")}: ${clean(c.categories.find((x) => x.id === r.category)?.name ?? "Unknown")} — ${r.level}% — ${r.reviewed ? "reviewed" : "pending"}. ${clean(proposalEvidence(c, r))}${c.categories.find((cat) => cat.id === r.category)?.levelGuidance?.[r.level as 0 | 33 | 66 | 100] ? " Task criteria: " + clean(c.categories.find((cat) => cat.id === r.category)!.levelGuidance![r.level as 0 | 33 | 66 | 100]!) : ""}`,
     ),
     "",
     "## DAO calls",
@@ -298,13 +301,11 @@ export function rewardProposal(c: RewardCycle) {
       (cat) =>
         `- ${cat.id} ${clean(cat.name)}: ${(cat.ratio * 100).toFixed(6)}%; single cap ${cat.singleCap}; multi cap ${cat.multiCap}.`,
     ),
-    `Source: ${c.sheetImport?.source ?? SOURCE}`,
-    ...(c.sheetImport
-      ? [
-          `Imported: ${c.sheetImport.importedAt}; ${c.sheetImport.profile}; ${importedSnapshotActive(c) ? "original workbook payouts preserved" : "app calculation rules"}.`,
-          ...c.sheetImport.warnings.map((w) => `Import note: ${clean(w)}`),
-        ]
-      : []),
+    "Review record: current task levels, DAO review notes, applied policy and recipient amounts are recorded in this reward cycle.",
+    `Allocation mode: ${importedSnapshotActive(c) ? "original workbook payouts preserved" : "app calculation rules"}.`,
+    ...Object.values(c.proposalGuides ?? {})
+      .filter(Boolean)
+      .map((guide) => `Proposal reference: ${guide!.url}`),
     "",
     "Wallet addresses, evidence, scoring and policy require DAO review. This document does not submit a proposal or execute payments.",
   ].join("\n");

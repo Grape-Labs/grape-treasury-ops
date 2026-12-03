@@ -1,7 +1,7 @@
+import { proposalEvidence } from "./reward-evidence";
 import {
   calculateRewards,
   proposalIssues,
-  SOURCE,
   type Amounts,
   type RewardCycle,
 } from "./rewards";
@@ -214,40 +214,6 @@ export function streamProposal(c: RewardCycle, key: RewardTemplate): string {
       )
       .join(" and ");
   const notes = streamPolicyNotes(c, key);
-  const source = c.sheetImport?.source ?? SOURCE;
-  const worksheetIds =
-    key === "grip"
-      ? [
-          ["Performance scores", "871403940"],
-          ["Final GRIP rewards", "143735869"],
-          ["Task pools and caps", "423000026"],
-        ]
-      : key === "guba"
-        ? [
-            ["Performance scores", "871403940"],
-            ["Final GUBA rewards", "1348557127"],
-            ["Task pools and caps", "423000026"],
-          ]
-        : key === "grapeMerit"
-          ? [
-              ["Final GRAPE Merit rewards", "256638323"],
-              ["Merit scoring", "1313876073"],
-              ["Merit emissions", "1718373704"],
-            ]
-          : [
-              ["Final GUBA Merit rewards", "400034515"],
-              ["Merit scoring", "1313876073"],
-              ["Merit emissions", "1718373704"],
-            ];
-  // GIDs are specific to the reviewed October/September GRIPv3 workbook layouts.
-  const sourceId =
-    /^https:\/\/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9_-]+)\//.exec(
-      source,
-    )?.[1];
-  const knownGids = [
-    "1f-MNR3Q7falz-rtZ9KzkTOcEbxUbknfQcije9b9QKH0",
-    "1NvTk05JrrIcpKxCOqRH9yvHC2PQ6Hkh83iO-xrRVZRA",
-  ].includes(sourceId ?? "");
   return [
     `# ${streamProposalTitle(c, key)}`,
     `Status: ${issues.length ? "DRAFT — " + issues.join(" ") : "Ready for DAO proposal review"}`,
@@ -264,11 +230,11 @@ export function streamProposal(c: RewardCycle, key: RewardTemplate): string {
     ...(importedSnapshotActive(c)
       ? [
           `Allocations preserve the saved final member payouts in the imported ${c.sheetImport!.profile} workbook. They are reconciled to its five EMISSIONS RESULTS totals. This template does not recalculate or retrospectively change those awards.`,
-          "Review the linked source scoring and emissions tabs for the applicable period’s formulas, rounding and caps.",
+          "The reward cycle retains its import audit history. Current task assessments, reviewed allocations and recipient amounts are recorded in this proposal.",
         ]
       : [
           rewardRuleDescription(c, t.track),
-          "All undistributed funds remain unallocated. Task criteria and source evidence are listed below.",
+          "All undistributed funds remain unallocated. Task criteria and DAO review notes are listed below.",
         ]),
     ...(key === "grip"
       ? [`Configured member cap: ${c.performanceGrapeCap ?? "none"} GRAPE.`]
@@ -325,7 +291,7 @@ export function streamProposal(c: RewardCycle, key: RewardTemplate): string {
       )
       .map(
         (row) =>
-          `- ${clean(c.members.find((m) => m.id === row.member)?.name ?? "Unknown")}: ${clean(c.categories.find((cat) => cat.id === row.category)?.name ?? "Unknown")} — ${row.level}% — ${row.reviewed ? "reviewed" : "pending"}. ${clean(row.evidence)}${c.categories.find((cat) => cat.id === row.category)?.levelGuidance?.[row.level as 0 | 33 | 66 | 100] ? " Task criteria: " + clean(c.categories.find((cat) => cat.id === row.category)!.levelGuidance![row.level as 0 | 33 | 66 | 100]!) : ""}`,
+          `- ${clean(c.members.find((m) => m.id === row.member)?.name ?? "Unknown")}: ${clean(c.categories.find((cat) => cat.id === row.category)?.name ?? "Unknown")} — ${row.level}% — ${row.reviewed ? "reviewed" : "pending"}. ${clean(proposalEvidence(c, row))}${c.categories.find((cat) => cat.id === row.category)?.levelGuidance?.[row.level as 0 | 33 | 66 | 100] ? " Task criteria: " + clean(c.categories.find((cat) => cat.id === row.category)!.levelGuidance![row.level as 0 | 33 | 66 | 100]!) : ""}`,
       ),
     "",
     "## Vote options",
@@ -339,17 +305,13 @@ export function streamProposal(c: RewardCycle, key: RewardTemplate): string {
           `- Base reward-program format: [${t.precedentLabel}](${t.precedent}). The selected guide does not override this draft’s calculation rules.`,
         ]
       : []),
-    ...(guide.descriptionUrl
+    ...(guide.descriptionUrl &&
+    !guide.descriptionUrl.startsWith("https://docs.google.com/spreadsheets/")
       ? [`- Selected guide source text: ${safeSource(guide.descriptionUrl)}`]
       : []),
-    `- Current calculation source: ${safeSource(source)}`,
-    ...(knownGids
-      ? worksheetIds.map(
-          ([label, gid]) =>
-            `- [${label}](https://docs.google.com/spreadsheets/d/${sourceId}/edit?gid=${gid}#gid=${gid})`,
-        )
-      : []),
-    ...t.references.map(([label, url]) => `- [${label}](${url})`),
+    ...t.references
+      .filter(([, url]) => url.startsWith("https://www.governance.so/"))
+      .map(([label, url]) => `- [${label}](${url})`),
     "",
     "## Execution reconciliation",
     "Recipient rows and totals above use the same rounded amounts as this draft’s batch exports (6 decimal places for GRAPE/USDC; 9 for SOL). Before submission, compare governance.so’s decoded instructions, recipient count and token totals with this proposal and the batch files. Historical descriptions and executable totals can differ; this document does not establish that transactions were created or executed.",

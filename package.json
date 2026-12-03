@@ -10,6 +10,7 @@
     "start": "next start"
   },
   "dependencies": {
+    "@ardrive/turbo-upload": "^0.7.0",
     "@solana/addresses": "^8.6.0",
     "@wallet-standard/app": "^1.1.0",
     "bs58": "^6.0.0",
