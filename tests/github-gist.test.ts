@@ -303,3 +303,202 @@ test("personal GitHub and Gist routes enforce origin and member access before ex
     global.fetch = original;
   }
 });
+
+test("Vercel OAuth callback uses a trusted production domain and reports missing credentials without exposing secrets", async () => {
+  const { requestOrigin } = await import("../lib/server/auth");
+  const { githubOAuthStatus } = await import("../lib/server/github");
+  const names = [
+    "NODE_ENV",
+    "VERCEL_ENV",
+    "VERCEL_PROJECT_PRODUCTION_URL",
+    "TREASURY_APP_ORIGIN",
+    "GITHUB_CLIENT_ID",
+    "GITHUB_CLIENT_SECRET",
+  ];
+  const original = Object.fromEntries(
+    names.map((name) => [name, process.env[name]]),
+  );
+  try {
+    Object.assign(process.env, {
+      NODE_ENV: "production",
+      VERCEL_ENV: "production",
+      VERCEL_PROJECT_PRODUCTION_URL: "treasury.vercel.app",
+    });
+    delete process.env.TREASURY_APP_ORIGIN;
+    delete process.env.GITHUB_CLIENT_ID;
+    delete process.env.GITHUB_CLIENT_SECRET;
+    const request = new NextRequest("https://internal.example/api/github", {
+      headers: {
+        host: "attacker.example",
+        "x-forwarded-host": "attacker.example",
+      },
+    });
+    assert.equal(requestOrigin(request), "https://treasury.vercel.app");
+    assert.deepEqual(githubOAuthStatus(request), {
+      configured: false,
+      callbackUrl: "https://treasury.vercel.app/api/github/callback",
+      missing: ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"],
+    });
+    process.env.TREASURY_APP_ORIGIN = "https://ops.grape.example";
+    process.env.GITHUB_CLIENT_ID = "public-id";
+    process.env.GITHUB_CLIENT_SECRET = "server-only-secret";
+    const status = githubOAuthStatus(request);
+    assert.equal(
+      status.callbackUrl,
+      "https://ops.grape.example/api/github/callback",
+    );
+    assert.equal(status.configured, true);
+    assert.ok(!JSON.stringify(status).includes("server-only-secret"));
+    delete process.env.TREASURY_APP_ORIGIN;
+    process.env.VERCEL_ENV = "preview";
+    assert.throws(() => requestOrigin(request), /required in production/);
+  } finally {
+    for (const name of names) {
+      if (original[name] === undefined) delete process.env[name];
+      else process.env[name] = original[name];
+    }
+  }
+});
+test("GitHub completion notifies the original app and closes the popup without exposing OAuth tokens", async () => {
+  const { githubCallbackPage } = await import("../lib/server/github");
+  const response = githubCallbackPage(origin, true),
+    html = await response.text();
+  assert.match(html, /grape:github-oauth/);
+  assert.match(html, /ok:true/);
+  assert.match(html, /window.close\(\)/);
+  assert.ok(html.includes(JSON.stringify(origin)));
+  assert.match(
+    response.headers.get("content-security-policy")!,
+    /script-src 'nonce-/,
+  );
+  assert.match(response.headers.get("cache-control")!, /no-store/);
+  assert.ok(!html.includes("access_token"));
+  assert.match(html, /history.replaceState/);
+});
+test("OAuth start and callback complete on a production host without the Strict wallet-session cookie on return", async () => {
+  const bs58 = (await import("bs58")).default;
+  const { signToken } = await import("../lib/server/auth");
+  const {
+    GRAPE_REALM,
+    GRAPE_MINT,
+    GOVERNANCE_PROGRAM,
+    VINE_PROGRAM,
+    discriminator,
+  } = await import("../lib/membership");
+  const previousFetch = global.fetch;
+  const names = [
+    "SOLANA_RPC_URL",
+    "TREASURY_APP_ORIGIN",
+    "GITHUB_CLIENT_ID",
+    "GITHUB_CLIENT_SECRET",
+  ];
+  const saved = Object.fromEntries(
+    names.map((name) => [name, process.env[name]]),
+  );
+  const chain = (owner: string, bytes: Uint8Array) => ({
+    owner,
+    data: [Buffer.from(bytes).toString("base64"), "base64"],
+  });
+  const realm = new Uint8Array(141);
+  realm[0] = 1;
+  realm.set(bs58.decode(GRAPE_MINT), 1);
+  const config = new Uint8Array(113);
+  config.set(await discriminator("ReputationConfig"));
+  config[8] = 1;
+  config.set(bs58.decode(GRAPE_REALM), 9);
+  new DataView(config.buffer).setUint16(105, 1, true);
+  const deposit = new Uint8Array(156);
+  deposit[0] = 2;
+  deposit.set(bs58.decode(GRAPE_REALM), 1);
+  deposit.set(bs58.decode(GRAPE_MINT), 33);
+  deposit.set(bs58.decode(wallet), 65);
+  new DataView(deposit.buffer).setBigUint64(97, 100n, true);
+  const points = new Uint8Array(64);
+  points.set(await discriminator("Reputation"));
+  points[8] = 1;
+  points.set(bs58.decode(wallet), 9);
+  new DataView(points.buffer).setUint16(41, 1, true);
+  new DataView(points.buffer).setBigUint64(43, 3n, true);
+  try {
+    Object.assign(process.env, {
+      SOLANA_RPC_URL: "https://trusted.example",
+      TREASURY_APP_ORIGIN: origin,
+      GITHUB_CLIENT_ID: "oauth-client",
+      GITHUB_CLIENT_SECRET: "oauth-server-secret",
+    });
+    let verifier = "";
+    global.fetch = (async (input, init) => {
+      if (String(input) === "https://trusted.example") {
+        const body = JSON.parse(String(init?.body));
+        return Response.json({
+          result: {
+            value:
+              body.params[0][0] === GRAPE_REALM
+                ? [
+                    chain(GOVERNANCE_PROGRAM, realm),
+                    chain(GOVERNANCE_PROGRAM, deposit),
+                    chain(VINE_PROGRAM, config),
+                  ]
+                : [chain(VINE_PROGRAM, points)],
+          },
+        });
+      }
+      if (String(input) === "https://github.com/login/oauth/access_token") {
+        const data = JSON.parse(String(init?.body));
+        assert.equal(data.redirect_uri, `${origin}/api/github/callback`);
+        assert.equal(data.code_verifier, verifier);
+        return Response.json({
+          access_token: "github-oauth-token",
+          scope: "gist",
+        });
+      }
+      assert.equal(String(input), "https://api.github.com/user");
+      return Response.json({ login: "octocat" });
+    }) as typeof fetch;
+    const session = await signToken({
+      kind: "session",
+      wallet,
+      origin,
+      expires: Date.now() + 60000,
+    });
+    const start = await connect(
+      new NextRequest(`${origin}/api/github`, {
+        method: "POST",
+        headers: { origin, cookie: `grape_ops_session=${session}` },
+      }),
+    );
+    assert.equal(start.status, 200);
+    const authorize = new URL((await start.json()).url);
+    assert.equal(authorize.searchParams.get("code_challenge_method"), "S256");
+    const flowCookie = start.cookies.get("grape_ops_github_flow")!.value;
+    const flow = openGithub(flowCookie, "flow", wallet, origin);
+    assert.equal(flow.kind, "flow");
+    if (flow.kind !== "flow") throw Error();
+    verifier = flow.verifier;
+    const response = await callback(
+      new NextRequest(
+        `${origin}/api/github/callback?code=valid&state=${authorize.searchParams.get("state")}`,
+        { headers: { cookie: `grape_ops_github_flow=${flowCookie}` } },
+      ),
+    );
+    assert.equal(response.status, 200);
+    assert.equal(response.cookies.get("grape_ops_github_flow")?.maxAge, 0);
+    const linked = openGithub(
+      response.cookies.get(GITHUB_SESSION)?.value,
+      "session",
+      wallet,
+      origin,
+    );
+    assert.equal(linked.kind, "session");
+    if (linked.kind === "session") assert.equal(linked.login, "octocat");
+    const html = await response.text();
+    assert.ok(!html.includes("github-oauth-token"));
+    assert.match(html, /window.close/);
+  } finally {
+    global.fetch = previousFetch;
+    for (const name of names) {
+      if (saved[name] === undefined) delete process.env[name];
+      else process.env[name] = saved[name];
+    }
+  }
+});

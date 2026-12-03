@@ -146,9 +146,15 @@ export default function RewardBatchTransfers({
       <p>
         {template.label} · {title}
       </p>
-      <button className="button" onClick={() => onStep("template")}>
-        Change template or proposal guide
-      </button>
+      <div className="rewards-actions">
+        <button className="button" onClick={() => onStep("template")}>
+          Change template or proposal guide
+        </button>
+      </div>
+      <p>
+        Review the proposal and instructions first, then approve draft creation
+        with your wallet.
+      </p>
       {policyNotes.length > 0 && (
         <div className="rewards-issues">
           <strong>Policy differences to review</strong>
@@ -313,12 +319,6 @@ export default function RewardBatchTransfers({
           </pre>
         </section>
       </div>
-      <GovernanceDraftBuilder
-        key={templateKey}
-        cycle={cycle}
-        ready={!templateIssues.length}
-        publishedDocument={publishedDocuments[templateKey]}
-      />
       {templateIssues.length > 0 && (
         <div className="rewards-issues" role="status">
           <strong>Complete these items to enable copying</strong>
@@ -338,7 +338,7 @@ export default function RewardBatchTransfers({
               Check pools & caps
             </button>
             <a className="button" href="#reward-policy-confirmation">
-              Confirm proposal policy ↓
+              Confirm proposal policy ↑
             </a>
           </div>
         </div>
@@ -374,6 +374,12 @@ export default function RewardBatchTransfers({
         token totals with this proposal and these batches. Copying or exporting
         does not create or execute transactions.
       </small>
+      <GovernanceDraftBuilder
+        key={templateKey}
+        cycle={cycle}
+        ready={!templateIssues.length}
+        publishedDocument={publishedDocuments[templateKey]}
+      />
     </section>
   );
 }

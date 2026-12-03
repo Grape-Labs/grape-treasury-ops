@@ -771,11 +771,6 @@ export default function DaoRewards({
       )}
       {step === "proposal" && (
         <>
-          <RewardBatchTransfers
-            cycle={cycle}
-            onChange={patch}
-            onStep={setStep}
-          />
           <div className="panel rewards-panel">
             <h2>Allocation review</h2>
             <div className="rewards-totals">
@@ -790,32 +785,37 @@ export default function DaoRewards({
                 </div>
               ))}
             </div>
-            <div className="rewards-table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Member</th>
-                    <th>GRIP Performance GRAPE</th>
-                    <th>GUBA Performance USDC</th>
-                    <th>GUBA SOL incentive</th>
-                    <th>GRAPE Merit</th>
-                    <th>GUBA Merit USDC</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.members.map((m) => (
-                    <tr key={m.id}>
-                      <td>{m.name}</td>
-                      <td>{fmt(m.performance.grape)}</td>
-                      <td>{fmt(m.performance.usdc)}</td>
-                      <td>{fmt(m.performance.sol)}</td>
-                      <td>{fmt(m.merit.grape)}</td>
-                      <td>{fmt(m.merit.usdc)}</td>
+            <details className="rewards-allocation-details">
+              <summary>
+                Review member allocations · {result.members.length} members
+              </summary>
+              <div className="rewards-table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Member</th>
+                      <th>GRIP Performance GRAPE</th>
+                      <th>GUBA Performance USDC</th>
+                      <th>GUBA SOL incentive</th>
+                      <th>GRAPE Merit</th>
+                      <th>GUBA Merit USDC</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {result.members.map((m) => (
+                      <tr key={m.id}>
+                        <td>{m.name}</td>
+                        <td>{fmt(m.performance.grape)}</td>
+                        <td>{fmt(m.performance.usdc)}</td>
+                        <td>{fmt(m.performance.sol)}</td>
+                        <td>{fmt(m.merit.grape)}</td>
+                        <td>{fmt(m.merit.usdc)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
             <label id="reward-policy-confirmation" className="rewards-check">
               <input
                 type="checkbox"
@@ -893,14 +893,20 @@ export default function DaoRewards({
               </button>
             </div>
             <p>
-              Exports prepare the decision for governance. Submit and execute
-              separately after DAO approval.
+              After reviewing allocations, prepare the proposal text and
+              document link below. Create the on-chain draft as the final step;
+              rewards execute only after DAO approval.
             </p>
           </div>
           <details className="panel rewards-panel">
             <summary>Full allocation summary preview</summary>
             <pre className="rewards-preview">{rewardProposal(cycle)}</pre>
           </details>
+          <RewardBatchTransfers
+            cycle={cycle}
+            onChange={patch}
+            onStep={setStep}
+          />
         </>
       )}
     </section>

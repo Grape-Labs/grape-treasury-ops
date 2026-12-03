@@ -241,6 +241,7 @@ test("draft preview shows title and Gist description and links back to the exist
     );
   const empty = render();
   assert.match(empty, /Proposal preview/);
+  assert.match(empty, /Add the proposal description link/);
   assert.match(empty, /GRIP Graperator Performance Emission/);
   assert.match(empty, /#reward-proposal-gist-grip/);
   assert.match(empty, /#reward-proposal-document-grip/);

@@ -34,7 +34,7 @@ export default function GovernanceDraftBuilder({
     !!publishedDocument &&
     url === publishedDocument.url &&
     publishedDocument.text !== proposalText;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   useEffect(() => {
     if (publishedDocument?.url) {
       setUrl(publishedDocument.url);
@@ -225,15 +225,36 @@ export default function GovernanceDraftBuilder({
       if (active.current) setPending(false);
     }
   }
+  const prepareBlockers = [
+    ...(!account ? ["Connect your wallet to prepare the on-chain draft."] : []),
+    ...(!ready ? ["Complete the reward proposal review."] : []),
+    ...(!url.trim()
+      ? [
+          "Add the proposal description link: upload the prepared text to Gist above, or paste its published URL.",
+        ]
+      : []),
+    ...(staleDocument
+      ? [
+          "Upload the corrected text: the selected Gist is older than your current proposal.",
+        ]
+      : []),
+    ...(!sourceAddress
+      ? [
+          sourceError
+            ? "Resolve the treasury address lookup before preparing."
+            : "Wait for the treasury wallet address to load.",
+        ]
+      : []),
+  ];
   const proposal = lastProposal;
   return (
     <details
-      className="rewards-guide-source"
+      className="rewards-guide-source rewards-draft-builder"
       id={`reward-governance-draft-${program}`}
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary>Create proposal draft here (optional)</summary>
+      <summary>Create draft proposal & instructions</summary>
       <p>
         Prepare governance.so-compatible instructions: GRAPE → grant governance
         power to each recipient’s DAO deposit; USDC/SOL → treasury transfers.
@@ -372,16 +393,32 @@ export default function GovernanceDraftBuilder({
           </button>
         </p>
       )}
+      {prepareBlockers.length > 0 && (
+        <div
+          id={`prepare-blockers-${program}`}
+          className="rewards-issues"
+          role="status"
+        >
+          <strong>Before preparing:</strong>
+          <ul>
+            {prepareBlockers.map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
+          {!url.trim() && (
+            <a href={`#reward-proposal-gist-${program}`}>
+              Prepare / upload Gist ↑
+            </a>
+          )}
+        </div>
+      )}
       <button
-        className="button"
-        disabled={
-          pending ||
-          !ready ||
-          !account ||
-          !url.trim() ||
-          staleDocument ||
-          !sourceAddress
+        className="button primary rewards-draft-action"
+        disabled={pending || prepareBlockers.length > 0}
+        aria-describedby={
+          prepareBlockers.length ? `prepare-blockers-${program}` : undefined
         }
+        title={prepareBlockers.join(" ")}
         onClick={() => void prepare()}
       >
         Prepare draft & instructions
@@ -474,7 +511,7 @@ export default function GovernanceDraftBuilder({
             required proposal deposit. Do not start voting or execute rewards.
           </label>
           <button
-            className="button primary"
+            className="button primary rewards-draft-action"
             disabled={
               pending ||
               !consent ||

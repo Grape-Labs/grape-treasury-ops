@@ -3385,3 +3385,29 @@ select.form-input,
     white-space: normal;
   }
 }
+
+.rewards-draft-action {
+  min-height: 48px;
+  padding: 12px 20px;
+  font-size: 15px;
+}
+.rewards-draft-builder {
+  border-color: #586f40;
+  background: linear-gradient(
+    120deg,
+    rgba(180, 239, 121, 0.06),
+    transparent 65%
+  );
+}
+.rewards-draft-builder > summary {
+  color: var(--accent);
+  font-size: 20px;
+  font-weight: 650;
+  cursor: pointer;
+}
+@media (max-width: 600px) {
+  .rewards-draft-action {
+    width: 100%;
+    white-space: normal;
+  }
+}
