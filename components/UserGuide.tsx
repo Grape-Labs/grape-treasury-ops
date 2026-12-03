@@ -150,10 +150,10 @@ const rewardSteps: GuideStep[] = [
     icon: ListChecks,
   },
   {
-    title: "Check pools, profiles and member caps",
+    title: "Confirm the reward budget",
     lead: "Review the applicable period’s policy before treating the calculated rewards as a proposal.",
     instructions: [
-      "Open 4. Pools & policy. Verify the calculation profile, Performance period budgets, monthly Merit budgets and number of Merit months.",
+      "Open 4. Budget & rules. The selected reward program’s approved budget is shown first. Performance uses the whole-period budget; Merit uses a monthly budget and the number of months covered. Advanced sections hold other program budgets, task shares, member limits and formula settings.",
       "Check category token weights and member caps. The October proposal preset applies a separate 25% member cap to GRIP GRAPE, GUBA USDC and GUBA SOL, and period-specific Merit cap formulas; do not assume that preset governs every historical period.",
       "GRIPv3 uses single/shared-task caps. GRIPv2 uses its legacy denominators and whole-unit GRAPE/USDC rounding. USDC/SOL task weights can differ from GRAPE weights. How the formulas work explains the selected profile.",
       "Changing calculation inputs in imported-payout mode invalidates its snapshot. Reimport to restore original payouts, or enable level editing to recalculate with the selected profile. Reconfirm policy in Allocation review after edits.",
@@ -341,7 +341,8 @@ articles.push(
     summary:
       "Understand profile differences, separate token pools and original-payout mode.",
     paragraphs: [
-      "4. Pools & policy holds Performance budgets for the whole period and monthly Merit budgets multiplied by Merit months. Token weights are fractions from 0 to 1; imported USDC/SOL task weights can differ from GRAPE. GRIP GRAPE, GUBA USDC and GUBA SOL member caps apply separately after task aggregation in app calculation mode. Merit has separate GRAPE and USDC caps.",
+      "GUS POOLS is the imported workbook’s task-budget table, not a separate reward program. It holds task shares and contributor limits for GRAPE, USDC and SOL. In this tool, the selected program’s budget is shown first; Advanced: task budget shares and limits replaces that sheet table. During a normal call, confirm the budget, review member levels and prepare the proposal; change advanced rules only when the DAO changes its policy.",
+      "4. Budget & rules holds Performance budgets for the whole period and monthly Merit budgets multiplied by Merit months. Advanced task shares and contributor limits are displayed as percentages from 0 to 100; imported USDC/SOL task weights can differ from GRAPE. GRIP GRAPE, GUBA USDC and GUBA SOL member caps apply separately after task aggregation in app calculation mode. Merit has separate GRAPE and USDC caps.",
       "GRIPv3 Performance uses task pool × single cap × score for one active contributor, and task pool × shared cap × individual score / combined active scores for shared tasks. Level 0 rows are excluded from active counts. No active contributors means no reward. Unallocated funds stay undistributed.",
       "GRIPv2 Performance uses the active count for the sole-positive GRAPE branch, but all category rows for the sole-positive USDC/SOL branch. Otherwise it distributes proportionally by score. GRAPE and USDC round per row to whole units; SOL does not. Merit’s sole-positive branch counts all category rows; GRIPv2 rounds GRAPE and USDC per row, while GRIPv3 rounds Merit USDC only. How the formulas work describes the current profile.",
       "Apply October proposal cap policy sets 25% caps for each Performance token and the October workbook’s Merit cap formulas. Caps are fixed amounts: reapply after a budget change, or enter the caps actually approved for your period. Proposal policy notes flag differences from the historical precedent rather than silently replacing your settings.",

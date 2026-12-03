@@ -1,4 +1,5 @@
 "use client";
+import { REWARD_TEMPLATES } from "@/lib/reward-proposals";
 import { useEffect, useRef, useState } from "react";
 import { Plus, Download, Upload, Users, Trash2 } from "lucide-react";
 import {
@@ -7,7 +8,6 @@ import {
   parseCycle,
   proposalIssues,
   rewardProposal,
-  SOURCE,
   type RewardCycle,
   type RewardStep,
   type Amounts,
@@ -85,6 +85,7 @@ export default function DaoRewards({
       setMessage("Download a backup; browser storage is unavailable.");
     }
   }
+  const rewardProgram = REWARD_TEMPLATES[cycle.proposalProgram ?? "grip"];
   const result = calculateRewards(cycle),
     issues = proposalIssues(cycle);
   const patch = (p: Partial<RewardCycle>) => update({ ...cycle, ...p });
@@ -125,15 +126,19 @@ export default function DaoRewards({
       />
     </label>
   );
-  function pools(key: "performance" | "merit") {
+  function pools(
+    key: "performance" | "merit",
+    selectedTokens?: readonly (keyof Amounts)[],
+  ) {
     return (
       <div className="rewards-fields">
         {(
-          [
+          selectedTokens ??
+          ([
             "grape",
             "usdc",
-            ...(key === "performance" ? ["sol"] : []),
-          ] as (keyof Amounts)[]
+            ...(key === "performance" ? ["sol" as const] : []),
+          ] as readonly (keyof Amounts)[])
         ).map((t) => (
           <div key={t}>
             {number(t.toUpperCase(), cycle[key][t], (n) =>
@@ -205,7 +210,7 @@ export default function DaoRewards({
             ["template", "1. Template"],
             ["call", "2. Members & calls"],
             ["review", "3. Set levels"],
-            ["policy", "4. Pools & policy"],
+            ["policy", "4. Budget & rules"],
             ["proposal", "5. Proposal & batches"],
           ].map(([key, text]) => (
             <button
@@ -508,207 +513,260 @@ export default function DaoRewards({
       {step === "policy" && (
         <>
           <div className="panel rewards-panel">
-            <h2>Pools & calculation policy</h2>
-            <label>
-              Calculation profile
-              <select
-                value={rewardFormulaProfile(cycle)}
-                onChange={(e) =>
+            <h2>{rewardProgram.label} budget</h2>
+            <p>
+              A pool is simply the budget available for rewards. Set the
+              approved amounts for this program; member task levels determine
+              how those amounts are allocated.
+            </p>
+            <h3>
+              {rewardProgram.track === "merit"
+                ? "Budget per month"
+                : "Budget for the whole reward period"}
+            </h3>
+            {pools(rewardProgram.track, rewardProgram.tokens)}
+            {rewardProgram.track === "merit" && (
+              <>
+                {number(
+                  "Months covered",
+                  cycle.months,
+                  (n) => {
+                    if (Number.isInteger(n) && n >= 1) patch({ months: n });
+                  },
+                  12,
+                  "1",
+                )}
+                <p>
+                  Period budget:{" "}
+                  {rewardProgram.tokens
+                    .map(
+                      (token) =>
+                        `${(cycle.merit[token] * cycle.months).toLocaleString()} ${token.toUpperCase()}`,
+                    )
+                    .join(" · ")}
+                  .
+                </p>
+              </>
+            )}
+            <p>
+              During the call: confirm this budget, review member levels, then
+              prepare the proposal and recipient batches. Existing task shares
+              and limits carry forward with your draft.
+            </p>
+          </div>
+          <details className="panel rewards-panel">
+            <summary>
+              Advanced: all budgets, member limits and formula settings
+            </summary>
+            <div className="panel rewards-panel">
+              <h2>All reward budgets & rules</h2>
+              <label>
+                Calculation profile
+                <select
+                  value={rewardFormulaProfile(cycle)}
+                  onChange={(e) =>
+                    patch({
+                      calculationProfile: e.target.value as "gripv2" | "gripv3",
+                    })
+                  }
+                >
+                  <option value="gripv3">
+                    GRIPv3 — current performance caps and weighting
+                  </option>
+                  <option value="gripv2">
+                    GRIPv2 — legacy whole-unit GRAPE/USDC rounding
+                  </option>
+                </select>
+              </label>
+              <p>
+                {cycle.sheetImport
+                  ? "Budgets, weights and caps below came from your workbook. Editing them changes calculation inputs; original payouts are retained only while those inputs remain unchanged."
+                  : "Enter approved budgets for this cycle. Preset category weights come from the October sheet; no historic member scores or budgets are assumed."}
+              </p>
+              <h3>Performance / GUBA · total period budget</h3>
+              {pools("performance")}
+              <h3>Merit / GUBA Merit · monthly budget</h3>
+              {pools("merit")}
+              {number(
+                "Merit months (1–12)",
+                cycle.months,
+                (n) => {
+                  if (Number.isInteger(n) && n >= 1) patch({ months: n });
+                },
+                12,
+                "1",
+              )}
+              <h3>Member caps · final token amounts for the period</h3>
+              <button
+                className="button"
+                onClick={() =>
                   patch({
-                    calculationProfile: e.target.value as "gripv2" | "gripv3",
+                    performanceGrapeCap: cycle.performance.grape * 0.25,
+                    performanceUsdcCap: cycle.performance.usdc * 0.25,
+                    performanceSolCap: cycle.performance.sol * 0.25,
+                    meritGrapeCap: ((cycle.merit.grape * 0.5) / 3) * 5,
+                    meritUsdcCap: ((cycle.merit.usdc * 0.5) / 3) * 5,
                   })
                 }
               >
-                <option value="gripv3">
-                  GRIPv3 — current performance caps and weighting
-                </option>
-                <option value="gripv2">
-                  GRIPv2 — legacy whole-unit GRAPE/USDC rounding
-                </option>
-              </select>
-            </label>
-            <p>
-              {cycle.sheetImport
-                ? "Budgets, weights and caps below came from your workbook. Editing them changes calculation inputs; original payouts are retained only while those inputs remain unchanged."
-                : "Enter approved budgets for this cycle. Preset category weights come from the October sheet; no historic member scores or budgets are assumed."}
-            </p>
-            <h3>Performance / GUBA · total period budget</h3>
-            {pools("performance")}
-            <h3>Merit / GUBA Merit · monthly budget</h3>
-            {pools("merit")}
-            {number(
-              "Merit months (1–12)",
-              cycle.months,
-              (n) => {
-                if (Number.isInteger(n) && n >= 1) patch({ months: n });
-              },
-              12,
-              "1",
-            )}
-            <h3>Member caps · final token amounts for the period</h3>
-            <button
-              className="button"
-              onClick={() =>
-                patch({
-                  performanceGrapeCap: cycle.performance.grape * 0.25,
-                  performanceUsdcCap: cycle.performance.usdc * 0.25,
-                  performanceSolCap: cycle.performance.sol * 0.25,
-                  meritGrapeCap: ((cycle.merit.grape * 0.5) / 3) * 5,
-                  meritUsdcCap: ((cycle.merit.usdc * 0.5) / 3) * 5,
-                })
-              }
-            >
-              Apply October proposal cap policy
-            </button>
-            <p>
-              Blank means no cap. The October preset caps GRIP GRAPE, GUBA USDC
-              and GUBA SOL separately at 25% of their period pools, and each
-              Merit asset at its monthly pool × 0.5 ÷ 3 × 5. Caps are fixed
-              amounts: reapply after changing budgets, or enter your approved
-              caps.
-            </p>
-            <div className="rewards-fields">
-              {(
-                [
-                  ["performanceGrapeCap", "GRIP Performance GRAPE"],
-                  ["performanceUsdcCap", "GUBA Performance USDC"],
-                  ["performanceSolCap", "GUBA SOL incentive"],
-                  ["meritGrapeCap", "GRAPE Merit"],
-                  ["meritUsdcCap", "GUBA Merit USDC"],
-                ] as const
-              ).map(([key, label]) => (
-                <label key={key}>
-                  {label}
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="No cap"
-                    value={cycle[key] ?? ""}
-                    onChange={(e) => {
-                      const n = Number(e.target.value);
-                      if (Number.isFinite(n) && n >= 0)
-                        patch({ [key]: e.target.value === "" ? null : n });
-                    }}
-                  />
-                </label>
-              ))}
+                Apply October proposal cap policy
+              </button>
+              <p>
+                Blank means no cap. The October preset caps GRIP GRAPE, GUBA
+                USDC and GUBA SOL separately at 25% of their period pools, and
+                each Merit asset at its monthly pool × 0.5 ÷ 3 × 5. Caps are
+                fixed amounts: reapply after changing budgets, or enter your
+                approved caps.
+              </p>
+              <div className="rewards-fields">
+                {(
+                  [
+                    ["performanceGrapeCap", "GRIP Performance GRAPE"],
+                    ["performanceUsdcCap", "GUBA Performance USDC"],
+                    ["performanceSolCap", "GUBA SOL incentive"],
+                    ["meritGrapeCap", "GRAPE Merit"],
+                    ["meritUsdcCap", "GUBA Merit USDC"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label key={key}>
+                    {label}
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="No cap"
+                      value={cycle[key] ?? ""}
+                      onChange={(e) => {
+                        const n = Number(e.target.value);
+                        if (Number.isFinite(n) && n >= 0)
+                          patch({ [key]: e.target.value === "" ? null : n });
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
+              <details>
+                <summary>
+                  How the formulas work (
+                  {rewardFormulaProfile(cycle).toUpperCase()})
+                </summary>
+                <p>{rewardRuleDescription(cycle, "performance")}</p>
+                <p>{rewardRuleDescription(cycle, "merit")}</p>
+              </details>
             </div>
-            <details>
-              <summary>
-                How the formulas work (
-                {rewardFormulaProfile(cycle).toUpperCase()})
-              </summary>
-              <p>{rewardRuleDescription(cycle, "performance")}</p>
-              <p>{rewardRuleDescription(cycle, "merit")}</p>
-              <a href={SOURCE} target="_blank" rel="noreferrer">
-                Open October 2026 formula reference ↗
-              </a>
-            </details>
-          </div>
-          <div className="panel rewards-panel">
-            <h2>Category allocations</h2>
-            <p>
-              Weights are fractions of the applicable track budget. Single and
-              multi caps are fractions from 0 to 1 and apply to GRIPv3. GRIPv2
-              uses its legacy count and rounding rules.
-            </p>
-            <div className="rewards-table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Category</th>
-                    <th>Track</th>
-                    <th>GRAPE weight</th>
-                    <th>USDC weight</th>
-                    <th>SOL weight</th>
-                    <th>Single cap</th>
-                    <th>Multi cap</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {cycle.categories.map((cat) => (
-                    <tr key={cat.id}>
-                      <td>{cat.name}</td>
-                      <td>{cat.track}</td>
-                      <td>
-                        <input
-                          aria-label={`${cat.name} grape weight`}
-                          type="number"
-                          min="0"
-                          max="1"
-                          step="0.000001"
-                          value={cat.ratio}
-                          onChange={(e) => {
-                            const n = Number(e.target.value);
-                            if (Number.isFinite(n) && n >= 0 && n <= 1)
-                              patch({
-                                categories: cycle.categories.map((x) =>
-                                  x.id === cat.id ? { ...x, ratio: n } : x,
-                                ),
-                              });
-                          }}
-                        />
-                      </td>
-                      {(["usdc", "sol"] as const).map((token) => (
-                        <td key={token}>
-                          {token === "sol" && cat.track === "merit" ? (
-                            "—"
-                          ) : (
-                            <input
-                              aria-label={`${cat.name} ${token} weight`}
-                              type="number"
-                              min="0"
-                              max="1"
-                              step="0.000001"
-                              value={cat.tokenRatios?.[token] ?? cat.ratio}
-                              onChange={(e) => {
-                                const n = Number(e.target.value);
-                                if (Number.isFinite(n) && n >= 0 && n <= 1)
-                                  patch({
-                                    categories: cycle.categories.map((x) =>
-                                      x.id === cat.id
-                                        ? {
-                                            ...x,
-                                            tokenRatios: {
-                                              ...x.tokenRatios,
-                                              [token]: n,
-                                            },
-                                          }
-                                        : x,
-                                    ),
-                                  });
-                              }}
-                            />
-                          )}
-                        </td>
-                      ))}
-                      {(["singleCap", "multiCap"] as const).map((key) => (
-                        <td key={key}>
+          </details>
+          <details className="panel rewards-panel">
+            <summary>Advanced: task budget shares and limits</summary>
+            <div className="rewards-panel">
+              <h2>Task budget shares</h2>
+              <p>
+                Each percentage is the share of the reward budget assigned to a
+                task. Contributor limits apply to GRIPv3; GRIPv2 keeps its
+                legacy rules. These settings replace the imported GUS POOLS
+                table and are saved in this tool.
+              </p>
+              <div className="rewards-table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Category</th>
+                      <th>Track</th>
+                      <th>GRAPE share (%)</th>
+                      <th>USDC share (%)</th>
+                      <th>SOL share (%)</th>
+                      <th>One contributor limit (%)</th>
+                      <th>Shared contributors limit (%)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {cycle.categories.map((cat) => (
+                      <tr key={cat.id}>
+                        <td>{cat.name}</td>
+                        <td>{cat.track}</td>
+                        <td>
                           <input
-                            aria-label={`${cat.name} ${key}`}
+                            aria-label={`${cat.name} grape weight`}
                             type="number"
                             min="0"
-                            max="1"
+                            max="100"
                             step="0.000001"
-                            value={cat[key]}
+                            value={Number((cat.ratio * 100).toFixed(6))}
                             onChange={(e) => {
-                              const n = Number(e.target.value);
+                              const n = Number(e.target.value) / 100;
                               if (Number.isFinite(n) && n >= 0 && n <= 1)
                                 patch({
                                   categories: cycle.categories.map((x) =>
-                                    x.id === cat.id ? { ...x, [key]: n } : x,
+                                    x.id === cat.id ? { ...x, ratio: n } : x,
                                   ),
                                 });
                             }}
                           />
                         </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                        {(["usdc", "sol"] as const).map((token) => (
+                          <td key={token}>
+                            {token === "sol" && cat.track === "merit" ? (
+                              "—"
+                            ) : (
+                              <input
+                                aria-label={`${cat.name} ${token} weight`}
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="0.000001"
+                                value={Number(
+                                  (
+                                    (cat.tokenRatios?.[token] ?? cat.ratio) *
+                                    100
+                                  ).toFixed(6),
+                                )}
+                                onChange={(e) => {
+                                  const n = Number(e.target.value) / 100;
+                                  if (Number.isFinite(n) && n >= 0 && n <= 1)
+                                    patch({
+                                      categories: cycle.categories.map((x) =>
+                                        x.id === cat.id
+                                          ? {
+                                              ...x,
+                                              tokenRatios: {
+                                                ...x.tokenRatios,
+                                                [token]: n,
+                                              },
+                                            }
+                                          : x,
+                                      ),
+                                    });
+                                }}
+                              />
+                            )}
+                          </td>
+                        ))}
+                        {(["singleCap", "multiCap"] as const).map((key) => (
+                          <td key={key}>
+                            <input
+                              aria-label={`${cat.name} ${key}`}
+                              type="number"
+                              min="0"
+                              max="100"
+                              step="0.000001"
+                              value={Number((cat[key] * 100).toFixed(6))}
+                              onChange={(e) => {
+                                const n = Number(e.target.value) / 100;
+                                if (Number.isFinite(n) && n >= 0 && n <= 1)
+                                  patch({
+                                    categories: cycle.categories.map((x) =>
+                                      x.id === cat.id ? { ...x, [key]: n } : x,
+                                    ),
+                                  });
+                              }}
+                            />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
+          </details>
         </>
       )}
       {step === "proposal" && (
