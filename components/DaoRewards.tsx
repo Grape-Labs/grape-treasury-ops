@@ -14,6 +14,7 @@ import {
 } from "@/lib/rewards";
 import { rewardRuleDescription } from "@/lib/reward-scoring";
 import RewardLevelReview from "./RewardLevelReview";
+import RewardTemplateSetup from "./RewardTemplateSetup";
 import RewardBatchTransfers from "./RewardBatchTransfers";
 import RewardSheetImport from "./RewardSheetImport";
 import {
@@ -26,7 +27,7 @@ const uid = () => crypto.randomUUID();
 const fmt = (n: number) =>
   n.toLocaleString(undefined, { maximumFractionDigits: 6 });
 export default function DaoRewards({
-  initialStep = "call",
+  initialStep = "template",
 }: {
   initialStep?: RewardStep;
 }) {
@@ -144,12 +145,30 @@ export default function DaoRewards({
     }
     if (file.current) file.current.value = "";
   }
+  const sheetImporter = (
+    <RewardSheetImport
+      current={cycle}
+      initiallyOpen={step === "call" && !cycle.members.length}
+      onImport={(next) => {
+        update({
+          ...next,
+          proposalProgram: cycle.proposalProgram,
+          proposalGuides: cycle.proposalGuides,
+        });
+
+        setStep("call");
+        setMessage(
+          `${next.members.length} members imported with their names and available wallets. Review them below; no manual re-entry is needed.`,
+        );
+      }}
+    />
+  );
   if (!ready) return <p>Loading rewards draft…</p>;
   return (
     <section className="dao-rewards">
       <div className="rewards-intro panel">
         <div>
-          <span className="eyebrow">CALL → REVIEW → PROPOSAL</span>
+          <span className="eyebrow">TEMPLATE → REVIEW → PROPOSAL</span>
           <h2>Make contributions count.</h2>
           <p>
             Walk through member work together. Score Performance and Merit, then
@@ -165,53 +184,14 @@ export default function DaoRewards({
         </div>
         <Users size={42} />
       </div>
-      <RewardSheetImport
-        current={cycle}
-        onImport={(next) => {
-          update(next);
-
-          setStep("review");
-          setMessage(
-            "Workbook imported. Review the levels below; enable level editing to recalculate using the workbook’s formula profile.",
-          );
-        }}
-      />
-      {cycle.sheetImport && (
-        <div className="panel rewards-panel">
-          <h3>
-            {cycle.sheetImport.profile} workbook ·{" "}
-            {cycle.sheetImport.mode === "snapshot"
-              ? "Original sheet payouts"
-              : "App calculation rules"}
-          </h3>
-          <p>{cycle.sheetImport.source}</p>
-          {cycle.sheetImport.mode === "snapshot" ? (
-            <>
-              <p>
-                {importedSnapshotActive(cycle)
-                  ? "Member payouts match the imported workbook. Evidence, attendance and wallet corrections can be edited without changing allocations."
-                  : "Calculation inputs have changed. Source payouts are no longer active and proposal export is blocked. Reimport to restore them, or enable level editing with the appropriate calculation profile."}
-              </p>
-              <button className="button" onClick={() => setStep("review")}>
-                Review and edit imported levels
-              </button>
-            </>
-          ) : (
-            <p>
-              Allocations now recalculate using the{" "}
-              {rewardFormulaProfile(cycle).toUpperCase()} rules. Reimport the
-              workbook to restore its original payouts.
-            </p>
-          )}
-        </div>
-      )}
       <div className="rewards-toolbar">
         <div className="filter-tabs">
           {[
-            ["call", "1. Members & calls"],
-            ["review", "2. Set levels"],
-            ["policy", "3. Pools & policy"],
-            ["proposal", "4. Proposal"],
+            ["template", "1. Template"],
+            ["call", "2. Members & calls"],
+            ["review", "3. Set levels"],
+            ["policy", "4. Pools & policy"],
+            ["proposal", "5. Proposal & batches"],
           ].map(([key, text]) => (
             <button
               key={key}
@@ -246,7 +226,7 @@ export default function DaoRewards({
               );
               update({ ...freshCycle(), members: cycle.members });
 
-              setStep("call");
+              setStep("template");
               setMessage(
                 "Previous cycle backed up. New draft started with your member list.",
               );
@@ -265,77 +245,57 @@ export default function DaoRewards({
       </div>
       <p role="status" className="rewards-status">
         {message ||
-          "Start with members and a call. Drafts are saved as you edit; export a backup to share."}
+          "Start by choosing a proposal template. Drafts are saved as you edit; export a backup to share."}
       </p>
-      <div className="rewards-fields rewards-period">
-        <label>
-          Proposal title
-          <input
-            value={cycle.title}
-            onChange={(e) => patch({ title: e.target.value })}
+      {step === "template" && (
+        <>
+          <RewardTemplateSetup
+            cycle={cycle}
+            onChange={patch}
+            onStep={setStep}
           />
-        </label>
-        <label>
-          Reward period
-          <input
-            placeholder="e.g. October 2026 / Q4 2026"
-            value={cycle.period}
-            onChange={(e) => patch({ period: e.target.value })}
-          />
-        </label>
-      </div>
+          {sheetImporter}
+          {cycle.sheetImport && (
+            <div className="panel rewards-panel">
+              <h3>
+                {cycle.sheetImport.profile} workbook ·{" "}
+                {cycle.sheetImport.mode === "snapshot"
+                  ? "Original sheet payouts"
+                  : "App calculation rules"}
+              </h3>
+              <p>{cycle.sheetImport.source}</p>
+              {cycle.sheetImport.mode === "snapshot" ? (
+                <>
+                  <p>
+                    {importedSnapshotActive(cycle)
+                      ? "Member payouts match the imported workbook. Evidence, attendance and wallet corrections can be edited without changing allocations."
+                      : "Calculation inputs have changed. Source payouts are no longer active and proposal export is blocked. Reimport to restore them, or enable level editing with the appropriate calculation profile."}
+                  </p>
+                  <button className="button" onClick={() => setStep("review")}>
+                    Review and edit imported levels
+                  </button>
+                </>
+              ) : (
+                <p>
+                  Allocations now recalculate using the{" "}
+                  {rewardFormulaProfile(cycle).toUpperCase()} rules. Reimport
+                  the workbook to restore its original payouts.
+                </p>
+              )}
+            </div>
+          )}
+        </>
+      )}
       {step === "call" && (
         <>
+          {sheetImporter}
           <div className="panel rewards-panel">
             <h2>Members</h2>
             <p>
-              Add the members you’re reviewing. Wallets are required before the
-              proposal is ready.
+              {cycle.members.length
+                ? `${cycle.members.length} members are already loaded${cycle.sheetImport ? " from your workbook" : " in this draft"}. Review their wallets below; add people only if they are missing.`
+                : "Import your Excel workbook or Google Sheet above to load member names, wallets and contribution levels together."}
             </p>
-            <form
-              className="rewards-add"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!name.trim()) return;
-                if (
-                  cycle.members.some(
-                    (m) =>
-                      m.name.trim().toLowerCase() === name.trim().toLowerCase(),
-                  )
-                ) {
-                  setMessage("That member name already exists.");
-                  return;
-                }
-                patch({
-                  members: [
-                    ...cycle.members,
-                    { id: uid(), name: name.trim(), wallet: wallet.trim() },
-                  ],
-                });
-                setName("");
-                setWallet("");
-              }}
-            >
-              <label>
-                Member / Discord name
-                <input
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </label>
-              <label>
-                Solana wallet
-                <input
-                  value={wallet}
-                  onChange={(e) => setWallet(e.target.value)}
-                  placeholder="Can be completed later"
-                />
-              </label>
-              <button className="button primary">
-                <Plus size={16} /> Add member
-              </button>
-            </form>
             {cycle.members.map((m) => (
               <div className="rewards-member" key={m.id}>
                 <strong>{m.name}</strong>
@@ -359,9 +319,58 @@ export default function DaoRewards({
                 </span>
               </div>
             ))}
+            <details>
+              <summary>Add an additional member manually</summary>
+              <form
+                className="rewards-add"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!name.trim()) return;
+                  if (
+                    cycle.members.some(
+                      (m) =>
+                        m.name.trim().toLowerCase() ===
+                        name.trim().toLowerCase(),
+                    )
+                  ) {
+                    setMessage("That member name already exists.");
+                    return;
+                  }
+                  patch({
+                    members: [
+                      ...cycle.members,
+                      { id: uid(), name: name.trim(), wallet: wallet.trim() },
+                    ],
+                  });
+                  setName("");
+                  setWallet("");
+                }}
+              >
+                <label>
+                  Member / Discord name
+                  <input
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Solana wallet
+                  <input
+                    value={wallet}
+                    onChange={(e) => setWallet(e.target.value)}
+                    placeholder="Can be completed later"
+                  />
+                </label>
+                <button className="button primary">
+                  <Plus size={16} /> Add member
+                </button>
+              </form>
+            </details>
             {!cycle.members.length && (
               <p className="rewards-empty">
-                Your member list is empty. Add a member to begin.
+                Your member list is empty. Import the workbook above to populate
+                it automatically.
               </p>
             )}
           </div>
@@ -671,11 +680,7 @@ export default function DaoRewards({
       )}
       {step === "proposal" && (
         <>
-          <RewardBatchTransfers
-            cycle={cycle}
-            onChange={patch}
-            onStep={setStep}
-          />
+          <RewardBatchTransfers cycle={cycle} onStep={setStep} />
           <div className="panel rewards-panel">
             <h2>Allocation review</h2>
             <div className="rewards-totals">

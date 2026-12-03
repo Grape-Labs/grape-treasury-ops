@@ -83,7 +83,8 @@ export default function Treasury() {
   const [view, setView] = useState<View>("overview");
   const [tutorialStep, setTutorialStep] = useState(0);
   const [tutorialTrack, setTutorialTrack] = useState<GuideTutorial>("treasury");
-  const [rewardGuideStep, setRewardGuideStep] = useState<RewardStep>("call");
+  const [rewardGuideStep, setRewardGuideStep] =
+    useState<RewardStep>("template");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [showUnreviewed, setShowUnreviewed] = useState(false);
@@ -1170,7 +1171,7 @@ export default function Treasury() {
             <UserGuide
               onNavigate={(destination, rewardStep) => {
                 if (destination === "rewards")
-                  setRewardGuideStep(rewardStep ?? "call");
+                  setRewardGuideStep(rewardStep ?? "template");
                 navigate(destination);
               }}
               tutorial={tutorialTrack}

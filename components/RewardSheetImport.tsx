@@ -11,12 +11,16 @@ const EXAMPLES = [
 export default function RewardSheetImport({
   current,
   onImport,
+  initiallyOpen = false,
 }: {
+  initiallyOpen?: boolean;
   current: RewardCycle;
   onImport: (cycle: RewardCycle) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [url, setUrl] = useState("");
+  const [open, setOpen] = useState(initiallyOpen);
+  const [url, setUrl] = useState(
+    `https://docs.google.com/spreadsheets/d/${EXAMPLES[0][1]}/edit`,
+  );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [preview, setPreview] = useState<RewardCycle | null>(null);
@@ -107,7 +111,11 @@ export default function RewardSheetImport({
                 value={url}
                 placeholder="https://docs.google.com/spreadsheets/d/…/edit"
                 disabled={pending}
-                onChange={(e) => { setUrl(e.target.value); setPreview(null); setAccepted(false); }}
+                onChange={(e) => {
+                  setUrl(e.target.value);
+                  setPreview(null);
+                  setAccepted(false);
+                }}
               />
             </label>
             <button className="button primary" disabled={pending || !url}>

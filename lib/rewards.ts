@@ -12,7 +12,7 @@ import {
 import { rewardRuleDescription } from "./reward-scoring";
 import categories from "@/data/reward-categories.json";
 import { validAddress } from "./treasury";
-export type RewardStep = "call" | "review" | "policy" | "proposal";
+export type RewardStep = "template" | "call" | "review" | "policy" | "proposal";
 export type Track = "performance" | "merit";
 export type Amounts = { grape: number; usdc: number; sol: number };
 export type Category = {
@@ -49,6 +49,7 @@ export type RewardCycle = {
   title: string;
   period: string;
   proposalPeriods?: { performance: string; merit: string };
+  proposalProgram?: GuideProgram;
   proposalGuides?: Partial<Record<GuideProgram, ProposalGuide>>;
   months: number;
   performance: Amounts;
@@ -398,6 +399,11 @@ export function parseCycle(input: unknown): RewardCycle {
     )
       throw Error("Invalid level guidance.");
   }
+  if (
+    c.proposalProgram !== undefined &&
+    !GUIDE_PROGRAMS.includes(c.proposalProgram)
+  )
+    throw Error("Invalid proposal program.");
   if (c.proposalGuides !== undefined) {
     if (
       !c.proposalGuides ||

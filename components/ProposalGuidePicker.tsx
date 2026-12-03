@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ExternalLink, Link as LinkIcon } from "lucide-react";
 import {
   REWARD_TEMPLATES,
@@ -13,6 +13,7 @@ import {
   validateProposalGuide,
   type ProposalGuide,
 } from "@/lib/proposal-guides";
+import { ASSETS } from "@/lib/grape-config";
 import type { RewardCycle } from "@/lib/rewards";
 export default function ProposalGuidePicker({
   cycle,
@@ -40,12 +41,96 @@ export default function ProposalGuidePicker({
   for (const [key, guide] of Object.entries(cycle.proposalGuides ?? {}))
     if (guide)
       options.set(`${key}:${guide.id}`, { key: key as RewardTemplate, guide });
+  useEffect(() => {
+    if (selected.recipients !== undefined) return;
+    const controller = new AbortController();
+    setPending(true);
+    setError("");
+    fetch("/api/rewards/proposal-guide", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: selected.url }),
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        const payload = await response.json();
+        if (!response.ok)
+          throw Error(payload.error ?? "Unable to load recipients.");
+        if (!controller.signal.aborted)
+          onUse(templateKey, validateProposalGuide(payload.guide));
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted)
+          setError(
+            error instanceof Error
+              ? error.message
+              : "Unable to load recipients.",
+          );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setPending(false);
+      });
+    return () => controller.abort();
+  }, [selected.id]);
+  function recipients(guide: ProposalGuide) {
+    return (
+      <section className="rewards-guide-source">
+        <h4>Original proposal recipients</h4>
+        <p>
+          Historical transfer instructions for this proposal. Current draft
+          rewards are calculated separately.
+        </p>
+        {guide.recipientNote && <p>{guide.recipientNote}</p>}
+        {guide.recipients !== undefined ? (
+          guide.recipients.length ? (
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Recipient wallet</th>
+                    <th>Amount</th>
+                    <th>Token / mint</th>
+                    <th>Delivery</th>
+                    <th>Vote option index</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {guide.recipients.map((r, index) => (
+                    <tr key={index}>
+                      <td>
+                        <code>{r.wallet}</code>
+                      </td>
+                      <td>{r.amount}</td>
+                      <td title={r.mint}>
+                        {ASSETS.find((a) => a.mint === r.mint)?.symbol ??
+                          r.mint}
+                      </td>
+                      <td>{r.delivery ?? "Transfer"}</td>
+                      <td>{r.option}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p>No supported recipient transfers were found.</p>
+          )
+        ) : (
+          <p>
+            {pending
+              ? "Loading recipient wallets and amounts…"
+              : "Recipient wallets have not been loaded. Use Load proposal guide to retry."}
+          </p>
+        )}
+      </section>
+    );
+  }
   async function load() {
     setError("");
     setPreview(null);
     let canonical: string;
     try {
-      canonical = parseProposalGuideUrl(url).url;
+      canonical = parseProposalGuideUrl(url || selected.url).url;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Invalid proposal link.");
       return;
@@ -112,7 +197,7 @@ export default function ProposalGuidePicker({
           <input
             type="url"
             required
-            value={url}
+            value={url || selected.url}
             onChange={(e) => {
               setUrl(e.target.value);
               setPreview(null);
@@ -122,7 +207,7 @@ export default function ProposalGuidePicker({
             disabled={pending}
           />
         </label>
-        <button className="button" disabled={pending || !url.trim()}>
+        <button className="button" disabled={pending}>
           <LinkIcon size={16} />{" "}
           {pending ? "Loading proposal…" : "Load proposal guide"}
         </button>
@@ -156,6 +241,7 @@ export default function ProposalGuidePicker({
               )}
             </select>
           </label>
+          {recipients(preview)}
           {preview.note && <p>{preview.note}</p>}
           {preview.body && (
             <details open>
@@ -196,6 +282,7 @@ export default function ProposalGuidePicker({
         <a href={selected.url} target="_blank" rel="noreferrer">
           View selected proposal <ExternalLink size={13} />
         </a>
+        {recipients(selected)}
         {selected.note && <p>{selected.note}</p>}
         {selected.body && (
           <details>

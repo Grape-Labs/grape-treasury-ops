@@ -1,3 +1,4 @@
+import { loadGuideRecipients } from "./proposal-recipients";
 import bs58 from "bs58";
 import { GOVERNANCE_PROGRAM, type ChainAccount } from "../membership";
 import { rpc } from "../treasury";
@@ -86,6 +87,7 @@ export function decodeGuideProposal(account: ChainAccount) {
   r.skip(32);
   const state = STATES[r.enum(9)];
   r.skip(32 + 2);
+  const transactionCounts: number[] = [];
   if (type === 14) {
     if (r.enum(1) === 1) {
       r.enum(1);
@@ -98,14 +100,20 @@ export function decodeGuideProposal(account: ChainAccount) {
       r.string(4096);
       r.skip(8);
       r.enum(2);
-      r.skip(6);
+      r.skip(4);
+      const start = r.offset;
+      r.skip(2);
+      transactionCounts.push(b.readUInt16LE(start));
     }
     r.option(() => r.skip(8));
     r.skip(1);
     r.option(() => r.skip(8));
     r.option(() => r.skip(8));
   } else {
-    r.skip(16 + 6);
+    r.skip(16 + 4);
+    const start = r.offset;
+    r.skip(2);
+    transactionCounts.push(b.readUInt16LE(start));
   }
   r.skip(8); // draft_at
   for (let i = 0; i < 6; i++) r.option(() => r.skip(8));
@@ -120,7 +128,14 @@ export function decodeGuideProposal(account: ChainAccount) {
     descriptionUrl = r.string(2000).trim();
   if (type === 14) r.skip(8);
   if (!title) throw new ProposalGuideError("The proposal has no title.");
-  return { governance, title, state, descriptionUrl };
+  return {
+    governance,
+    title,
+    state,
+    descriptionUrl,
+    transactionCounts,
+    legacy: type === 5,
+  };
 }
 export function assertGuideGovernance(account: ChainAccount | null) {
   if (
@@ -262,7 +277,22 @@ export async function loadProposalGuide(
       note: "Proposal verified, but source text could not be loaded. Open the original proposal to compare its wording.",
     };
   }
+  let transfers: Pick<ProposalGuide, "recipients" | "recipientNote">;
+  try {
+    transfers = await loadGuideRecipients(
+      endpoint,
+      parsed.id,
+      data.transactionCounts,
+      data.legacy,
+    );
+  } catch {
+    transfers = {
+      recipientNote:
+        "Recipient instructions could not be loaded. Retry loading this proposal to retrieve its wallets and amounts.",
+    };
+  }
   return {
+    ...transfers,
     ...parsed,
     title: data.title,
     state: data.state,

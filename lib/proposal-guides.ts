@@ -7,7 +7,16 @@ export const GUIDE_PROGRAMS = [
   "gubaMerit",
 ] as const;
 export type GuideProgram = (typeof GUIDE_PROGRAMS)[number];
+export type ProposalRecipient = {
+  delivery?: "Governance deposit";
+  wallet: string;
+  amount: string;
+  mint: string;
+  option: number;
+};
 export type ProposalGuide = {
+  recipients?: ProposalRecipient[];
+  recipientNote?: string;
   id: string;
   url: string;
   title: string;
@@ -77,9 +86,28 @@ export function validateProposalGuide(input: unknown): ProposalGuide {
     !Number.isFinite(Date.parse(g.loadedAt))
   )
     throw Error("Invalid saved proposal guide metadata.");
+  if (
+    g.recipients !== undefined &&
+    (!Array.isArray(g.recipients) ||
+      g.recipients.length > 10000 ||
+      g.recipients.some(
+        (r) =>
+          !r ||
+          !validAddress(r.wallet) ||
+          (r.delivery !== undefined && r.delivery !== "Governance deposit") ||
+          (r.mint !== "SOL" && !validAddress(r.mint)) ||
+          typeof r.amount !== "string" ||
+          !/^\d{1,30}(\.\d{1,18})?$/.test(r.amount) ||
+          !Number.isInteger(r.option) ||
+          r.option < 0 ||
+          r.option > 255,
+      ))
+  )
+    throw Error("Invalid proposal recipients.");
   for (const [field, max] of [
     ["body", 60000],
     ["note", 2000],
+    ["recipientNote", 2000],
     ["descriptionUrl", 2000],
   ] as const)
     if (

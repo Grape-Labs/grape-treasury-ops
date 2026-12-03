@@ -272,3 +272,18 @@ test("proposal guide API enforces origin and membership without fetching supplie
     global.fetch = original;
   }
 });
+
+test("selected reward program survives backup without changing allocations", () => {
+  const cycle = freshCycle();
+  const fingerprint = inputFingerprint(cycle);
+  const allocations = calculateRewards(cycle);
+  cycle.proposalProgram = "gubaMerit";
+  const restored = parseCycle(JSON.parse(JSON.stringify(cycle)));
+  assert.equal(restored.proposalProgram, "gubaMerit");
+  assert.equal(inputFingerprint(restored), fingerprint);
+  assert.deepEqual(calculateRewards(restored), allocations);
+  assert.throws(
+    () => parseCycle({ ...cycle, proposalProgram: "unknown" }),
+    /Invalid proposal program/,
+  );
+});
