@@ -18,6 +18,7 @@ import {
   streamProposalIssues,
   streamProposalTitle,
   streamPolicyNotes,
+  type RewardTemplate,
 } from "@/lib/reward-proposals";
 import GovernanceDraftBuilder from "./GovernanceDraftBuilder";
 import ProposalGistUpload from "./ProposalGistUpload";
@@ -35,6 +36,9 @@ export default function RewardBatchTransfers({
   const templateKey = cycle.proposalProgram ?? "grip";
   const [combinedToken, setCombinedToken] = useState<keyof Amounts>("grape");
   const [status, setStatus] = useState("");
+  const [publishedDocuments, setPublishedDocuments] = useState<
+    Partial<Record<RewardTemplate, { url: string; text: string }>>
+  >({});
   const template = REWARD_TEMPLATES[templateKey];
   const issues = proposalIssues(cycle);
   const templateIssues = streamProposalIssues(cycle, templateKey);
@@ -156,7 +160,10 @@ export default function RewardBatchTransfers({
         </div>
       )}
       <div className="rewards-proposal-output-grid">
-        <section className="rewards-proposal-document">
+        <section
+          className="rewards-proposal-document"
+          id={`reward-proposal-document-${templateKey}`}
+        >
           <h3>Copy your proposal</h3>
           <p>
             Summary, methodology, pool allocations, recipient wallets, vote
@@ -270,6 +277,12 @@ export default function RewardBatchTransfers({
             program={templateKey}
             text={proposalText}
             ready={!templateIssues.length}
+            onPublished={(document) =>
+              setPublishedDocuments((current) => ({
+                ...current,
+                [templateKey]: document,
+              }))
+            }
             onGuide={(guide) => {
               const guides = { ...cycle.proposalGistGuides };
               if (guide) guides[templateKey] = guide;
@@ -300,7 +313,12 @@ export default function RewardBatchTransfers({
           </pre>
         </section>
       </div>
-      <GovernanceDraftBuilder cycle={cycle} ready={!templateIssues.length} />
+      <GovernanceDraftBuilder
+        key={templateKey}
+        cycle={cycle}
+        ready={!templateIssues.length}
+        publishedDocument={publishedDocuments[templateKey]}
+      />
       {templateIssues.length > 0 && (
         <div className="rewards-issues" role="status">
           <strong>Complete these items to enable copying</strong>

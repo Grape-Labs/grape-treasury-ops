@@ -11,12 +11,14 @@ export default function ProposalGistUpload({
   text,
   ready,
   onGuide,
+  onPublished,
 }: {
   cycle: RewardCycle;
   program: RewardTemplate;
   text: string;
   ready: boolean;
   onGuide: (guide: PersonalGistGuide | null) => void;
+  onPublished: (document: { url: string; text: string }) => void;
 }) {
   const [account, setAccount] = useState<{
     configured: boolean;
@@ -122,8 +124,9 @@ export default function ProposalGistUpload({
       const data = await response.json();
       if (!response.ok) throw Error(data.error ?? "Gist upload failed.");
       setPublished({ url: data.url, text });
+      onPublished({ url: data.url, text });
       setMessage(
-        "Gist created. Copy its link into the governance.so proposal description link field.",
+        "Gist created. Its link has been added to the proposal draft preview below.",
       );
     } catch (error) {
       setMessage(
@@ -149,7 +152,10 @@ export default function ProposalGistUpload({
     }
   }
   return (
-    <section className="rewards-guide-source">
+    <section
+      className="rewards-guide-source"
+      id={`reward-proposal-gist-${program}`}
+    >
       <h4>Upload proposal to GitHub Gist</h4>
       <p>
         Optional unencrypted personal copy. Gists can be deleted by their owner;
@@ -319,6 +325,9 @@ export default function ProposalGistUpload({
               Copy Gist link
             </button>
           </div>
+          <a className="button" href={`#reward-governance-draft-${program}`}>
+            Review proposal draft & instructions ↓
+          </a>
           {published.text !== text && (
             <p className="rewards-issues">
               The proposal has changed since this Gist was uploaded. Upload

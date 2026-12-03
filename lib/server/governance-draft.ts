@@ -168,6 +168,36 @@ export async function grantInstructions(
       if (key.pubkey.equals(config)) key.isWritable = false;
   return instructions;
 }
+export async function resolveGovernanceSource(
+  connection: Connection,
+  program: RewardTemplate,
+  override?: string,
+) {
+  const precedent = new PublicKey(
+    REWARD_TEMPLATES[program].precedent.split("/").at(-1)!,
+  );
+  const previous = await getProposal(connection, precedent);
+  if (!previous.owner.equals(GOV))
+    throw new AuthError(
+      "The reference proposal is not owned by the governance program.",
+      400,
+    );
+  const governance = override
+    ? new PublicKey(override)
+    : previous.account.governance;
+  const g = await getGovernance(connection, governance);
+  if (!g.owner.equals(GOV) || !g.account.realm.equals(REALM))
+    throw new AuthError(
+      "Choose a governance account belonging to the Grape realm.",
+      400,
+    );
+  return {
+    governance: governance.toBase58(),
+    nativeTreasury: (
+      await getNativeTreasuryAddress(GOV, governance)
+    ).toBase58(),
+  };
+}
 export async function prepareGovernanceDraft(
   connection: Connection,
   cycle: RewardCycle,

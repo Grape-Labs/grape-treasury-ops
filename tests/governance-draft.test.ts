@@ -218,3 +218,36 @@ test("governance API rejects unauthorized and cross-origin requests before acces
     global.fetch = original;
   }
 });
+
+test("draft preview shows title and Gist description and links back to the existing preparation area", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { default: GovernanceDraftBuilder } =
+    await import("../components/GovernanceDraftBuilder");
+  const { WalletProvider } = await import("../components/WalletProvider");
+  const { freshCycle } = await import("../lib/rewards");
+  const { streamProposal } = await import("../lib/reward-proposals");
+  const cycle = freshCycle();
+  cycle.period = "December 2026";
+  const render = (document?: { url: string; text: string }) =>
+    renderToStaticMarkup(
+      createElement(WalletProvider, {
+        children: createElement(GovernanceDraftBuilder, {
+          cycle,
+          ready: false,
+          publishedDocument: document,
+        }),
+      }),
+    );
+  const empty = render();
+  assert.match(empty, /Proposal preview/);
+  assert.match(empty, /GRIP Graperator Performance Emission/);
+  assert.match(empty, /#reward-proposal-gist-grip/);
+  assert.match(empty, /#reward-proposal-document-grip/);
+  const url = "https://gist.github.com/octocat/abcdef012345";
+  const uploaded = render({ url, text: streamProposal(cycle, "grip") });
+  assert.ok(uploaded.includes(url));
+  assert.ok(!uploaded.includes("No description link yet"));
+  const stale = render({ url, text: "Old proposal text" });
+  assert.match(stale, /proposal text changed after this Gist was uploaded/i);
+});

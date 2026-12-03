@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Download, ExternalLink } from "lucide-react";
+import { Download, ExternalLink, Copy } from "lucide-react";
 import { useWallet } from "./WalletProvider";
+import { streamProposal, streamProposalTitle } from "@/lib/reward-proposals";
 import type { RewardCycle } from "@/lib/rewards";
 import type { GovernanceDraftPlan } from "@/lib/governance-draft";
 import { download } from "@/lib/treasury";
@@ -16,14 +17,30 @@ function toBase64(bytes: Uint8Array) {
 export default function GovernanceDraftBuilder({
   cycle,
   ready,
+  publishedDocument,
 }: {
   cycle: RewardCycle;
   ready: boolean;
+  publishedDocument?: { url: string; text: string };
 }) {
   const { account, signTransaction } = useWallet();
-  const [url, setUrl] = useState(""),
+  const [url, setUrl] = useState(publishedDocument?.url ?? ""),
     [governance, setGovernance] = useState(""),
     [source, setSource] = useState("treasury");
+  const program = cycle.proposalProgram ?? "grip";
+  const title = streamProposalTitle(cycle, program);
+  const proposalText = streamProposal(cycle, program);
+  const staleDocument =
+    !!publishedDocument &&
+    url === publishedDocument.url &&
+    publishedDocument.text !== proposalText;
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (publishedDocument?.url) {
+      setUrl(publishedDocument.url);
+      setOpen(true);
+    }
+  }, [publishedDocument?.url]);
   const [prepared, setPrepared] = useState<{
     plan: GovernanceDraftPlan;
     ticket: string;
@@ -33,6 +50,52 @@ export default function GovernanceDraftBuilder({
     [message, setMessage] = useState("");
   const [progress, setProgress] = useState(0),
     [lastProposal, setLastProposal] = useState("");
+  const [sourceInfo, setSourceInfo] = useState<{
+    governance: string;
+    nativeTreasury: string;
+  } | null>(null);
+  const [sourceError, setSourceError] = useState("");
+  const [lookupAttempt, setLookupAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setSourceInfo(null);
+    setSourceError("");
+    const timer = setTimeout(() => {
+      fetch("/api/rewards/governance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "source",
+          program: cycle.proposalProgram ?? "grip",
+          governance,
+        }),
+        signal: controller.signal,
+      })
+        .then(async (response) => {
+          const data = await response.json();
+          if (!response.ok)
+            throw Error(data.error ?? "Unable to resolve treasury wallet.");
+          if (!controller.signal.aborted) setSourceInfo(data);
+        })
+        .catch((error) => {
+          if (!controller.signal.aborted)
+            setSourceError(
+              error instanceof Error
+                ? error.message
+                : "Unable to resolve treasury wallet.",
+            );
+        });
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [cycle.proposalProgram, governance, account?.address, lookupAttempt]);
+  const sourceAddress = sourceInfo
+    ? source === "governance"
+      ? sourceInfo.governance
+      : sourceInfo.nativeTreasury
+    : "";
   const active = useRef(true),
     generation = useRef(0);
   useEffect(() => {
@@ -68,6 +131,7 @@ export default function GovernanceDraftBuilder({
     return data;
   }
   async function prepare() {
+    if (staleDocument) return;
     const attempt = generation.current;
     setPending(true);
     setMessage("");
@@ -163,23 +227,70 @@ export default function GovernanceDraftBuilder({
   }
   const proposal = lastProposal;
   return (
-    <details className="rewards-guide-source">
+    <details
+      className="rewards-guide-source"
+      id={`reward-governance-draft-${program}`}
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
       <summary>Create proposal draft here (optional)</summary>
       <p>
         Prepare governance.so-compatible instructions: GRAPE → grant governance
         power to each recipient’s DAO deposit; USDC/SOL → treasury transfers.
         The reward actions execute only after governance approval.
       </p>
+      <h4>Proposal preview</h4>
       <label>
-        Published proposal description URL
+        Proposal title
+        <input readOnly value={title} />
+      </label>
+      <label>
+        Description link (Gist or published proposal document)
         <input
           type="url"
           value={url}
           disabled={pending}
           onChange={(event) => setUrl(event.target.value)}
-          placeholder="Public proposal Markdown URL from Arweave or Gist"
+          placeholder="Upload the prepared text to Gist above, or paste its published link"
         />
       </label>
+      {!url.trim() && (
+        <p>
+          No description link yet.{" "}
+          <a className="button" href={`#reward-proposal-gist-${program}`}>
+            Prepare / upload Gist ↑
+          </a>{" "}
+          <a href={`#reward-proposal-document-${program}`}>
+            Edit proposal text ↑
+          </a>
+        </p>
+      )}
+      {url.trim() && (
+        <div className="rewards-actions">
+          <a href={`#reward-proposal-gist-${program}`}>
+            Prepare or replace Gist ↑
+          </a>
+          <a href={`#reward-proposal-document-${program}`}>
+            Edit proposal text ↑
+          </a>
+        </div>
+      )}
+      {staleDocument && (
+        <p className="rewards-issues">
+          The proposal text changed after this Gist was uploaded. Return to the
+          existing Gist area and upload the corrected text before preparing
+          instructions.
+        </p>
+      )}
+      <details>
+        <summary>Preview prepared description text</summary>
+        <textarea
+          readOnly
+          rows={8}
+          value={proposalText}
+          aria-label="Proposal description document preview"
+        />
+      </details>
       <small>
         Use the readable, reviewed proposal document URL, not an encrypted
         backup. Keep member/Discord mappings in encrypted records; instruction
@@ -188,7 +299,7 @@ export default function GovernanceDraftBuilder({
       <details>
         <summary>Governance source settings</summary>
         <label>
-          Governance account (optional)
+          Governance account override (optional)
           <input
             value={governance}
             disabled={pending}
@@ -206,13 +317,71 @@ export default function GovernanceDraftBuilder({
             <option value="treasury">Native governance treasury</option>
             <option value="governance">
               Governance account (token rewards only)
+              {sourceInfo ? ` · ${sourceInfo.governance}` : ""}
             </option>
           </select>
         </label>
       </details>
+      <label>
+        Treasury wallet address
+        <input
+          readOnly
+          value={sourceAddress}
+          placeholder={
+            sourceError
+              ? "Treasury lookup unavailable"
+              : "Resolving treasury wallet…"
+          }
+          onFocus={(event) => event.currentTarget.select()}
+        />
+      </label>
+      {sourceAddress && (
+        <div className="rewards-actions">
+          <button
+            className="button"
+            onClick={() =>
+              void navigator.clipboard.writeText(sourceAddress).then(
+                () => setMessage("Treasury wallet address copied."),
+                () =>
+                  setMessage("Select the address above and copy it manually."),
+              )
+            }
+          >
+            <Copy size={15} />
+            Copy treasury address
+          </button>
+          <a
+            className="button"
+            href={`https://explorer.solana.com/address/${sourceAddress}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <ExternalLink size={15} />
+            View treasury wallet
+          </a>
+        </div>
+      )}
+      {sourceError && (
+        <p role="status">
+          {sourceError}{" "}
+          <button
+            className="button"
+            onClick={() => setLookupAttempt((value) => value + 1)}
+          >
+            Retry address lookup
+          </button>
+        </p>
+      )}
       <button
         className="button"
-        disabled={pending || !ready || !account || !url.trim()}
+        disabled={
+          pending ||
+          !ready ||
+          !account ||
+          !url.trim() ||
+          staleDocument ||
+          !sourceAddress
+        }
         onClick={() => void prepare()}
       >
         Prepare draft & instructions

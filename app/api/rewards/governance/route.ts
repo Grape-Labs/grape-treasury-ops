@@ -1,3 +1,4 @@
+import { GUIDE_PROGRAMS, type GuideProgram } from "@/lib/proposal-guides";
 import { NextRequest } from "next/server";
 import { Connection, Transaction } from "@solana/web3.js";
 import {
@@ -14,6 +15,7 @@ import { parseCycle } from "@/lib/rewards";
 import { canonical, sha256 } from "@/lib/reward-versions";
 import {
   prepareGovernanceDraft,
+  resolveGovernanceSource,
   signDraftTicket,
   readDraftTicket,
   draftStep,
@@ -32,6 +34,23 @@ export async function POST(request: NextRequest) {
       commitment: "confirmed",
       disableRetryOnRateLimit: true,
     });
+    if (body.action === "source") {
+      if (
+        !GUIDE_PROGRAMS.includes(body.program as GuideProgram) ||
+        (body.governance !== undefined && typeof body.governance !== "string")
+      )
+        throw new AuthError(
+          "Choose a reward program and valid governance account.",
+          400,
+        );
+      return privateResponse(
+        await resolveGovernanceSource(
+          connection,
+          body.program,
+          body.governance || undefined,
+        ),
+      );
+    }
     if (body.action === "prepare") {
       const cycle = parseCycle(body.cycle);
       if (typeof body.descriptionUrl !== "string")
