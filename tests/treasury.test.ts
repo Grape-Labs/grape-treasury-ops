@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  AccountNotFoundError,
   parseWatchlist,
   deduplicate,
   validateRpc,
@@ -122,6 +123,40 @@ test("pricing prefers highest liquidity, leaves unknown mints unpriced", async (
     const [priced] = await priceHoldings([r], new AbortController().signal);
     assert.equal(priced.value, 6);
     assert.equal(priced.holdings[1].value, null);
+  } finally {
+    global.fetch = original;
+  }
+});
+
+test("only an explicit null account response suggests watchlist removal; RPC failures remain retryable", async () => {
+  const original = global.fetch;
+  const account = {
+    address: wallet,
+    label: "Treasury",
+    accountType: "W" as const,
+  };
+  try {
+    global.fetch = async () => Response.json({ result: { value: null } });
+    await assert.rejects(
+      readAccount(account, "https://rpc.example", new AbortController().signal),
+      (error) =>
+        error instanceof AccountNotFoundError && error.address === wallet,
+    );
+    for (const payload of [
+      { error: { message: "Rate limited" } },
+      { result: {} },
+    ]) {
+      global.fetch = async () => Response.json(payload);
+      await assert.rejects(
+        readAccount(
+          account,
+          "https://rpc.example",
+          new AbortController().signal,
+        ),
+        (error) =>
+          error instanceof Error && !(error instanceof AccountNotFoundError),
+      );
+    }
   } finally {
     global.fetch = original;
   }

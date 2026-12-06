@@ -38,7 +38,7 @@ const treasurySteps: GuideStep[] = [
     instructions: [
       "Balances load automatically after sign-in. A complete same-day browser cache is reused for the same wallet, account list and RPC; otherwise the app reads Solana. Check the observation time in the data banner.",
       "Open an account name to inspect its address, holdings, observation time, and source.",
-      "Refresh balances bypasses the daily cache whenever you need a newer reading. Cache dates use UTC; the app checks again on focus and while open. Failed or incomplete reads are not treated as a successful daily update.",
+      "Refresh balances bypasses the daily cache whenever you need a newer reading. Failed account reads show the account label and address. A confirmed missing account offers View account and Remove from watchlist with confirmation; temporary RPC failures can be retried without removing the account. Cache dates use UTC; the app checks again on focus and while open. Failed or incomplete reads are not treated as a successful daily update.",
     ],
     destination: "overview",
     action: "Open overview",

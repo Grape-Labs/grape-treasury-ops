@@ -184,7 +184,11 @@ export async function readAccount(
     [account.address, { encoding: "jsonParsed", commitment: "confirmed" }],
     signal,
   );
-  if (!result.value) throw new AccountNotFoundError(account.address);
+  if (result.value === null) throw new AccountNotFoundError(account.address);
+  if (!result.value)
+    throw new Error(
+      "RPC returned an invalid account response. Try refreshing again.",
+    );
   const info = result.value;
   const holdings: Holding[] = [];
   const pushToken = (entry: any, address: string) => {
