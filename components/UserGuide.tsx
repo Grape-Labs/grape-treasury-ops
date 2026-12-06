@@ -36,9 +36,9 @@ const treasurySteps: GuideStep[] = [
     title: "Start with the treasury overview",
     lead: "Your workspace starts with the 16 public accounts from the original Grape treasury tracker. Connect and verify an eligible DAO wallet before entering the workspace.",
     instructions: [
-      "Check the data banner before reading totals: the first load uses a bundled reference snapshot.",
+      "Balances load automatically after sign-in. A complete same-day browser cache is reused for the same wallet, account list and RPC; otherwise the app reads Solana. Check the observation time in the data banner.",
       "Open an account name to inspect its address, holdings, observation time, and source.",
-      "A snapshot is a reference point, not a current balance. Refresh before making a current treasury report.",
+      "Refresh balances bypasses the daily cache whenever you need a newer reading. Cache dates use UTC; the app checks again on focus and while open. Failed or incomplete reads are not treated as a successful daily update.",
     ],
     destination: "overview",
     action: "Open overview",
@@ -262,7 +262,7 @@ const articles: GuideArticle[] = [
     paragraphs: [
       "Your labels and tracked addresses are stored in this browser’s local storage for this site. Different devices, browsers, private windows, and site addresses have separate workspaces.",
       "Clearing site data can remove your watchlist and remembered RPC endpoint. Export a JSON watchlist backup before clearing data or moving to a new device. A browser without storage access may not preserve your edits.",
-      "On reload, the dashboard loads the reference snapshot again; refresh for current balances. Reference loads and completed refreshes also save configured-mint holdings to a separate browser-local report history. Those historical captures survive reloads but are not used as current dashboard balances. Export history to move or back up those records.",
+      "On sign-in or reload, the dashboard reuses a complete same-UTC-day cache for your wallet, watchlist scope and RPC, or reads Solana automatically. Manual Refresh always bypasses the cache. Completed refreshes also save configured-mint holdings to separate browser-local report history; export history to move or back up those records.",
       "Treasury balance requests go from your browser to your configured provider; price requests go to Dexscreener. A stateless Next.js server verifies signatures and membership through its own trusted mainnet RPC, and protects the reference snapshot endpoint. There is no shared admin database, background snapshot capture, or automatic watchlist synchronization. Browser-visible RPC keys should use your provider’s domain restrictions.",
     ],
     destination: "settings" as GuideDestination,
@@ -459,7 +459,7 @@ const faqs = [
   {
     question: "Why do I see a snapshot when I open the app?",
     answer:
-      "The app loads a bundled reference snapshot so you can explore the treasury immediately. Current readings are not saved across reloads. Configure your mainnet RPC and select Refresh balances to replace reference data with fresh reads.",
+      "The app automatically reads Solana after sign-in unless a complete same-day browser cache is available. The banner shows the actual observation time and labels cached balances. Configure your mainnet RPC in Settings for reliable reads. Refresh balances bypasses the cache whenever you need a newer update.",
   },
   {
     question: "Why did refresh fail or leave accounts unread?",

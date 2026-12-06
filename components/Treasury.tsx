@@ -29,6 +29,12 @@ import {
   Menu,
   AlertTriangle,
 } from "lucide-react";
+import { useWallet } from "./WalletProvider";
+import {
+  balanceCacheKey,
+  decodeBalanceCache,
+  encodeBalanceCache,
+} from "@/lib/balance-cache";
 import WalletConnect from "./WalletConnect";
 import AccountDrawer from "./AccountDrawer";
 import ExecutiveReport from "./ExecutiveReport";
@@ -77,6 +83,9 @@ function defaults(): Account[] {
   }));
 }
 export default function Treasury() {
+  const { account: connectedAccount } = useWallet();
+  const [cachedBalances, setCachedBalances] = useState(false);
+  const cacheKey = useRef<string | null>(null);
   const [accounts, setAccounts] = useState<Account[]>(defaults);
   const [ready, setReady] = useState(false);
   const [readings, setReadings] = useState<Record<string, Reading>>({});
@@ -138,32 +147,6 @@ export default function Treasury() {
       );
     }
     setReady(true);
-    fetch("/api/treasury-snapshot", { cache: "no-store" })
-      .then((r) => {
-        if (!r.ok) throw new Error();
-        return r.json();
-      })
-      .then(({ readings: loaded }: { readings: Record<string, Reading> }) => {
-        const safeReadings = Object.fromEntries(
-          Object.entries(loaded).map(([address, reading]) => [
-            address,
-            applyAssetSafety(reading),
-          ]),
-        );
-        setReadings(safeReadings);
-        try {
-          saveBrowserCapture(defaults(), safeReadings);
-        } catch {
-          setNotice(
-            "Reference balances loaded. History could not be saved in this browser.",
-          );
-        }
-      })
-      .catch(() =>
-        setError(
-          "Reference snapshot unavailable. Configure RPC and refresh to read balances.",
-        ),
-      );
     return () => controller.current?.abort();
   }, []);
   useEffect(() => {
@@ -176,6 +159,54 @@ export default function Treasury() {
       );
     }
   }, [accounts, ready]);
+  useEffect(() => {
+    if (!ready || !connectedAccount?.address) return;
+    let stopped = false;
+    controller.current?.abort();
+    cacheKey.current = null;
+    setReadings({});
+    setCachedBalances(false);
+    async function ensureFresh() {
+      if (
+        stopped ||
+        document.visibilityState === "hidden" ||
+        (controller.current && !controller.current.signal.aborted)
+      )
+        return;
+      const key = await balanceCacheKey(
+        connectedAccount!.address,
+        accounts,
+        rpcUrl,
+      );
+      if (stopped) return;
+      cacheKey.current = key;
+      let cached: Record<string, Reading> | null = null;
+      try {
+        cached = decodeBalanceCache(localStorage.getItem(key), accounts);
+      } catch {}
+      if (cached) {
+        setReadings(cached);
+        setCachedBalances(true);
+        return;
+      }
+      setCachedBalances(false);
+      await refresh();
+    }
+    void ensureFresh();
+    const timer = setInterval(() => void ensureFresh(), 60000);
+    const onFocus = () => void ensureFresh();
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+      controller.current?.abort();
+    };
+    // Re-evaluate the daily cache when identity, account scope or RPC changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, accounts, rpcUrl, connectedAccount?.address]);
   useEffect(() => {
     if (!notice) return;
     const t = setTimeout(() => setNotice(""), 4500);
@@ -247,8 +278,12 @@ export default function Treasury() {
           : 0,
     );
   async function refresh() {
-    if (busy) return;
+    if (controller.current && !controller.current.signal.aborted) return;
     setBusy(true);
+    setCachedBalances(false);
+    try {
+      if (cacheKey.current) localStorage.removeItem(cacheKey.current);
+    } catch {}
     setError("");
     const abort = new AbortController();
     controller.current = abort;
@@ -279,11 +314,18 @@ export default function Treasury() {
       }
       const unique = deduplicate(priced);
       // A refresh replaces all active readings: failed rows cannot silently retain an old valuation.
-      if (!abort.signal.aborted) {
+      if (!abort.signal.aborted && controller.current === abort) {
         const nextReadings = Object.fromEntries(
           unique.map((r) => [r.address, r]),
         );
         setReadings(nextReadings);
+        try {
+          const cached = encodeBalanceCache(accounts, nextReadings);
+          if (cached && cacheKey.current)
+            localStorage.setItem(cacheKey.current, cached);
+        } catch {
+          setNotice("Balances loaded. Daily browser cache could not be saved.");
+        }
         try {
           saveBrowserCapture(accounts, nextReadings);
         } catch {
@@ -296,8 +338,11 @@ export default function Treasury() {
         );
       }
     }
-    setBusy(false);
-    setProgress("");
+    if (controller.current === abort) {
+      controller.current = null;
+      setBusy(false);
+      setProgress("");
+    }
   }
   function openAdd(a?: Account) {
     setEditing(a?.address || null);
@@ -640,7 +685,7 @@ export default function Treasury() {
                     : oldest
                       ? `Reference snapshot · ${new Date(oldest).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}`
                       : liveCount
-                        ? `${liveCount} of ${accounts.length} accounts read from Solana`
+                        ? `${cachedBalances ? "Today’s cached balances" : "Balances updated"} · ${liveCount} of ${accounts.length} accounts · ${new Date(Math.min(...current.map((r) => r.observedAt))).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}`
                         : "Ready to read on-chain balances"}
                   {oldest && (
                     <span className="banner-sub">
@@ -677,13 +722,15 @@ export default function Treasury() {
                     <span className="tiny-dot" />{" "}
                     {liveCount
                       ? "On-chain balance reads"
-                      : "From the public treasury snapshot"}
+                      : "Waiting for on-chain balances"}
                     <span className="quiet-badge">
                       {liveCount && oldest
                         ? "Mixed sources"
                         : liveCount
-                          ? "Live read"
-                          : "Snapshot"}
+                          ? cachedBalances
+                            ? "Cached today"
+                            : "Live read"
+                          : "Not loaded"}
                     </span>
                   </div>
                 </div>
@@ -985,7 +1032,7 @@ export default function Treasury() {
                               {r
                                 ? r.source === "rpc"
                                   ? "On-chain"
-                                  : "Snapshot"
+                                  : "Not loaded"
                                 : "Not read"}
                             </span>
                           </td>
