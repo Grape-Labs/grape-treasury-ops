@@ -1,6 +1,6 @@
 # Rebuild Grape Treasury OPS — AI implementation prompt
 
-Specification version: 2026-12-06. Copy this entire document into your coding assistant. It contains public configuration only. Never append live credentials, member names, Discord-to-wallet mappings or private archives to an AI prompt. Use synthetic fixtures during development.
+Specification version: 2026-12-06, revision 2 (guided review and proposal checklist UI). Copy this entire document into your coding assistant. It contains public configuration only. Never append live credentials, member names, Discord-to-wallet mappings or private archives to an AI prompt. Use synthetic fixtures during development.
 
 ## Your assignment
 
@@ -116,7 +116,20 @@ The existing app archives reward versions. Applying signed optional archives to 
 
 ## Optional direct governance draft creation
 
-Place allocation review first, proposal editing/publication next and on-chain creation last. Show title, published readable description URL and treasury address before preparation. Reuse the existing Gist section with jump links instead of duplicating it. Clearly explain disabled actions. Center and separate primary prepare/sign buttons.
+Place allocation review first, proposal editing/publication next and on-chain creation last. Keep the final builder in an expandable “Create draft proposal & instructions” section, open by default when appropriate. Do not move creation ahead of the allocation decision or document publication.
+
+### Final proposal checklist UI
+
+Build a compact, responsive three-card checklist:
+1. **Proposal preview:** show the generated title, reward-review state, a collapsed preview of the exact current description text, and a link back to its editor. Reuse the existing editor; do not create a second independently editable proposal body.
+2. **Published description:** show the Gist or readable document URL field. If missing, show one short highlighted callout with one prominent Prepare / upload Gist action linking to the existing publishing section. If a link is present, offer a compact Replace Gist link. If text changed after upload, identify the stale document and require an updated publication. Avoid repeating the same Gist action and explanation in multiple warning boxes. A URL being present does not prove its content was independently verified; label checks accurately.
+3. **Treasury & instructions:** show the resolved full treasury address with copy and explorer actions. Keep governance override/source selection under collapsed Advanced settings. Describe delivery for the selected program only: GRAPE grants governance power; GUBA Performance transfers USDC and SOL; GUBA Merit transfers USDC only. Show source lookup failures with Retry, not a silently substituted address.
+
+Use a header readiness badge with either Ready to prepare or the number of remaining prerequisites. Check reward review, wallet connection, published description freshness and source resolution without inventing validation. Number the cards and use concise status icons, accessible headings and readable spacing. Place the first two cards side by side on desktop and treasury across the width; stack cards on small screens. Wrap long addresses and keep action buttons usable on mobile. Show detailed proposal text and technical settings only on expansion.
+
+Keep one centered Prepare draft & instructions button beneath the checklist, with separation from treasury utility buttons. Explain that preparation performs eligibility checks/builds unsigned instructions; wallet signing occurs only after reviewing the prepared result. A missing prerequisite disables preparation and is explained at its relevant card; use one compact remaining-items summary for other blockers instead of duplicating the missing-link warning. Keep the later Sign & create draft only button centered with its own spacing, explicit consent and batch-signing information. Never equate preparation, signing a Draft, starting voting and executing rewards.
+
+Privacy guidance should be short and contextual: description URLs must be readable public proposal documents, not encrypted recovery packages; member/Discord associations belong in encrypted private records; executable recipient addresses are public on-chain. Do not turn the primary workflow into a long technical checklist or require publishing private source backups to complete a public proposal.
 
 Build unsigned governance v3 CreateProposal + AddSignatory + InsertTransaction actions. GRAPE awards must store governance-power deposit/grant instructions; they are NOT ordinary GRAPE token transfers. USDC requires safe ATA creation/transfer; SOL uses native transfer. Validate current realm, governance ownership/version, proposer record/threshold, treasury derivation, sources, balances, decimal/u64 bounds, rent and execution delay. Unsupported add-ins must block creation, not bypass authorization. Never sign off, start voting or execute rewards during draft creation.
 
@@ -127,6 +140,8 @@ Bind prepared plans and short-lived transaction tickets to wallet/origin/content
 ## Delivery and acceptance
 
 Acceptance journey: with an eligible synthetic user and a multi-period backup, the app recommends the actual current month, identifies its saved source period, imports both worksheets without retyping members, opens reward review, allows score changes and budget confirmation, generates the correct program title, publishes the exact edited Gist text on request, and prepares matching grant/transfer instructions. Restore-history mode retains its original dates. Cancel import preserves the existing draft. Replacing a draft first offers/downloads a backup. No upload, sign-off or reward execution occurs implicitly.
+
+Verify the final proposal checklist in missing-link, stale-Gist, disconnected-wallet, lookup-failure, ready, preparing and partially-created states, on desktop and mobile. Every displayed remaining item needs an actionable path; no duplicated Gist uploader or false “verified” indicator. Preserve final review, exact instruction validation and explicit signing boundaries while improving layout.
 
 Test Athens month/year rollover, current-month versus saved-period selection, separate Merit quarter/duration, full-period budget scaling, both worksheet imports with overlapping IDs, duplicate/orphan handling, stale proposal clearing, source payout invalidation for a new cycle, and equality of selected-program review/proposal/batch totals after rounding. Verify partial account failures identify the exact label/address; suggest removal only for an explicit on-chain account-not-found response and require confirmation. RPC outages or malformed responses must not be treated as missing accounts.
 

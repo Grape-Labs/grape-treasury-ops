@@ -3496,3 +3496,30 @@ select.form-input,
 .reward-workflow-footer { border-top: 1px solid #303136; margin-top: 24px; padding-top: 18px; }
 .reward-workflow-footer > span { font-size: 12px; color: var(--muted); }
 @media (max-width: 600px) { .reward-workflow-buttons .button { width: 100%; justify-content: center; } .reward-workflow-panel { padding: 16px; } }
+
+.draft-setup { display: grid; gap: 20px; padding-top: 18px; }
+.draft-setup-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.draft-setup-header p { color: var(--muted); font-size: 13px; margin: 0; }
+.draft-status { display: inline-flex; align-items: center; gap: 7px; color: #e6ca82; background: #e6ca820c; border: 1px solid #e6ca8233; border-radius: 20px; padding: 7px 11px; font-size: 12px; white-space: nowrap; }
+.draft-status.is-ready { color: var(--accent); border-color: #b4ef7933; }
+.draft-setup-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.draft-setup-card { background: #131416; border: 1px solid #303136; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 15px; min-width: 0; }
+.draft-card-heading { display: flex; gap: 10px; align-items: center; }
+.draft-card-heading > span { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 7px; background: #b4ef7914; color: var(--accent); font-size: 12px; }
+.draft-card-heading h4 { flex: 1; margin: 0; font-size: 15px; }
+.draft-card-heading > svg { color: var(--accent); }
+.draft-setup-card label { display: grid; gap: 8px; font-size: 12px; }
+.draft-setup-card input { margin: 0; font-size: 13px; }
+.draft-setup-card .rewards-actions { margin: 0; gap: 10px; }
+.draft-setup-hint, .draft-setup-card small { font-size: 12px; color: var(--muted); line-height: 1.65; margin: 0; }
+.draft-document-missing { border: 1px dashed #e6ca8233; border-radius: 9px; padding: 14px; }
+.draft-document-missing strong { font-size: 13px; }
+.draft-document-missing p { color: var(--muted); font-size: 12px; line-height: 1.65; margin: 8px 0 14px; }
+.draft-setup-card summary { font-size: 12px; cursor: pointer; color: var(--muted); }
+.draft-setup-card details[open] > summary { margin-bottom: 12px; }
+.draft-setup-card details label + label { margin-top: 12px; }
+.draft-treasury-card { grid-column: 1 / -1; }
+.draft-setup .rewards-draft-prepare-row { margin: 6px 0 0; }
+.draft-setup .rewards-issues { margin: 0; font-size: 13px; }
+.draft-prepare-footnote { text-align: center; color: var(--muted); font-size: 12px; margin: 0; }
+@media (max-width: 760px) { .draft-setup-grid { grid-template-columns: 1fr; } .draft-setup-header { flex-direction: column; align-items: start; } .draft-setup-card { padding: 16px; } }

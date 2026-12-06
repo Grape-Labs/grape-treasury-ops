@@ -1,6 +1,14 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Download, ExternalLink, Copy } from "lucide-react";
+import {
+  Download,
+  ExternalLink,
+  Copy,
+  CheckCircle2,
+  Circle,
+  FileText,
+  Wallet,
+} from "lucide-react";
 import { useWallet } from "./WalletProvider";
 import { streamProposal, streamProposalTitle } from "@/lib/reward-proposals";
 import type { RewardCycle } from "@/lib/rewards";
@@ -271,181 +279,253 @@ export default function GovernanceDraftBuilder({
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary>Create draft proposal & instructions</summary>
-      <p>
-        Prepare governance.so-compatible instructions: GRAPE → grant governance
-        power to each recipient’s DAO deposit; USDC/SOL → treasury transfers.
-        The reward actions execute only after governance approval.
-      </p>
-      <h4>Proposal preview</h4>
-      <label>
-        Proposal title
-        <input readOnly value={title} />
-      </label>
-      <label>
-        Description link (Gist or published proposal document)
-        <input
-          type="url"
-          value={url}
-          disabled={pending}
-          onChange={(event) => setUrl(event.target.value)}
-          placeholder="Upload the prepared text to Gist above, or paste its published link"
-        />
-      </label>
-      {!url.trim() && (
-        <p>
-          No description link yet.{" "}
-          <a className="button" href={`#reward-proposal-gist-${program}`}>
-            Prepare / upload Gist ↑
-          </a>{" "}
-          <a href={`#reward-proposal-document-${program}`}>
-            Edit proposal text ↑
-          </a>
-        </p>
-      )}
-      {url.trim() && (
-        <div className="rewards-actions">
-          <a href={`#reward-proposal-gist-${program}`}>
-            Prepare or replace Gist ↑
-          </a>
-          <a href={`#reward-proposal-document-${program}`}>
-            Edit proposal text ↑
-          </a>
-        </div>
-      )}
-      {staleDocument && (
-        <p className="rewards-issues">
-          The proposal text changed after this Gist was uploaded. Return to the
-          existing Gist area and upload the corrected text before preparing
-          instructions.
-        </p>
-      )}
-      <details>
-        <summary>Preview prepared description text</summary>
-        <textarea
-          readOnly
-          rows={8}
-          value={proposalText}
-          aria-label="Proposal description document preview"
-        />
-      </details>
-      <small>
-        Use the readable, reviewed proposal document URL, not an encrypted
-        backup. Keep member/Discord mappings in encrypted records; instruction
-        recipient addresses are public on-chain.
-      </small>
-      <details>
-        <summary>Governance source settings</summary>
-        <label>
-          Governance account override (optional)
-          <input
-            value={governance}
-            disabled={pending}
-            onChange={(event) => setGovernance(event.target.value)}
-            placeholder="Use the reviewed Grape proposal’s governance"
-          />
-        </label>
-        <label>
-          Reward source
-          <select
-            value={source}
-            disabled={pending}
-            onChange={(event) => setSource(event.target.value)}
+      <div className="draft-setup">
+        <header className="draft-setup-header">
+          <p>
+            Prepare the draft now. Voting and reward execution happen later in
+            governance.
+          </p>
+          <span
+            className={`draft-status ${!prepareBlockers.length ? "is-ready" : ""}`}
           >
-            <option value="treasury">Native governance treasury</option>
-            <option value="governance">
-              Governance account (token rewards only)
-              {sourceInfo ? ` · ${sourceInfo.governance}` : ""}
-            </option>
-          </select>
-        </label>
-      </details>
-      <label>
-        Treasury wallet address
-        <input
-          readOnly
-          value={sourceAddress}
-          placeholder={
-            sourceError
-              ? "Treasury lookup unavailable"
-              : "Resolving treasury wallet…"
-          }
-          onFocus={(event) => event.currentTarget.select()}
-        />
-      </label>
-      {sourceAddress && (
-        <div className="rewards-actions">
-          <button
-            className="button"
-            onClick={() =>
-              void navigator.clipboard.writeText(sourceAddress).then(
-                () => setMessage("Treasury wallet address copied."),
-                () =>
-                  setMessage("Select the address above and copy it manually."),
-              )
-            }
-          >
-            <Copy size={15} />
-            Copy treasury address
-          </button>
-          <a
-            className="button"
-            href={`https://explorer.solana.com/address/${sourceAddress}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <ExternalLink size={15} />
-            View treasury wallet
-          </a>
-        </div>
-      )}
-      {sourceError && (
-        <p role="status">
-          {sourceError}{" "}
-          <button
-            className="button"
-            onClick={() => setLookupAttempt((value) => value + 1)}
-          >
-            Retry address lookup
-          </button>
-        </p>
-      )}
-      {prepareBlockers.length > 0 && (
-        <div
-          id={`prepare-blockers-${program}`}
-          className="rewards-issues"
-          role="status"
-        >
-          <strong>Before preparing:</strong>
-          <ul>
-            {prepareBlockers.map((reason) => (
-              <li key={reason}>{reason}</li>
-            ))}
-          </ul>
-          {!url.trim() && (
-            <a href={`#reward-proposal-gist-${program}`}>
-              Prepare / upload Gist ↑
+            {!prepareBlockers.length ? (
+              <CheckCircle2 size={15} />
+            ) : (
+              <Circle size={15} />
+            )}{" "}
+            {!prepareBlockers.length
+              ? "Ready to prepare"
+              : `${prepareBlockers.length} ${prepareBlockers.length === 1 ? "item" : "items"} remaining`}
+          </span>
+        </header>
+        <div className="draft-setup-grid">
+          <section className="draft-setup-card">
+            <div className="draft-card-heading">
+              <span>1</span>
+              <h4>Proposal preview</h4>
+              {ready && <CheckCircle2 size={17} />}
+            </div>
+            <label>
+              Proposal title
+              <input readOnly value={title} />
+            </label>
+            <p className="draft-setup-hint">
+              {ready
+                ? "Reward review complete."
+                : "Complete reward review before preparing the draft."}
+            </p>
+            <details>
+              <summary>Preview prepared description text</summary>
+              <textarea
+                readOnly
+                rows={8}
+                value={proposalText}
+                aria-label="Proposal description document preview"
+              />
+            </details>
+            <a
+              className="text-button"
+              href={`#reward-proposal-document-${program}`}
+            >
+              Edit proposal text ↑
             </a>
-          )}
+          </section>
+          <section className="draft-setup-card">
+            <div className="draft-card-heading">
+              <span>2</span>
+              <h4>Published description</h4>
+              {url.trim() && !staleDocument ? (
+                <CheckCircle2 size={17} />
+              ) : (
+                <FileText size={17} />
+              )}
+            </div>
+            <label>
+              Description link (Gist or published proposal document)
+              <input
+                type="url"
+                value={url}
+                disabled={pending}
+                onChange={(event) => setUrl(event.target.value)}
+                placeholder="Upload the prepared text to Gist above, or paste its published link"
+              />
+            </label>
+            {!url.trim() ? (
+              <div className="draft-document-missing">
+                <strong>Add the proposal description link</strong>
+                <p>
+                  Publish the reviewed text using the Gist section, or paste a
+                  readable document URL above.
+                </p>
+                <a
+                  className="button primary"
+                  href={`#reward-proposal-gist-${program}`}
+                >
+                  Prepare / upload Gist ↑
+                </a>
+              </div>
+            ) : (
+              <div className="rewards-actions">
+                <a
+                  className="text-button"
+                  href={`#reward-proposal-gist-${program}`}
+                >
+                  Prepare or replace Gist ↑
+                </a>
+              </div>
+            )}
+            {staleDocument && (
+              <p className="rewards-issues">
+                The proposal text changed after this Gist was uploaded. Return
+                to the existing Gist area and upload the corrected text before
+                preparing instructions.
+              </p>
+            )}
+            <small>
+              Use a readable proposal document, not an encrypted backup.
+              Recipient addresses are public on-chain; keep Discord mappings in
+              encrypted records.
+            </small>
+          </section>
+          <section className="draft-setup-card draft-treasury-card">
+            <div className="draft-card-heading">
+              <span>3</span>
+              <h4>Treasury & instructions</h4>
+              {sourceAddress ? (
+                <CheckCircle2 size={17} />
+              ) : (
+                <Wallet size={17} />
+              )}
+            </div>
+            <p className="draft-setup-hint">
+              {program === "grip" || program === "grapeMerit"
+                ? "GRAPE grants governance power to recipients’ DAO deposits."
+                : program === "gubaMerit"
+                  ? "USDC rewards use treasury transfers."
+                  : "USDC and SOL rewards use treasury transfers."}
+            </p>
+            <details>
+              <summary>Advanced governance source settings</summary>
+              <label>
+                Governance account override (optional)
+                <input
+                  value={governance}
+                  disabled={pending}
+                  onChange={(event) => setGovernance(event.target.value)}
+                  placeholder="Use the reviewed Grape proposal’s governance"
+                />
+              </label>
+              <label>
+                Reward source
+                <select
+                  value={source}
+                  disabled={pending}
+                  onChange={(event) => setSource(event.target.value)}
+                >
+                  <option value="treasury">Native governance treasury</option>
+                  <option value="governance">
+                    Governance account (token rewards only)
+                    {sourceInfo ? ` · ${sourceInfo.governance}` : ""}
+                  </option>
+                </select>
+              </label>
+            </details>
+            <label>
+              Treasury wallet address
+              <input
+                readOnly
+                value={sourceAddress}
+                placeholder={
+                  sourceError
+                    ? "Treasury lookup unavailable"
+                    : "Resolving treasury wallet…"
+                }
+                onFocus={(event) => event.currentTarget.select()}
+              />
+            </label>
+            {sourceAddress && (
+              <div className="rewards-actions">
+                <button
+                  className="button"
+                  onClick={() =>
+                    void navigator.clipboard.writeText(sourceAddress).then(
+                      () => setMessage("Treasury wallet address copied."),
+                      () =>
+                        setMessage(
+                          "Select the address above and copy it manually.",
+                        ),
+                    )
+                  }
+                >
+                  <Copy size={15} />
+                  Copy treasury address
+                </button>
+                <a
+                  className="button"
+                  href={`https://explorer.solana.com/address/${sourceAddress}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <ExternalLink size={15} />
+                  View treasury wallet
+                </a>
+              </div>
+            )}
+            {sourceError && (
+              <p role="status">
+                {sourceError}{" "}
+                <button
+                  className="button"
+                  onClick={() => setLookupAttempt((value) => value + 1)}
+                >
+                  Retry address lookup
+                </button>
+              </p>
+            )}
+          </section>
         </div>
-      )}
-      <div className="rewards-draft-prepare-row">
-        <button
-          className="button primary rewards-draft-action"
-          disabled={pending || prepareBlockers.length > 0}
-          aria-describedby={
-            prepareBlockers.length ? `prepare-blockers-${program}` : undefined
-          }
-          title={prepareBlockers.join(" ")}
-          onClick={() => void prepare()}
-        >
-          Prepare draft & instructions
-        </button>
-      </div>
-      {!ready && (
-        <p>
-          Complete proposal review first to prepare exact instruction amounts.
+        {prepareBlockers.length > 0 && (
+          <div
+            id={`prepare-blockers-${program}`}
+            className="rewards-issues"
+            role="status"
+          >
+            <strong>Complete the highlighted steps above</strong>
+            {prepareBlockers.some(
+              (reason) =>
+                !reason.startsWith("Add the proposal description link"),
+            ) && (
+              <ul>
+                {prepareBlockers
+                  .filter(
+                    (reason) =>
+                      !reason.startsWith("Add the proposal description link"),
+                  )
+                  .map((reason) => (
+                    <li key={reason}>{reason}</li>
+                  ))}
+              </ul>
+            )}
+          </div>
+        )}
+        <div className="rewards-draft-prepare-row">
+          <button
+            className="button primary rewards-draft-action"
+            disabled={pending || prepareBlockers.length > 0}
+            aria-describedby={
+              prepareBlockers.length ? `prepare-blockers-${program}` : undefined
+            }
+            title={prepareBlockers.join(" ")}
+            onClick={() => void prepare()}
+          >
+            Prepare draft & instructions
+          </button>
+        </div>
+        <p className="draft-prepare-footnote">
+          Preparation checks eligibility and builds instructions. Your wallet is
+          asked to sign only after you review the prepared draft.
         </p>
-      )}
+      </div>
       {prepared && (
         <>
           <p>
