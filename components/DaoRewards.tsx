@@ -318,6 +318,16 @@ export default function DaoRewards({
       }}
     />
   );
+  const hasCurrentDraft = Boolean(
+    cycle.members.length ||
+    cycle.contributions.length ||
+    cycle.calls.length ||
+    cycle.period.trim() ||
+    Object.values(cycle.performance).some((value) => value > 0) ||
+    Object.values(cycle.merit).some((value) => value > 0) ||
+    Object.keys(cycle.proposalTextEdits ?? {}).length ||
+    cycle.title !== freshCycle().title,
+  );
   if (!ready) return <p>Loading rewards draft…</p>;
   return (
     <section className="dao-rewards">
@@ -461,12 +471,14 @@ export default function DaoRewards({
       {managerBackup !== null && (
         <ManagerBackupImport
           input={managerBackup}
+          backsUpCurrentDraft={hasCurrentDraft}
           onCancel={() => setManagerBackup(null)}
           onApply={(next) => {
-            download(
-              "grape-rewards-before-manager-import.json",
-              JSON.stringify(cycle, null, 2),
-            );
+            if (hasCurrentDraft)
+              download(
+                "grape-rewards-before-manager-import.json",
+                JSON.stringify(cycle, null, 2),
+              );
             update(next);
             setManagerBackup(null);
             goToStep("review");

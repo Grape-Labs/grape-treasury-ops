@@ -14,8 +14,10 @@ export default function ManagerBackupImport({
   input,
   onApply,
   onCancel,
+  backsUpCurrentDraft = false,
 }: {
   input: unknown;
+  backsUpCurrentDraft?: boolean;
   onApply: (cycle: RewardCycle) => void;
   onCancel: () => void;
 }) {
@@ -214,6 +216,11 @@ export default function ManagerBackupImport({
             I understand the conversion warnings. Import unreviewed scores and
             recalculate with this tool; do not certify source payouts.
           </label>
+          <p className="muted">
+            {backsUpCurrentDraft
+              ? "Importing replaces your current draft. First, we’ll download a safety backup of that existing draft so you can recover it. Your incoming file stays unchanged."
+              : "Your current draft is empty. The worksheets will import directly; no extra backup file will download."}
+          </p>
           <div className="rewards-actions">
             <button
               className="button primary"
