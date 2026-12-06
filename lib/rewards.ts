@@ -215,7 +215,10 @@ export function calculateRewards(c: RewardCycle) {
     },
   };
 }
-export function proposalIssues(c: RewardCycle): string[] {
+export function proposalIssues(
+  c: RewardCycle,
+  scope?: { track: Track; tokens: readonly (keyof Amounts)[]; period: string },
+): string[] {
   const issues: string[] = [];
   if (c.sheetImport?.mode === "snapshot") {
     if (!importedSnapshotActive(c))
@@ -224,26 +227,51 @@ export function proposalIssues(c: RewardCycle): string[] {
       );
     issues.push(...c.sheetImport.blockers);
   }
-  if (!c.period.trim()) issues.push("Enter the reward period.");
+  if (!(scope?.period ?? c.period).trim())
+    issues.push("Enter the reward period.");
   if (!c.policyConfirmed)
     issues.push("Confirm budgets, category weights, period and member caps.");
-  if (!c.contributions.length) issues.push("Add contributions to review.");
-  if (c.contributions.some((x) => !x.reviewed))
-    issues.push("Review every contribution in this reward cycle.");
+  const contributions = scope
+    ? c.contributions.filter((row) =>
+        c.categories.some(
+          (cat) => cat.id === row.category && cat.track === scope.track,
+        ),
+      )
+    : c.contributions;
+  if (!contributions.length && !(scope && importedSnapshotActive(c)))
+    issues.push("Add contributions to review.");
+  const pending = contributions.filter((row) => !row.reviewed).length;
+  if (pending)
+    issues.push(
+      scope
+        ? `Review ${pending} ${scope.track === "performance" ? "Performance" : "Merit"} contribution${pending === 1 ? "" : "s"} for this proposal.`
+        : "Review every contribution in this reward cycle.",
+    );
   const result = calculateRewards(c);
+  const selectedTokens = scope?.tokens ?? tokens;
   const rewarded = result.members.filter((m) =>
-    tokens.some((t) => m.total[t] > 0),
+    selectedTokens.some((t) => (scope ? m[scope.track] : m.total)[t] > 0),
   );
-  if (!rewarded.length)
+  if (
+    !result.members.some((m) =>
+      tokens.some((t) => (scope ? m[scope.track] : m.total)[t] > 0),
+    )
+  )
     issues.push("Configure a funded pool and a positive score.");
   if (rewarded.some((m) => !validAddress(m.wallet)))
     issues.push("Every rewarded member needs a valid Solana wallet.");
   if (new Set(rewarded.map((m) => m.wallet)).size !== rewarded.length)
     issues.push("Rewarded members must have distinct wallets.");
   if (
-    tokens.some(
-      (t) => result.remaining[t] < -Math.max(1e-7, result.budget[t] * 1e-8),
-    )
+    selectedTokens.some((t) => {
+      const budget = scope
+        ? c[scope.track][t] * (scope.track === "merit" ? c.months : 1)
+        : result.budget[t];
+      const allocated = scope
+        ? result.members.reduce((sum, m) => sum + m[scope.track][t], 0)
+        : result.allocated[t];
+      return budget - allocated < -Math.max(1e-7, budget * 1e-8);
+    })
   )
     issues.push(
       "Allocations exceed the budget; adjust category weights or pools.",

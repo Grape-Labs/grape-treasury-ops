@@ -7,7 +7,10 @@ import {
   type RewardCycle,
   type RewardStep,
 } from "@/lib/rewards";
-import { batchTransfers, type TransferScope } from "@/lib/reward-transfers";
+import {
+  batchTransferPreview,
+  type TransferScope,
+} from "@/lib/reward-transfers";
 import {
   REWARD_TEMPLATES,
   proposalPeriod,
@@ -73,7 +76,9 @@ export default function RewardBatchTransfers({
     scope: TransferScope,
     custom = false,
   ) {
-    const text = issues.length ? "" : batchTransfers(cycle, token, scope);
+    const blockers = custom ? issues : templateIssues;
+    const text = batchTransferPreview(cycle, token, scope);
+    const exportReady = !blockers.length;
     const count = text ? text.split("\n").length : 0;
     const symbol = token.toUpperCase();
     const label = custom
@@ -88,28 +93,33 @@ export default function RewardBatchTransfers({
               ? "governance-power grants"
               : "transfer recipients"}
           </h4>
-          <small>{count} wallets</small>
+          <small>
+            {count} {exportReady ? "wallets" : "calculated recipients · draft"}
+          </small>
         </div>
         <label>
           {label} — wallet,amount
+          {!exportReady && (
+            <p className="muted">
+              Draft preview below. Calculated amounts are available; copying,
+              downloads and proposal creation unlock after review. Missing
+              wallets are marked.
+            </p>
+          )}
           <textarea
             className="rewards-batch-text"
             aria-label={`${label} batch recipients`}
             readOnly
             rows={8}
             value={text}
-            placeholder={
-              issues.length
-                ? "Complete the review items below to generate this recipient list."
-                : "No payable recipients for this token."
-            }
+            placeholder="No payable recipients for this token."
             onFocus={(e) => e.currentTarget.select()}
           />
         </label>
         <div className="rewards-actions">
           <button
             className="button primary"
-            disabled={!text}
+            disabled={!text || !exportReady}
             onClick={() =>
               void copy(
                 text,
@@ -121,7 +131,7 @@ export default function RewardBatchTransfers({
           </button>
           <button
             className="button"
-            disabled={!text}
+            disabled={!text || !exportReady}
             onClick={() =>
               download(
                 `grape-rewards-${slug}-${custom ? "combined" : templateKey}-${token}-batch.csv`,
@@ -321,7 +331,9 @@ export default function RewardBatchTransfers({
       </div>
       {templateIssues.length > 0 && (
         <div className="rewards-issues" role="status">
-          <strong>Complete these items to enable copying</strong>
+          <strong>
+            Rewards are populated — complete review to enable exports
+          </strong>
           <ul>
             {templateIssues.map((issue) => (
               <li key={issue}>{issue}</li>

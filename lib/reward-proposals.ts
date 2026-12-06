@@ -139,8 +139,12 @@ const tokenDecimals = (token: keyof Amounts) => (token === "sol" ? 9 : 6);
 export const tokenAmount = (n: number, token: keyof Amounts) =>
   n.toFixed(tokenDecimals(token)).replace(/\.?0+$/, "");
 function streamCalculationIssues(c: RewardCycle, key: RewardTemplate) {
-  const issues = proposalIssues(c);
   const t = REWARD_TEMPLATES[key];
+  const issues = proposalIssues(c, {
+    track: t.track,
+    tokens: t.tokens,
+    period: proposalPeriod(c, key),
+  });
   const result = calculateRewards(c);
   if (!proposalPeriod(c, key).trim())
     issues.push("Enter this proposal’s reward period.");

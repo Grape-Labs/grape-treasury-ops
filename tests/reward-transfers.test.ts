@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { freshCycle } from "../lib/rewards";
 import { inputFingerprint } from "../lib/reward-source";
-import { batchTransfers } from "../lib/reward-transfers";
+import { batchTransfers, batchTransferPreview } from "../lib/reward-transfers";
 const wallet = "GrapevviL94JZRiZwn2LjpWtmDacXU8QhAJvzpUMMFdL";
 function fixture() {
   const c = freshCycle();
@@ -90,4 +90,18 @@ test("Performance, GUBA, GRAPE Merit and GUBA Merit export their own amounts", (
     `${wallet},0.123456789`,
   );
   assert.equal(batchTransfers(c, "sol", "merit"), "");
+});
+
+test("draft recipient previews show calculated rewards without bypassing ready-export checks", () => {
+  const c = fixture();
+  c.policyConfirmed = false;
+  c.contributions[0].reviewed = false;
+  assert.ok(batchTransferPreview(c, "usdc", "performance").includes(wallet));
+  assert.throws(() => batchTransfers(c, "usdc", "performance"));
+  c.members[0].wallet = "";
+  assert.ok(
+    batchTransferPreview(c, "usdc", "performance").includes(
+      "[wallet required]",
+    ),
+  );
 });

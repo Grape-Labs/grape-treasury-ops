@@ -10,6 +10,7 @@ import {
   streamProposal,
   streamProposalTitle,
   streamPolicyNotes,
+  streamProposalIssues,
   templateForStream,
 } from "../lib/reward-proposals";
 const wallet = "GrapevviL94JZRiZwn2LjpWtmDacXU8QhAJvzpUMMFdL";
@@ -293,4 +294,33 @@ test("proposal review uses the selected program and exactly the rounded batch am
     proposalAllocation(c, "guba").total("usdc"),
     calculateRewards(c).allocated.usdc,
   );
+});
+
+test("Performance proposals are not blocked by unreviewed Merit, while draft amounts stay available before Performance review", () => {
+  const c = fixture();
+  for (const row of c.contributions)
+    if (c.categories.find((cat) => cat.id === row.category)?.track === "merit")
+      row.reviewed = false;
+  assert.equal(streamProposalIssues(c, "guba").length, 0);
+  assert.ok(batchTransfers(c, "usdc", "performance").includes(wallet));
+  assert.ok(
+    streamProposalIssues(c, "gubaMerit").some((issue) =>
+      issue.includes("Merit contribution"),
+    ),
+  );
+  assert.throws(
+    () => batchTransfers(c, "usdc", "combined"),
+    /Review every contribution/,
+  );
+  c.contributions.find(
+    (row) =>
+      c.categories.find((cat) => cat.id === row.category)?.track ===
+      "performance",
+  )!.reviewed = false;
+  assert.ok(
+    streamProposalIssues(c, "guba").some((issue) =>
+      issue.includes("Performance contribution"),
+    ),
+  );
+  assert.equal(proposalAllocation(c, "guba").recipients.length, 1);
 });

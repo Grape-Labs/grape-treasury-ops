@@ -3481,3 +3481,18 @@ select.form-input,
 @media (max-width: 850px) { .account-failure-row { flex-direction: column; align-items: stretch; } }
 
 .proposal-review-totals { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+
+.reward-workflow-panel { border-color: #b4ef7944; margin: 20px 0; padding: 22px; scroll-margin-top: 20px; }
+.reward-workflow-panel:focus { outline: 2px solid #b4ef7966; outline-offset: 3px; }
+.reward-workflow-heading { display: flex; align-items: center; gap: 14px; }
+.reward-workflow-number { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: #b4ef791a; color: var(--accent); font-size: 20px; font-weight: 650; flex-shrink: 0; }
+.reward-workflow-heading h2 { margin: 5px 0 0; font-size: 21px; }
+.reward-workflow-panel > p { line-height: 1.65; color: var(--muted); max-width: 900px; }
+.reward-workflow-progress { display: flex; gap: 6px; max-width: 260px; margin: 16px 0; }
+.reward-workflow-progress span { height: 4px; background: #35363a; border-radius: 4px; flex: 1; }
+.reward-workflow-progress span.current { background: var(--accent); }
+.reward-workflow-data { font-size: 12px; }
+.reward-workflow-buttons { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+.reward-workflow-footer { border-top: 1px solid #303136; margin-top: 24px; padding-top: 18px; }
+.reward-workflow-footer > span { font-size: 12px; color: var(--muted); }
+@media (max-width: 600px) { .reward-workflow-buttons .button { width: 100%; justify-content: center; } .reward-workflow-panel { padding: 16px; } }

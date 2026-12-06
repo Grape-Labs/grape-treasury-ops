@@ -1,3 +1,4 @@
+import { validAddress } from "./treasury";
 import {
   calculateRewards,
   proposalIssues,
@@ -64,8 +65,25 @@ export function batchTransfers(
   token: keyof Amounts,
   scope: TransferScope = "combined",
 ): string {
-  const issues = proposalIssues(cycle);
+  const issues = proposalIssues(
+    cycle,
+    scope === "combined"
+      ? undefined
+      : {
+          track: scope,
+          tokens: [token],
+          period: cycle.proposalPeriods?.[scope] ?? cycle.period,
+        },
+  );
   if (issues.length) throw Error(issues.join(" "));
+  return batchTransferPreview(cycle, token, scope);
+}
+// Draft preview is deliberately separate from validated, ready-to-use exports.
+export function batchTransferPreview(
+  cycle: RewardCycle,
+  token: keyof Amounts,
+  scope: TransferScope = "combined",
+): string {
   const decimals = token === "sol" ? 9 : 6;
   return calculateRewards(cycle)
     .members.flatMap((member) => {
@@ -74,7 +92,11 @@ export function batchTransfers(
       ]
         .toFixed(decimals)
         .replace(/\.?0+$/, "");
-      return Number(amount) > 0 ? [`${member.wallet},${amount}`] : [];
+      return Number(amount) > 0
+        ? [
+            `${validAddress(member.wallet) ? member.wallet : "[wallet required]"},${amount}`,
+          ]
+        : [];
     })
     .join("\n");
 }

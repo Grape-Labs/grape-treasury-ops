@@ -7,7 +7,15 @@ import {
   streamProposalTitle,
 } from "@/lib/reward-proposals";
 import { useEffect, useRef, useState } from "react";
-import { Plus, Download, Upload, Users, Trash2 } from "lucide-react";
+import {
+  Plus,
+  Download,
+  Upload,
+  Users,
+  Trash2,
+  ArrowLeft,
+  ArrowRight,
+} from "lucide-react";
 import {
   calculateRewards,
   freshCycle,
@@ -41,6 +49,48 @@ import {
   rewardFormulaProfile,
 } from "@/lib/reward-source";
 import { csvCell, download } from "@/lib/treasury";
+const WORKFLOW: {
+  id: RewardStep;
+  title: string;
+  description: string;
+  next: string;
+}[] = [
+  {
+    id: "template",
+    title: "Choose program & period",
+    description:
+      "Choose the rewards program and confirm its month or quarter. Import a backup here if you already have your worksheets.",
+    next: "Continue to members",
+  },
+  {
+    id: "call",
+    title: "Check members & attendance",
+    description:
+      "Your imported members are already here. Resolve missing wallets if needed. Vine supplies attendance; call notes are optional.",
+    next: "Continue to reward review",
+  },
+  {
+    id: "review",
+    title: "Review the reward worksheets",
+    description:
+      "Switch between Performance and Merit, adjust contribution levels and mark the rows reviewed. Imported data is ready to edit; you do not need to enter it again.",
+    next: "Continue to budgets",
+  },
+  {
+    id: "policy",
+    title: "Check budgets & caps",
+    description:
+      "Confirm the selected program’s budget, task weights and member caps. Then review its final recipient amounts.",
+    next: "Continue to proposal & Gist",
+  },
+  {
+    id: "proposal",
+    title: "Prepare Gist & proposal",
+    description:
+      "Check the selected proposal’s allocation and confirm the review. Edit its text, publish the Gist, then review and sign the on-chain draft at the bottom.",
+    next: "Review proposal text",
+  },
+];
 const STORAGE = "grape-treasury-ops:rewards:v1";
 const uid = () => crypto.randomUUID();
 const fmt = (n: number) =>
@@ -57,6 +107,57 @@ export default function DaoRewards({
   const [step, setStep] = useState<RewardStep>(initialStep);
   const [name, setName] = useState("");
   const [wallet, setWallet] = useState("");
+  const workflowPanel = useRef<HTMLElement>(null);
+  function goToStep(next: RewardStep) {
+    setStep(next);
+    requestAnimationFrame(() => {
+      workflowPanel.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+      workflowPanel.current?.focus({ preventScroll: true });
+    });
+  }
+  const stageIndex = WORKFLOW.findIndex((stage) => stage.id === step);
+  const stage = WORKFLOW[stageIndex];
+  function workflowButtons() {
+    return (
+      <div className="reward-workflow-buttons">
+        {stageIndex > 0 && (
+          <button
+            className="button"
+            onClick={() => goToStep(WORKFLOW[stageIndex - 1].id)}
+          >
+            <ArrowLeft size={16} />
+            Back to{" "}
+            {WORKFLOW[stageIndex - 1].id === "call"
+              ? "members"
+              : WORKFLOW[stageIndex - 1].id === "review"
+                ? "reward review"
+                : WORKFLOW[stageIndex - 1].id === "policy"
+                  ? "budgets"
+                  : "program & period"}
+          </button>
+        )}
+        <button
+          className="button primary"
+          onClick={() => {
+            if (stageIndex < WORKFLOW.length - 1)
+              goToStep(WORKFLOW[stageIndex + 1].id);
+            else
+              document
+                .getElementById(
+                  `reward-proposal-document-${cycle.proposalProgram ?? "grip"}`,
+                )
+                ?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }}
+        >
+          {stage.next}
+          <ArrowRight size={16} />
+        </button>
+      </div>
+    );
+  }
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => {
     try {
@@ -187,7 +288,7 @@ export default function DaoRewards({
       }
       const next = parseCycle(raw);
       update(next);
-      setStep("review");
+      goToStep("review");
 
       setMessage("Backup imported. Review policy before creating a proposal.");
     } catch (e) {
@@ -210,7 +311,7 @@ export default function DaoRewards({
           proposalGistGuides: cycle.proposalGistGuides,
         });
 
-        setStep("review");
+        goToStep("review");
         setMessage(
           `${next.members.length} members imported with their names and available wallets. Review them below; no manual re-entry is needed.`,
         );
@@ -250,7 +351,8 @@ export default function DaoRewards({
             <button
               key={key}
               className={step === key ? "selected" : ""}
-              onClick={() => setStep(key as RewardStep)}
+              aria-current={step === key ? "step" : undefined}
+              onClick={() => goToStep(key as RewardStep)}
             >
               {text}
             </button>
@@ -280,7 +382,7 @@ export default function DaoRewards({
               );
               update({ ...freshCycle(), members: cycle.members });
 
-              setStep("template");
+              goToStep("template");
               setMessage(
                 "Previous cycle backed up. New draft started with your member list.",
               );
@@ -299,8 +401,48 @@ export default function DaoRewards({
       </div>
       <p role="status" className="rewards-status">
         {message ||
-          "Start by choosing a proposal template. Drafts are saved as you edit; export a backup to share."}
+          "Import your worksheets or choose a program to begin. Follow the step panel below; your draft saves as you edit."}
       </p>
+      {managerBackup === null && (
+        <section
+          className="panel reward-workflow-panel"
+          ref={workflowPanel}
+          tabIndex={-1}
+          aria-labelledby="reward-workflow-heading"
+        >
+          <div className="reward-workflow-heading">
+            <span className="reward-workflow-number">{stageIndex + 1}</span>
+            <div>
+              <span className="eyebrow">
+                STEP {stageIndex + 1} OF {WORKFLOW.length}
+              </span>
+              <h2 id="reward-workflow-heading">{stage.title}</h2>
+            </div>
+          </div>
+          <p>{stage.description}</p>
+          <div className="reward-workflow-progress" aria-hidden="true">
+            {WORKFLOW.map((item) => (
+              <span
+                key={item.id}
+                className={item.id === step ? "current" : ""}
+              />
+            ))}
+          </div>
+          {cycle.members.length > 0 && (
+            <p className="reward-workflow-data">
+              {cycle.members.length} members loaded ·{" "}
+              {cycle.contributions.length} scoring rows ·{" "}
+              {cycle.proposalPeriods?.performance ||
+                cycle.period ||
+                "Choose a reward period"}
+              {step === "review"
+                ? ` · ${cycle.contributions.filter((row) => !row.reviewed).length} rows awaiting review`
+                : ""}
+            </p>
+          )}
+          {workflowButtons()}
+        </section>
+      )}
       <RewardVersions
         cycle={cycle}
         onRestore={update}
@@ -327,7 +469,7 @@ export default function DaoRewards({
             );
             update(next);
             setManagerBackup(null);
-            setStep("review");
+            goToStep("review");
             setMessage(
               "Performance and Merit worksheets imported together. Switch worksheets in Set levels; review scores, wallets, budgets and source totals before proposing.",
             );
@@ -339,7 +481,7 @@ export default function DaoRewards({
           <RewardTemplateSetup
             cycle={cycle}
             onChange={patch}
-            onStep={setStep}
+            onStep={goToStep}
           />
           {sheetImporter}
           {cycle.sheetImport && (
@@ -358,7 +500,7 @@ export default function DaoRewards({
                       ? "Member payouts match the imported workbook. Evidence and wallet corrections can be edited without changing allocations."
                       : "Calculation inputs have changed. Source payouts are no longer active and proposal export is blocked. Reimport to restore them, or enable level editing with the appropriate calculation profile."}
                   </p>
-                  <button className="button" onClick={() => setStep("review")}>
+                  <button className="button" onClick={() => goToStep("review")}>
                     Review and edit imported levels
                   </button>
                 </>
@@ -635,16 +777,8 @@ export default function DaoRewards({
           <RewardLevelReview
             cycle={cycle}
             onChange={update}
-            onManageMembers={() => setStep("call")}
+            onManageMembers={() => goToStep("call")}
           />
-          <div className="rewards-draft-prepare-row">
-            <button
-              className="button primary"
-              onClick={() => setStep("policy")}
-            >
-              Continue to budget review
-            </button>
-          </div>
         </>
       )}
       {step === "policy" && (
@@ -904,14 +1038,6 @@ export default function DaoRewards({
               </div>
             </div>
           </details>
-          <div className="rewards-draft-prepare-row">
-            <button
-              className="button primary"
-              onClick={() => setStep("proposal")}
-            >
-              Review allocation & prepare Gist / proposal
-            </button>
-          </div>
         </>
       )}
       {step === "proposal" && (
@@ -1000,6 +1126,9 @@ export default function DaoRewards({
                     <li key={i}>{i}</li>
                   ))}
                 </ul>
+                <button className="button" onClick={() => goToStep("review")}>
+                  Review scores for this proposal
+                </button>
               </div>
             ) : (
               <p className="rewards-ready">
@@ -1077,9 +1206,17 @@ export default function DaoRewards({
           <RewardBatchTransfers
             cycle={cycle}
             onChange={patch}
-            onStep={setStep}
+            onStep={goToStep}
           />
         </>
+      )}
+      {managerBackup === null && (
+        <footer className="reward-workflow-footer">
+          <span>
+            Step {stageIndex + 1} of {WORKFLOW.length} · {stage.title}
+          </span>
+          {workflowButtons()}
+        </footer>
       )}
     </section>
   );
