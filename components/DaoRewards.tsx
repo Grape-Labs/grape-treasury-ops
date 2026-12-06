@@ -14,6 +14,11 @@ import {
 } from "@/lib/rewards";
 import { rewardRuleDescription } from "@/lib/reward-scoring";
 import { migrateImportedEvidence } from "@/lib/reward-evidence";
+import ManagerBackupImport from "./ManagerBackupImport";
+import {
+  isGrapeManagerBackup,
+  managerPeriods,
+} from "@/lib/grape-manager-import";
 import VineAttendance from "./VineAttendance";
 import RewardVersions from "./RewardVersions";
 import RewardLevelReview from "./RewardLevelReview";
@@ -37,6 +42,7 @@ export default function DaoRewards({
   const [cycle, setCycle] = useState<RewardCycle>(freshCycle);
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState("");
+  const [managerBackup, setManagerBackup] = useState<unknown>(null);
   const [step, setStep] = useState<RewardStep>(initialStep);
   const [name, setName] = useState("");
   const [wallet, setWallet] = useState("");
@@ -154,14 +160,21 @@ export default function DaoRewards({
     if (!selected) return;
     try {
       if (selected.size > 2_000_000) throw Error("Backup exceeds 2 MB.");
-      const next = parseCycle(JSON.parse(await selected.text()));
+      const raw = JSON.parse(await selected.text());
+      if (isGrapeManagerBackup(raw)) {
+        managerPeriods(raw);
+        setManagerBackup(raw);
+        return;
+      }
+      const next = parseCycle(raw);
       update(next);
 
       setMessage("Backup imported. Review policy before creating a proposal.");
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Unable to import backup.");
+    } finally {
+      if (file.current) file.current.value = "";
     }
-    if (file.current) file.current.value = "";
   }
   const sheetImporter = (
     <RewardSheetImport
@@ -283,6 +296,24 @@ export default function DaoRewards({
           }
         }}
       />
+      {managerBackup !== null && (
+        <ManagerBackupImport
+          input={managerBackup}
+          onCancel={() => setManagerBackup(null)}
+          onApply={(next) => {
+            download(
+              "grape-rewards-before-manager-import.json",
+              JSON.stringify(cycle, null, 2),
+            );
+            update(next);
+            setManagerBackup(null);
+            setStep("review");
+            setMessage(
+              "Grape Manager period imported as an unreviewed draft. Review levels, wallets, budgets and source totals before proposing.",
+            );
+          }}
+        />
+      )}
       {step === "template" && (
         <>
           <RewardTemplateSetup
