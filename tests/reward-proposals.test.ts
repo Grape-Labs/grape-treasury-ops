@@ -5,6 +5,8 @@ import { inputFingerprint, importedSnapshotActive } from "../lib/reward-source";
 import { batchTransfers, TRANSFER_STREAMS } from "../lib/reward-transfers";
 import {
   REWARD_TEMPLATES,
+  proposalAllocation,
+  tokenAmount,
   streamProposal,
   streamProposalTitle,
   streamPolicyNotes,
@@ -255,5 +257,40 @@ test("proposal corrections persist per program and stale edits are preserved unt
         proposalTextEdits: { invalid: { text: "x", basis: "x" } },
       }),
     /Invalid/,
+  );
+});
+
+test("proposal review uses the selected program and exactly the rounded batch amounts, not combined cycle totals", () => {
+  const c = fixture();
+  for (const key of Object.keys(
+    REWARD_TEMPLATES,
+  ) as (keyof typeof REWARD_TEMPLATES)[]) {
+    const review = proposalAllocation(c, key),
+      template = REWARD_TEMPLATES[key];
+    assert.deepEqual(review.selectedTokens, template.tokens);
+    for (const token of review.selectedTokens) {
+      const batchTotal = batchTransfers(c, token, template.track)
+        .split("\n")
+        .filter(Boolean)
+        .reduce((sum, line) => sum + Number(line.split(",")[1]), 0);
+      assert.equal(review.total(token), batchTotal);
+      assert.ok(
+        streamProposal(c, key).includes(
+          `${tokenAmount(batchTotal, token)} ${token.toUpperCase()}`,
+        ),
+      );
+      assert.equal(
+        review.budget(token),
+        c[template.track][token] * (template.track === "merit" ? c.months : 1),
+      );
+    }
+  }
+  assert.deepEqual(proposalAllocation(c, "guba").selectedTokens, [
+    "usdc",
+    "sol",
+  ]);
+  assert.notEqual(
+    proposalAllocation(c, "guba").total("usdc"),
+    calculateRewards(c).allocated.usdc,
   );
 });

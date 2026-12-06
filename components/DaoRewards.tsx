@@ -1,5 +1,10 @@
 "use client";
-import { REWARD_TEMPLATES } from "@/lib/reward-proposals";
+import {
+  REWARD_TEMPLATES,
+  proposalAllocation,
+  proposalPeriod,
+  streamProposalIssues,
+} from "@/lib/reward-proposals";
 import { useEffect, useRef, useState } from "react";
 import { Plus, Download, Upload, Users, Trash2 } from "lucide-react";
 import {
@@ -93,6 +98,14 @@ export default function DaoRewards({
     }
   }
   const rewardProgram = REWARD_TEMPLATES[cycle.proposalProgram ?? "grip"];
+  const proposalReview = proposalAllocation(
+    cycle,
+    cycle.proposalProgram ?? "grip",
+  );
+  const reviewIssues = streamProposalIssues(
+    cycle,
+    cycle.proposalProgram ?? "grip",
+  );
   const result = calculateRewards(cycle),
     issues = proposalIssues(cycle);
   const patch = (p: Partial<RewardCycle>) => update({ ...cycle, ...p });
@@ -823,44 +836,66 @@ export default function DaoRewards({
       {step === "proposal" && (
         <>
           <div className="panel rewards-panel">
-            <h2>Allocation review</h2>
-            <div className="rewards-totals">
-              {(["grape", "usdc", "sol"] as const).map((t) => (
+            <h2>Proposal allocation review</h2>
+            <p>
+              <strong>{rewardProgram.label}</strong> ·{" "}
+              {proposalPeriod(cycle, cycle.proposalProgram ?? "grip")} ·{" "}
+              {proposalReview.recipients.length} recipient wallets
+            </p>
+            <p>
+              These amounts cover this proposal only and use the same rounded
+              recipient amounts as the proposal text and batch instructions.
+            </p>
+            <div className="rewards-totals proposal-review-totals">
+              {proposalReview.selectedTokens.map((t) => (
                 <div key={t}>
                   <small>{t.toUpperCase()} REQUESTED</small>
-                  <strong>{fmt(result.allocated[t])}</strong>
+                  <strong>
+                    {proposalReview.total(t).toLocaleString("en-US", {
+                      maximumFractionDigits: t === "sol" ? 9 : 6,
+                    })}
+                  </strong>
                   <small>
-                    {fmt(result.remaining[t])} unallocated /{" "}
-                    {fmt(result.budget[t])} budget
+                    {(
+                      proposalReview.budget(t) - proposalReview.total(t)
+                    ).toLocaleString("en-US", {
+                      maximumFractionDigits: t === "sol" ? 9 : 6,
+                    })}{" "}
+                    unallocated /{" "}
+                    {proposalReview.budget(t).toLocaleString("en-US", {
+                      maximumFractionDigits: t === "sol" ? 9 : 6,
+                    })}{" "}
+                    budget
                   </small>
                 </div>
               ))}
             </div>
             <details className="rewards-allocation-details">
               <summary>
-                Review member allocations · {result.members.length} members
+                Review proposal recipients · {proposalReview.recipients.length}{" "}
+                wallets
               </summary>
               <div className="rewards-table-wrap">
                 <table>
                   <thead>
                     <tr>
                       <th>Member</th>
-                      <th>GRIP Performance GRAPE</th>
-                      <th>GUBA Performance USDC</th>
-                      <th>GUBA SOL incentive</th>
-                      <th>GRAPE Merit</th>
-                      <th>GUBA Merit USDC</th>
+                      {proposalReview.selectedTokens.map((token) => (
+                        <th key={token}>{token.toUpperCase()}</th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {result.members.map((m) => (
-                      <tr key={m.id}>
-                        <td>{m.name}</td>
-                        <td>{fmt(m.performance.grape)}</td>
-                        <td>{fmt(m.performance.usdc)}</td>
-                        <td>{fmt(m.performance.sol)}</td>
-                        <td>{fmt(m.merit.grape)}</td>
-                        <td>{fmt(m.merit.usdc)}</td>
+                    {proposalReview.recipients.map(({ member, amounts }) => (
+                      <tr key={member.id}>
+                        <td>{member.name}</td>
+                        {proposalReview.selectedTokens.map((token) => (
+                          <td key={token}>
+                            {Number(amounts[token]).toLocaleString("en-US", {
+                              maximumFractionDigits: token === "sol" ? 9 : 6,
+                            })}
+                          </td>
+                        ))}
                       </tr>
                     ))}
                   </tbody>
@@ -876,11 +911,11 @@ export default function DaoRewards({
               I have checked the period, pool budgets, category weights and
               member caps for DAO review.
             </label>
-            {issues.length ? (
+            {reviewIssues.length ? (
               <div className="rewards-issues">
                 <strong>Draft needs review</strong>
                 <ul>
-                  {issues.map((i) => (
+                  {reviewIssues.map((i) => (
                     <li key={i}>{i}</li>
                   ))}
                 </ul>
@@ -890,6 +925,11 @@ export default function DaoRewards({
                 Ready to export for DAO proposal review.
               </p>
             )}
+            <p className="muted">
+              The summary downloads below combine all Performance and Merit
+              programs for internal reporting. They are separate from the
+              selected proposal.
+            </p>
             <div className="rewards-actions">
               <button
                 className="button"
@@ -901,7 +941,7 @@ export default function DaoRewards({
                   )
                 }
               >
-                Download summary draft
+                Download full-cycle summary draft
               </button>
               <button
                 className="button primary"
@@ -914,7 +954,7 @@ export default function DaoRewards({
                   )
                 }
               >
-                <Download size={16} /> Export allocation summary
+                <Download size={16} /> Export full-cycle summary
               </button>
               <button
                 className="button"
@@ -940,7 +980,7 @@ export default function DaoRewards({
                   );
                 }}
               >
-                Allocation CSV
+                Full-cycle allocation CSV
               </button>
             </div>
             <p>

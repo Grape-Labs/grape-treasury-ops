@@ -183,14 +183,9 @@ export function streamPolicyNotes(
     );
   return notes;
 }
-export function generatedStreamProposal(
-  c: RewardCycle,
-  key: RewardTemplate,
-): string {
-  const guide = selectedProposalGuide(c, key);
+export function proposalAllocation(c: RewardCycle, key: RewardTemplate) {
   const t = REWARD_TEMPLATES[key],
-    result = calculateRewards(c),
-    issues = streamCalculationIssues(c, key);
+    result = calculateRewards(c);
   const selectedTokens = t.tokens as readonly (keyof Amounts)[];
   // Use exactly the rounded wallet amounts exported in each batch, then sum them.
   const recipients = result.members
@@ -210,6 +205,20 @@ export function generatedStreamProposal(
     recipients.reduce((n, r) => n + Number(r.amounts[token]), 0);
   const budget = (token: keyof Amounts) =>
     c[t.track][token] * (t.track === "merit" ? c.months : 1);
+  return { selectedTokens, recipients, total, budget };
+}
+export function generatedStreamProposal(
+  c: RewardCycle,
+  key: RewardTemplate,
+): string {
+  const guide = selectedProposalGuide(c, key);
+  const t = REWARD_TEMPLATES[key],
+    result = calculateRewards(c),
+    issues = streamCalculationIssues(c, key);
+  const { selectedTokens, recipients, total, budget } = proposalAllocation(
+    c,
+    key,
+  );
   const describe = (get: (token: keyof Amounts) => number) =>
     selectedTokens
       .map(
