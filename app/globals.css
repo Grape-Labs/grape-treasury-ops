@@ -3460,3 +3460,12 @@ select.form-input,
   .vine-toolbar .rewards-fields { width: 100%; grid-template-columns: repeat(2,minmax(0,1fr)); }
   .vine-date { padding: 15px; }
 }
+
+.rebuild-guide { margin: 24px 0; }
+.rebuild-guide-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0; }
+.rebuild-guide summary { cursor: pointer; color: var(--accent); margin: 14px 0; }
+.rebuild-guide-preview { display: grid; gap: 8px; color: var(--muted); font-size: 13px; }
+.rebuild-guide-preview textarea { width: 100%; min-height: 340px; resize: vertical; font: 12px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; }
+@media (max-width: 600px) {
+  .rebuild-guide-actions .button { width: 100%; justify-content: center; }
+}

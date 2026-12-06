@@ -1,4 +1,5 @@
 "use client";
+import RebuildGuide from "./RebuildGuide";
 import { useState } from "react";
 import {
   BookOpen,
@@ -677,6 +678,10 @@ export default function UserGuide({
           </div>
         </section>
       )}
+      {(!normalized ||
+        "rebuild ai prompt privacy database treasury grip guba performance merit vine github arweave source developer".includes(
+          normalized,
+        )) && <RebuildGuide />}
       <div className="guide-section-heading">
         <h2>Workspace guide</h2>
         <span className="muted" role="status">
