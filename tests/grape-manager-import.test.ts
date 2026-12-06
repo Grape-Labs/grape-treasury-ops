@@ -132,3 +132,33 @@ test("rejects unknown versions, periods, missing tasks, custom levels and invali
   negative.multiPeriod.periods[0].budgets.perform = -1;
   assert.throws(() => importManagerPeriod(negative, "p"), /amount/);
 });
+
+test("one period imports Performance and Merit worksheets together without task/row ID collisions", () => {
+  const input = fixture(),
+    period = input.multiPeriod.periods[0];
+  const withMerit = {
+    ...input,
+    multiPeriod: {
+      ...input.multiPeriod,
+      periods: [
+        {
+          ...period,
+          meritScoreEntries: [{ ...period.scoreEntries[0], weightLevel: 1 }],
+        },
+      ],
+    },
+  };
+  const { cycle } = importManagerPeriod(withMerit, "p");
+  const performance = cycle.contributions.find(
+    (row) => row.category === "performance:task",
+  );
+  const merit = cycle.contributions.find(
+    (row) => row.category === "merit:task",
+  );
+  assert.ok(performance && merit);
+  assert.equal(performance.level, 66);
+  assert.equal(merit.level, 33);
+  assert.equal(performance.member, merit.member);
+  assert.notEqual(performance.id, merit.id);
+  assert.equal(cycle.members.length, 1);
+});

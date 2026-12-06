@@ -262,7 +262,7 @@ export default function DaoRewards({
             <Download size={15} /> Backup
           </button>
           <button className="button" onClick={() => file.current?.click()}>
-            <Upload size={15} /> Import backup
+            <Upload size={15} /> Import worksheets / backup
           </button>
           <button
             className="button"
@@ -322,7 +322,7 @@ export default function DaoRewards({
             setManagerBackup(null);
             setStep("review");
             setMessage(
-              "Grape Manager period imported as an unreviewed draft. Review levels, wallets, budgets and source totals before proposing.",
+              "Performance and Merit worksheets imported together. Switch worksheets in Set levels; review scores, wallets, budgets and source totals before proposing.",
             );
           }}
         />

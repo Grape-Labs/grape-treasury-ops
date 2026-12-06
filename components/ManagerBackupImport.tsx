@@ -36,10 +36,11 @@ export default function ManagerBackupImport({
       className="panel rewards-panel"
       aria-label="Grape Manager backup preview"
     >
-      <h2>Import Grape Manager backup</h2>
+      <h2>Import Performance & Merit worksheets</h2>
       <p>
-        {periods.length} saved periods detected. Choose one to import as a
-        draft. Your file stays in this browser and is not uploaded.
+        {periods.length} saved periods detected. Choose one to import as a draft
+        with both worksheets. Your file stays in this browser and is not
+        uploaded.
       </p>
       <label>
         Reward period
@@ -96,6 +97,53 @@ export default function ManagerBackupImport({
             })}{" "}
             SOL. Merit duration: {preview.cycle.months} months.
           </p>
+          <div className="rewards-totals">
+            {(["performance", "merit"] as const).map((track) => (
+              <div key={track}>
+                <strong>
+                  {track === "performance"
+                    ? "Performance worksheet"
+                    : "Merit worksheet"}
+                </strong>
+                <p>
+                  {
+                    preview.cycle!.categories.filter(
+                      (category) => category.track === track,
+                    ).length
+                  }{" "}
+                  tasks ·{" "}
+                  {
+                    preview.cycle!.contributions.filter((row) =>
+                      preview.cycle!.categories.some(
+                        (category) =>
+                          category.id === row.category &&
+                          category.track === track,
+                      ),
+                    ).length
+                  }{" "}
+                  scoring rows
+                </p>
+                <small>
+                  {track === "performance"
+                    ? "GRIP GRAPE · GUBA USDC · SOL"
+                    : "GRAPE Merit · GUBA Merit USDC"}
+                </small>
+              </div>
+            ))}
+          </div>
+          <p>
+            Both worksheets use the same member directory. After import, switch
+            between Performance and Merit in Set levels to edit their separate
+            scores. Merit budgets cover {preview.cycle.months} months:{" "}
+            {(preview.cycle.merit.grape * preview.cycle.months).toLocaleString(
+              "en-US",
+            )}{" "}
+            GRAPE and{" "}
+            {(preview.cycle.merit.usdc * preview.cycle.months).toLocaleString(
+              "en-US",
+            )}{" "}
+            USDC.
+          </p>
           <ul>
             {preview.warnings.map((warning) => (
               <li key={warning}>{warning}</li>
@@ -116,7 +164,7 @@ export default function ManagerBackupImport({
               disabled={!accepted}
               onClick={() => onApply(preview.cycle!)}
             >
-              Back up current draft & import period
+              Back up current draft & import both worksheets
             </button>
             <button className="button" onClick={onCancel}>
               Cancel

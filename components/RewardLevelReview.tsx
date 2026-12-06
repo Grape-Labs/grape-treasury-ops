@@ -103,8 +103,18 @@ export default function RewardLevelReview({
             }}
           >
             {t === "performance"
-              ? "WORK / Performance (GRIP + GUBA)"
-              : "MERIT (GRAPE + GUBA Merit)"}
+              ? "Performance worksheet (GRIP + GUBA)"
+              : "Merit worksheet (GRAPE + GUBA Merit)"}
+            {" · "}
+            {
+              cycle.contributions.filter((row) =>
+                cycle.categories.some(
+                  (category) =>
+                    category.id === row.category && category.track === t,
+                ),
+              ).length
+            }{" "}
+            rows
           </button>
         ))}
       </div>
