@@ -324,3 +324,10 @@ test("Performance proposals are not blocked by unreviewed Merit, while draft amo
   );
   assert.equal(proposalAllocation(c, "guba").recipients.length, 1);
 });
+
+test("public proposal exports omit guide-source text references including saved edits",()=>{
+ const c=fixture();
+ assert.ok(!streamProposal(c,"guba").includes("Selected guide source text:"));
+ c.proposalTextEdits={guba:{text:"Custom proposal\n- Selected guide source text: https://gist.github.com/example/old\nKeep this decision.",basis:"existing"}};
+ const text=streamProposal(c,"guba");assert.equal(text,"Custom proposal\nKeep this decision.");
+});

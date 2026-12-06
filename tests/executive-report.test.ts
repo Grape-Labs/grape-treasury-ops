@@ -99,3 +99,14 @@ test("standalone export escapes user-controlled text and embeds only PNG data UR
   assert.ok(embedded.includes('src="data:image/png;base64,AAAA"'));
   assert.ok(!embedded.includes("onclick="));
 });
+
+test("summary rail omits unavailable comparable value changes but retains available reserve metrics",()=>{
+ const report=buildExecutiveReport(accounts,{a:reading},1000);
+ const html=executiveReportHtml(report,"");
+ assert.ok(!html.includes("<dt>Comparable value change</dt>"));
+ assert.ok(!html.includes("No matching earlier capture. Historical source values are shown separately."));
+ assert.ok(html.includes("SOL in reserve scenario"));
+ report.analytics.valueChange=0;
+ const withZero=executiveReportHtml(report,"");
+ assert.ok(withZero.includes("<dt>Comparable value change</dt>"));
+});

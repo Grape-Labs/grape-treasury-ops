@@ -129,8 +129,6 @@ const clean = (s: string) =>
       " ",
     )
     .trim();
-const safeSource = (s: string) =>
-  s.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, " ");
 export const proposalPeriod = (c: RewardCycle, key: RewardTemplate) =>
   c.proposalPeriods?.[REWARD_TEMPLATES[key].track] || c.period;
 export const streamProposalTitle = (c: RewardCycle, key: RewardTemplate) =>
@@ -329,10 +327,6 @@ export function generatedStreamProposal(
           `- Base reward-program format: [${t.precedentLabel}](${t.precedent}). The selected guide does not override this draft’s calculation rules.`,
         ]
       : []),
-    ...(guide.descriptionUrl &&
-    !guide.descriptionUrl.startsWith("https://docs.google.com/spreadsheets/")
-      ? [`- Selected guide source text: ${safeSource(guide.descriptionUrl)}`]
-      : []),
     ...t.references
       .filter(([, url]) => url.startsWith("https://www.governance.so/"))
       .map(([label, url]) => `- [${label}](${url})`),
@@ -355,7 +349,7 @@ export function proposalTextIsStale(
   return !!edit && edit.basis !== proposalEditBasis(c, key);
 }
 export function streamProposal(c: RewardCycle, key: RewardTemplate): string {
-  return c.proposalTextEdits?.[key]?.text ?? generatedStreamProposal(c, key);
+  return (c.proposalTextEdits?.[key]?.text ?? generatedStreamProposal(c, key)).split("\n").filter(line=>!/^\s*-\s*Selected guide source text:/i.test(line)).join("\n");
 }
 export function streamProposalIssues(c: RewardCycle, key: RewardTemplate) {
   const issues = streamCalculationIssues(c, key);
