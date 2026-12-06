@@ -1,4 +1,4 @@
-import { type Contribution, type RewardCycle } from "./rewards";
+import { type Contribution, type Amounts, type RewardCycle } from "./rewards";
 export const REWARD_LEVELS = [
   {
     value: 0,
@@ -77,4 +77,19 @@ export function rewardRuleDescription(
   if (track === "performance")
     return "GRIPv3: one active contributor receives task pool × single-contributor cap × score. Multiple active contributors receive task pool × shared-task cap × individual score / sum of active scores. Level 0 is excluded from active count; no active contributors means no reward. Member caps apply separately after aggregation.";
   return `${legacy ? "GRIPv2" : "GRIPv3"}: monthly Merit pools are multiplied by ${c.months} months. A sole positive row receives category pool / all category rows × score; otherwise category pools are shared proportionally. Zero-score category rows count in that denominator. ${legacy ? "GRAPE and USDC" : "USDC"} rewards round per row to whole units${legacy ? "" : "; GRAPE retains calculated precision"}. Member caps apply after aggregation.`;
+}
+
+// Filtering is presentation-only; never remove zero rows from the calculation.
+export function scoringRowHasAward(
+  level: number,
+  amount: Amounts | undefined,
+  editing = true,
+) {
+  if (!editing) return level > 0; // Snapshot mode has no authoritative task payouts.
+  return (
+    !!amount &&
+    (["grape", "usdc", "sol"] as const).some(
+      (token) => Number(amount[token].toFixed(token === "sol" ? 9 : 6)) > 0,
+    )
+  );
 }

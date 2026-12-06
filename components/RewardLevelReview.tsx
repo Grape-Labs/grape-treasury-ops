@@ -6,7 +6,11 @@ import {
   type Contribution,
   type RewardCycle,
 } from "@/lib/rewards";
-import { editContribution, REWARD_LEVELS } from "@/lib/reward-scoring";
+import {
+  editContribution,
+  REWARD_LEVELS,
+  scoringRowHasAward,
+} from "@/lib/reward-scoring";
 import {
   importedSnapshotActive,
   rewardFormulaProfile,
@@ -28,6 +32,7 @@ export default function RewardLevelReview({
       ? "merit"
       : "performance",
   );
+  const [showZeroAwards, setShowZeroAwards] = useState(false);
   const [memberFilter, setMemberFilter] = useState("");
   const [taskFilter, setTaskFilter] = useState("");
   const [newMember, setNewMember] = useState("");
@@ -36,7 +41,7 @@ export default function RewardLevelReview({
   const [error, setError] = useState("");
   const [undo, setUndo] = useState<RewardCycle | null>(null);
   const categories = cycle.categories.filter((c) => c.track === track);
-  const visible = cycle.contributions.filter(
+  const filtered = cycle.contributions.filter(
     (row) =>
       categories.some((cat) => cat.id === row.category) &&
       (!memberFilter || row.member === memberFilter) &&
@@ -45,6 +50,16 @@ export default function RewardLevelReview({
   const result = useMemo(() => calculateRewards(cycle), [cycle]);
   const editing =
     !cycle.sheetImport || cycle.sheetImport.mode === "recalculate";
+  const awardById = new Map(result.rows.map((row) => [row.id, row.amount]));
+  const zeroRows = filtered.filter(
+    (row) => !scoringRowHasAward(row.level, awardById.get(row.id), editing),
+  );
+  const zeroPending = zeroRows.filter((row) => !row.reviewed);
+  const visible = showZeroAwards
+    ? filtered
+    : filtered.filter((row) =>
+        scoringRowHasAward(row.level, awardById.get(row.id), editing),
+      );
   const profile = rewardFormulaProfile(cycle).toUpperCase();
   const rubric = categories.find((c) => c.id === guidanceTask) ?? categories[0];
   const duplicates = new Set(
@@ -227,6 +242,7 @@ export default function RewardLevelReview({
             );
             return;
           }
+          setShowZeroAwards(true);
           save({
             ...cycle,
             contributions: [
@@ -314,6 +330,49 @@ export default function RewardLevelReview({
           </select>
         </label>
       </div>
+      <div className="scoring-view-toolbar">
+        <label className="rewards-check">
+          <input
+            type="checkbox"
+            checked={showZeroAwards}
+            onChange={(event) => setShowZeroAwards(event.target.checked)}
+          />
+          {editing ? "Show zero awards" : "Show zero-level rows"} (
+          {zeroRows.length})
+        </label>
+        <span>
+          {visible.length} of {filtered.length} matching rows shown
+          {!showZeroAwards ? ` · ${zeroRows.length} zero rows hidden` : ""}
+        </span>
+      </div>
+      {!showZeroAwards && zeroPending.length > 0 && (
+        <details className="scoring-zero-review">
+          <summary>
+            {zeroPending.length} hidden zero rows still need review
+          </summary>
+          <p>
+            Hidden rows stay in calculations. Showing or hiding them does not
+            approve them. Show zero awards to inspect them, or explicitly
+            confirm that these rows should receive no task award.
+          </p>
+          <button
+            className="button"
+            onClick={() =>
+              save({
+                ...cycle,
+                policyConfirmed: false,
+                contributions: cycle.contributions.map((row) =>
+                  zeroPending.some((zero) => zero.id === row.id)
+                    ? { ...row, reviewed: true }
+                    : row,
+                ),
+              })
+            }
+          >
+            Confirm {zeroPending.length} zero rows reviewed
+          </button>
+        </details>
+      )}
       <div className="rewards-section-title">
         <p>
           {visible.length} scoring rows ·{" "}
@@ -359,7 +418,7 @@ export default function RewardLevelReview({
         </p>
       )}
       <div className="rewards-table-wrap rewards-scoring-scroll">
-        <table className="rewards-scoring-table">
+        <table className="rewards-scoring-table scoring-compact">
           <thead>
             <tr>
               <th>Member</th>
@@ -368,7 +427,8 @@ export default function RewardLevelReview({
               <th>GRAPE</th>
               <th>USDC</th>
               {track === "performance" && <th>SOL</th>}
-              <th>Work notes & review</th>
+              <th>Notes</th>
+              <th>Reviewed</th>
               <th>Remove</th>
             </tr>
           </thead>
@@ -407,6 +467,7 @@ export default function RewardLevelReview({
                     <select
                       disabled={!editing}
                       aria-label={`${label} task assignment`}
+                      title={cat.id}
                       value={row.category}
                       onChange={(e) =>
                         edit(row.id, { category: e.target.value })
@@ -418,7 +479,6 @@ export default function RewardLevelReview({
                         </option>
                       ))}
                     </select>
-                    <small>{cat.id}</small>
                   </td>
                   <td>
                     <select
@@ -453,30 +513,46 @@ export default function RewardLevelReview({
                       </small>
                     )}
                   </td>
-                  <td>{editing ? format(amount.grape) : "—"}</td>
-                  <td>{editing ? format(amount.usdc) : "—"}</td>
+                  <td className="scoring-numeric">
+                    {editing ? format(amount.grape) : "—"}
+                  </td>
+                  <td className="scoring-numeric">
+                    {editing ? format(amount.usdc) : "—"}
+                  </td>
                   {track === "performance" && (
-                    <td>{editing ? format(amount.sol) : "—"}</td>
+                    <td className="scoring-numeric">
+                      {editing ? format(amount.sol) : "—"}
+                    </td>
                   )}
                   <td>
-                    <textarea
-                      rows={2}
-                      aria-label={`${label} ${cat.name} work notes`}
-                      placeholder="Optional: describe work delivered or record the DAO call discussion"
-                      value={row.evidence}
-                      onChange={(e) =>
-                        edit(row.id, { evidence: e.target.value })
-                      }
-                    />
+                    <details className="scoring-row-notes">
+                      <summary>
+                        {row.evidence ? "Edit notes" : "Add notes"}
+                      </summary>
+                      <textarea
+                        rows={3}
+                        aria-label={`${label} ${cat.name} work notes`}
+                        placeholder="Optional work notes"
+                        value={row.evidence}
+                        onChange={(event) =>
+                          edit(row.id, { evidence: event.target.value })
+                        }
+                      />
+                    </details>
+                  </td>
+                  <td>
                     <label className="rewards-check">
                       <input
                         type="checkbox"
+                        aria-label={`Review ${label} ${cat.name}`}
                         checked={row.reviewed}
                         onChange={(e) =>
                           edit(row.id, { reviewed: e.target.checked })
                         }
                       />{" "}
-                      {row.reviewed ? "Reviewed" : "Needs DAO review"}
+                      <span className="sr-only">
+                        {row.reviewed ? "Reviewed" : "Needs DAO review"}
+                      </span>
                     </label>
                   </td>
                   <td>
@@ -505,8 +581,9 @@ export default function RewardLevelReview({
       </div>
       {!visible.length && (
         <p className="rewards-empty">
-          No tasks are assigned in this view. Select a loaded member and task
-          above, then choose Add scoring row to set their level.
+          {filtered.length
+            ? "All matching rows have zero awards. Enable Show zero awards to view or adjust them."
+            : "No tasks match these filters. Choose another member or task, or add a scoring row."}
         </p>
       )}
       <details className="rewards-task-guidance">

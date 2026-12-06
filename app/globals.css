@@ -3523,3 +3523,26 @@ select.form-input,
 .draft-setup .rewards-issues { margin: 0; font-size: 13px; }
 .draft-prepare-footnote { text-align: center; color: var(--muted); font-size: 12px; margin: 0; }
 @media (max-width: 760px) { .draft-setup-grid { grid-template-columns: 1fr; } .draft-setup-header { flex-direction: column; align-items: start; } .draft-setup-card { padding: 16px; } }
+
+.scoring-view-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 18px; margin: 14px 0; font-size: 12px; color: var(--muted); }
+.scoring-view-toolbar .rewards-check { margin: 0; white-space: nowrap; }
+.scoring-zero-review { margin: 10px 0; border: 1px solid #e6ca8233; border-radius: 8px; padding: 10px 12px; font-size: 12px; }
+.scoring-zero-review summary { cursor: pointer; color: #e6ca82; }
+.scoring-zero-review p { line-height: 1.6; color: var(--muted); max-width: 760px; }
+.dao-rewards .scoring-compact { min-width: 1000px; font-size: 12px; border-collapse: collapse; }
+.dao-rewards .scoring-compact th, .dao-rewards .scoring-compact td { padding: 6px 8px; border-right: 1px solid var(--line); vertical-align: middle; }
+.dao-rewards .scoring-compact th { font-size: 11px; height: 34px; }
+.dao-rewards .scoring-compact td:nth-child(1) { min-width: 145px; }
+.dao-rewards .scoring-compact td:nth-child(2) { min-width: 220px; }
+.dao-rewards .scoring-compact td:nth-child(3) { min-width: 135px; }
+.dao-rewards .scoring-compact td:nth-last-child(2) { min-width: 65px; width: 65px; text-align: center; }
+.dao-rewards .scoring-compact td:last-child { min-width: 44px; width: 44px; }
+.dao-rewards .scoring-compact select { min-height: 30px; height: 32px; border-radius: 4px; padding: 4px 24px 4px 7px; font-size: 12px; width: 100%; margin: 0; }
+.dao-rewards .scoring-compact .rewards-check { display: inline-flex; margin: 0; align-items: center; gap: 0; }
+.dao-rewards .scoring-compact input[type="checkbox"] { width: 16px; height: 16px; margin: 0; min-height: 0; }
+.dao-rewards .scoring-compact .icon-button { min-width: 28px; min-height: 28px; width: 28px; height: 28px; }
+.dao-rewards .scoring-compact small { margin-top: 3px; font-size: 10px; }
+.scoring-row-notes { min-width: 100px; }
+.scoring-row-notes summary { cursor: pointer; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.dao-rewards .scoring-compact .scoring-row-notes textarea { min-width: 230px; margin-top: 7px; font-size: 12px; min-height: 75px; }
+.dao-rewards .scoring-compact .scoring-numeric { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -148,3 +148,18 @@ test("GRIPv2 edits match anonymous December sheet outputs across the imported sc
     ),
   );
 });
+
+test("zero-award worksheet filtering uses export precision and preserves positive levels in source-payout mode", async () => {
+  const { scoringRowHasAward } = await import("../lib/reward-scoring");
+  assert.equal(scoringRowHasAward(0, { grape: 0, usdc: 0, sol: 0 }), false);
+  assert.equal(
+    scoringRowHasAward(100, { grape: 0.0000001, usdc: 0, sol: 0 }),
+    false,
+  );
+  assert.equal(
+    scoringRowHasAward(33, { grape: 0, usdc: 0, sol: 0.000000001 }),
+    true,
+  );
+  assert.equal(scoringRowHasAward(66, undefined, false), true);
+  assert.equal(scoringRowHasAward(0, undefined, false), false);
+});
