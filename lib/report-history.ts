@@ -26,6 +26,7 @@ export type ReportOptions = {
   burnMode?: "history" | "budget" | "legacy";
   legacyHistory?: LegacyHistory;
   monthlyBudgetUsd?: number | null;
+  monthlyBudgetBasis?: string;
   includeStakedSol?: boolean;
 };
 export function makeCapture(
@@ -261,9 +262,7 @@ export function reportAnalytics(
       scopeKey(c) === scopeKey(current) &&
       basisKey(c) === basisKey(current),
   }));
-  const currentMetrics = current
-    ? captureMetrics(current)
-    : null;
+  const currentMetrics = current ? captureMetrics(current) : null;
   const comparable = matches
     .map((c) => captureMetrics(c))
     .filter((m) => m.complete);
@@ -379,6 +378,7 @@ export function reportAnalytics(
   const runway = (reserve: number | null, burn: number | null) =>
     reserve === null || burn === null || burn <= 0 ? null : reserve / burn;
   return {
+    monthlyBudgetBasis: options.monthlyBudgetBasis ?? null,
     legacy,
     legacyMonths,
     legacyDrawdown,

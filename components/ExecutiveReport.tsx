@@ -16,6 +16,11 @@ import {
   saveBrowserCapture,
 } from "@/lib/report-history";
 import { parseLegacyHistory, type LegacyHistory } from "@/lib/legacy-history";
+import { parseCycle } from "@/lib/rewards";
+import {
+  monthlyRewardSpending,
+  plannedMonthlySpend,
+} from "@/lib/reward-spending";
 import { useDialogFocus } from "@/lib/useDialogFocus";
 export default function ExecutiveReport({
   accounts,
@@ -33,10 +38,16 @@ export default function ExecutiveReport({
   const [loading, setLoading] = useState(false);
   const [loadedHtml, setLoadedHtml] = useState("");
   const [history, setHistory] = useState<Capture[]>([]);
-  const [burnMode, setBurnMode] = useState<"history" | "budget" | "legacy">(
-    "legacy",
-  );
+  const [burnMode, setBurnMode] = useState<
+    "history" | "budget" | "legacy" | "rewards"
+  >("rewards");
   const [budget, setBudget] = useState("");
+  const [rewardUsdc, setRewardUsdc] = useState("");
+  const [rewardSol, setRewardSol] = useState("");
+  const [recurring, setRecurring] = useState("1000");
+  const [rewardBasis, setRewardBasis] = useState(
+    "No reward draft loaded. Enter monthly reward payments below.",
+  );
   const [includeAppendix, setIncludeAppendix] = useState(false);
   const [legacyHistory, setLegacyHistory] = useState<LegacyHistory | null>(
     null,
@@ -65,6 +76,24 @@ export default function ExecutiveReport({
       ),
     [base],
   );
+  const quote = (mint: string) =>
+    Object.values(frozenReadings)
+      .flatMap((reading) => reading.holdings)
+      .find(
+        (holding) =>
+          holding.mint === mint && holding.usd !== null && holding.usd > 0,
+      )?.usd ?? null;
+  const planned =
+    rewardUsdc.trim() && rewardSol.trim() && recurring.trim()
+      ? plannedMonthlySpend(
+          Number(rewardUsdc),
+          Number(rewardSol),
+          Number(recurring),
+          quote("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"),
+          quote("So11111111111111111111111111111111111111112"),
+        )
+      : null;
+  const spendingBasis = `Planned monthly rewards: ${rewardUsdc || "not entered"} USDC and ${rewardSol || "not entered"} SOL, plus ${recurring || "not entered"} USDC recurring payments. ${rewardBasis} Merit is averaged over its configured month count; GRAPE governance-power grants are excluded from cash spending. Amounts are editable assumptions, not confirmed executed payments. This model does not require historical captures. Other expenses and transaction costs are not automatically included.`;
   const report = useMemo(
     () =>
       base
@@ -75,9 +104,16 @@ export default function ExecutiveReport({
             {
               history,
               includeAppendix,
-              burnMode,
+              burnMode: burnMode === "rewards" ? "budget" : burnMode,
+              monthlyBudgetBasis:
+                burnMode === "rewards" ? spendingBasis : undefined,
               legacyHistory: legacyHistory ?? undefined,
-              monthlyBudgetUsd: budget.trim() ? Number(budget) : null,
+              monthlyBudgetUsd:
+                burnMode === "rewards"
+                  ? planned
+                  : budget.trim()
+                    ? Number(budget)
+                    : null,
             },
           )
         : null,
@@ -90,6 +126,8 @@ export default function ExecutiveReport({
       budget,
       includeAppendix,
       legacyHistory,
+      planned,
+      spendingBasis,
     ],
   );
   const html = useMemo(
@@ -102,6 +140,30 @@ export default function ExecutiveReport({
     setError("");
     setStatus("");
     const frozen = buildExecutiveReport(accounts, readings);
+    try {
+      const raw = localStorage.getItem("grape-treasury-ops:rewards:v1");
+      if (raw) {
+        const source = monthlyRewardSpending(parseCycle(JSON.parse(raw)));
+        setRewardUsdc(String(source.usdc));
+        setRewardSol(String(source.sol));
+        setRewardBasis(
+          `Starting reward inputs from local cycle ${source.period || "without a period"}${source.reviewed ? " (reviewed)" : " (unreviewed draft)"}. Performance is assumed to recur monthly; confirm that assumption.`,
+        );
+      } else {
+        setRewardUsdc("");
+        setRewardSol("");
+        setRewardBasis(
+          "No reward draft loaded. Enter monthly reward payments below.",
+        );
+      }
+    } catch {
+      setRewardUsdc("");
+      setRewardSol("");
+      setRewardBasis(
+        "The local reward draft could not be read. Enter monthly reward payments below.",
+      );
+    }
+
     try {
       const raw = localStorage.getItem(HISTORY_KEY);
       setHistory(
@@ -282,10 +344,14 @@ export default function ExecutiveReport({
                     value={burnMode}
                     onChange={(e) =>
                       setBurnMode(
-                        e.target.value as "history" | "budget" | "legacy",
+                        e.target.value as
+                          "history" | "budget" | "legacy" | "rewards",
                       )
                     }
                   >
+                    <option value="rewards">
+                      Rewards + recurring payments (planned)
+                    </option>
                     <option value="legacy">
                       Original reported USDC drawdown (approx.)
                     </option>
@@ -295,6 +361,42 @@ export default function ExecutiveReport({
                     <option value="budget">Monthly budget scenario</option>
                   </select>
                 </label>
+                {burnMode === "rewards" && (
+                  <>
+                    <label>
+                      Monthly rewards · USDC
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={rewardUsdc}
+                        onChange={(event) => setRewardUsdc(event.target.value)}
+                        placeholder="Enter reward payments"
+                      />
+                    </label>
+                    <label>
+                      Monthly rewards · SOL
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={rewardSol}
+                        onChange={(event) => setRewardSol(event.target.value)}
+                        placeholder="Enter 0 if none"
+                      />
+                    </label>
+                    <label>
+                      Recurring payments · USDC / month
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={recurring}
+                        onChange={(event) => setRecurring(event.target.value)}
+                      />
+                    </label>
+                  </>
+                )}
                 {burnMode === "budget" && (
                   <label>
                     Monthly net spend (USD)
@@ -319,6 +421,24 @@ export default function ExecutiveReport({
                   Include detailed account and history appendix
                 </label>
               </div>
+              {burnMode === "rewards" && (
+                <p className="muted">
+                  {spendingBasis}{" "}
+                  {planned === null
+                    ? "Enter valid amounts and load current USDC/SOL quotes to calculate this scenario."
+                    : `Estimated monthly spending: ${planned.toLocaleString("en-US", { style: "currency", currency: "USD" })}.`}
+                </p>
+              )}
+              {burnMode === "rewards" &&
+                report &&
+                report.readCount < report.rows.length && (
+                  <p className="error-text">
+                    Runway also needs complete reserve coverage.{" "}
+                    {report.rows.length - report.readCount} account(s) are
+                    unread; retry them or remove confirmed closed accounts from
+                    the watchlist.
+                  </p>
+                )}
               <p>
                 Snapshots are saved locally after balance loads and refreshes.
                 Import Treasury OPS capture JSON for older history.
