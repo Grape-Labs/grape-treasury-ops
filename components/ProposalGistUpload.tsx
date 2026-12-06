@@ -4,7 +4,7 @@ import { Github, Copy, ExternalLink, Upload } from "lucide-react";
 import PersonalGistPicker from "./PersonalGistPicker";
 import type { PersonalGistGuide } from "@/lib/github-gists";
 import type { RewardCycle } from "@/lib/rewards";
-import type { RewardTemplate } from "@/lib/reward-proposals";
+import {streamProposalIssues,type RewardTemplate} from "@/lib/reward-proposals";
 export default function ProposalGistUpload({
   cycle,
   program,
@@ -12,14 +12,17 @@ export default function ProposalGistUpload({
   ready,
   onGuide,
   onPublished,
+  onReview,
 }: {
   cycle: RewardCycle;
   program: RewardTemplate;
   text: string;
   ready: boolean;
+  onReview?:()=>void;
   onGuide: (guide: PersonalGistGuide | null) => void;
   onPublished: (document: { url: string; text: string }) => void;
 }) {
+  const reviewIssues=streamProposalIssues(cycle,program);
   const [account, setAccount] = useState<{
     configured: boolean;
     login: string | null;
@@ -191,7 +194,10 @@ export default function ProposalGistUpload({
         body: JSON.stringify({ cycle, program, public: isPublic }),
       });
       const data = await response.json();
-      if (!response.ok) throw Error(data.error ?? "Gist upload failed.");
+      if (!response.ok) {
+        const details = Array.isArray(data.issues) ? data.issues.join(" ") : "";
+        throw Error(details || data.error || "Gist upload failed.");
+      }
       setPublished({ url: data.url, text });
       onPublished({ url: data.url, text });
       setMessage(
@@ -258,8 +264,7 @@ export default function ProposalGistUpload({
               onChange={(event) => setDisclosureAccepted(event.target.checked)}
             />
             I understand this Gist is unencrypted and exposes the proposal’s
-            member names, wallet addresses and amounts to anyone who can access
-            it.
+            recipient wallet addresses, amounts and any text I choose to publish to anyone who can access it. Private worksheet identities and review notes are not included in the generated proposal.
           </label>
           <div className="rewards-actions">
             <button
@@ -270,6 +275,8 @@ export default function ProposalGistUpload({
                 !disclosureAccepted ||
                 published?.text === text
               }
+              aria-describedby={!ready?`gist-review-blockers-${program}`:undefined}
+              title={!ready?reviewIssues.join(" "):!disclosureAccepted?"Confirm the publication checkbox first.":published?.text===text?"This text is already uploaded.":undefined}
               onClick={() => void upload()}
             >
               <Upload size={16} />
@@ -284,8 +291,18 @@ export default function ProposalGistUpload({
             </button>
           </div>
           {!ready && (
-            <p>Complete the proposal review below to enable upload.</p>
+            <div className="rewards-issues" id={`gist-review-blockers-${program}`} role="status">
+              <strong>GitHub is connected. Finish proposal review to upload.</strong>
+              <ul>{reviewIssues.length?reviewIssues.map(issue=><li key={issue}>{issue}</li>):<li>Complete the selected proposal’s review.</li>}</ul>
+              <div className="rewards-actions">
+                {onReview&&<button className="button" onClick={onReview}>Review contribution scores</button>}
+                <a className="button" href="#reward-policy-confirmation">Confirm budgets & policy ↑</a>
+                <a className="text-button" href={`#reward-proposal-document-${program}`}>Review proposal text ↑</a>
+              </div>
+            </div>
           )}
+          {ready&&!disclosureAccepted&&<p role="status">Confirm the publication checkbox above to enable upload.</p>}
+          {published?.text===text&&<p role="status">This exact proposal text has already been uploaded. Use its published link below, or edit the proposal to upload a new version.</p>}
           <PersonalGistPicker
             key={account.login}
             onUse={onGuide}

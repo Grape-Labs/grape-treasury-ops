@@ -293,6 +293,7 @@ export default function RewardBatchTransfers({
             program={templateKey}
             text={proposalText}
             ready={!templateIssues.length}
+            onReview={()=>onStep("review")}
             onPublished={(document) =>
               setPublishedDocuments((current) => ({
                 ...current,
