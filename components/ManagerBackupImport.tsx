@@ -4,6 +4,11 @@ import {
   managerPeriods,
   importManagerPeriod,
 } from "@/lib/grape-manager-import";
+import {
+  currentRewardMonth,
+  rewardMonthLabel,
+  startRewardMonth,
+} from "@/lib/reward-period";
 import type { RewardCycle } from "@/lib/rewards";
 export default function ManagerBackupImport({
   input,
@@ -16,8 +21,13 @@ export default function ManagerBackupImport({
 }) {
   const periods = useMemo(() => managerPeriods(input), [input]);
   const [selected, setSelected] = useState(
-    periods.find((p) => p.active)?.id ?? periods[0].id,
+    periods.find((p) => p.name === rewardMonthLabel(currentRewardMonth()))
+      ?.id ??
+      periods.find((p) => p.active)?.id ??
+      periods[0].id,
   );
+  const [mode, setMode] = useState<"new" | "restore">("new");
+  const [month, setMonth] = useState(() => currentRewardMonth());
   const [resolve, setResolve] = useState(false),
     [accepted, setAccepted] = useState(false);
   const preview = useMemo(() => {
@@ -43,7 +53,7 @@ export default function ManagerBackupImport({
         uploaded.
       </p>
       <label>
-        Reward period
+        Saved period to load
         <select
           value={selected}
           onChange={(event) => {
@@ -59,6 +69,52 @@ export default function ManagerBackupImport({
           ))}
         </select>
       </label>
+      <div className="panel rewards-panel">
+        <h3>Import → review rewards → prepare Gist & proposal</h3>
+        <label className="rewards-check">
+          <input
+            type="radio"
+            name="manager-import-mode"
+            checked={mode === "new"}
+            onChange={() => {
+              setMode("new");
+              setAccepted(false);
+            }}
+          />
+          Start {rewardMonthLabel(currentRewardMonth())} from these saved
+          worksheets (recommended)
+        </label>
+        {mode === "new" && (
+          <label>
+            Reward month
+            <input
+              type="month"
+              value={month}
+              onChange={(event) => {
+                setMonth(event.target.value);
+                setAccepted(false);
+              }}
+            />
+          </label>
+        )}
+        <label className="rewards-check">
+          <input
+            type="radio"
+            name="manager-import-mode"
+            checked={mode === "restore"}
+            onChange={() => {
+              setMode("restore");
+              setAccepted(false);
+            }}
+          />
+          Keep the saved reward period
+        </label>
+        <p>
+          {mode === "new"
+            ? "Members, tasks, budgets and levels carry forward as starting values with live recalculation. Review them for the new month. Proposal edits, published document links and call records are not carried forward. Merit uses the selected month’s quarter; confirm that quarter and its duration before proposing."
+            : "The saved period stays unchanged. Imported scores still need review before a new proposal."}
+        </p>
+      </div>
       <details>
         <summary>Duplicate-row conversion</summary>
         <label className="rewards-check">
@@ -161,10 +217,19 @@ export default function ManagerBackupImport({
           <div className="rewards-actions">
             <button
               className="button primary"
-              disabled={!accepted}
-              onClick={() => onApply(preview.cycle!)}
+              disabled={
+                !accepted ||
+                (mode === "new" && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
+              }
+              onClick={() =>
+                onApply(
+                  mode === "new"
+                    ? startRewardMonth(preview.cycle!, month)
+                    : preview.cycle!,
+                )
+              }
             >
-              Back up current draft & import both worksheets
+              Import both worksheets & review rewards
             </button>
             <button className="button" onClick={onCancel}>
               Cancel

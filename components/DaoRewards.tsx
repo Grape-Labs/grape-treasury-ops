@@ -4,6 +4,7 @@ import {
   proposalAllocation,
   proposalPeriod,
   streamProposalIssues,
+  streamProposalTitle,
 } from "@/lib/reward-proposals";
 import { useEffect, useRef, useState } from "react";
 import { Plus, Download, Upload, Users, Trash2 } from "lucide-react";
@@ -19,6 +20,11 @@ import {
 } from "@/lib/rewards";
 import { rewardRuleDescription } from "@/lib/reward-scoring";
 import { migrateImportedEvidence } from "@/lib/reward-evidence";
+import {
+  currentRewardMonth,
+  rewardMonthLabel,
+  startRewardMonth,
+} from "@/lib/reward-period";
 import ManagerBackupImport from "./ManagerBackupImport";
 import {
   isGrapeManagerBackup,
@@ -181,6 +187,7 @@ export default function DaoRewards({
       }
       const next = parseCycle(raw);
       update(next);
+      setStep("review");
 
       setMessage("Backup imported. Review policy before creating a proposal.");
     } catch (e) {
@@ -203,7 +210,7 @@ export default function DaoRewards({
           proposalGistGuides: cycle.proposalGistGuides,
         });
 
-        setStep(step === "review" ? "review" : "call");
+        setStep("review");
         setMessage(
           `${next.members.length} members imported with their names and available wallets. Review them below; no manual re-entry is needed.`,
         );
@@ -567,11 +574,77 @@ export default function DaoRewards({
       {step === "review" && (
         <>
           {!cycle.members.length && sheetImporter}
+          <section className="panel rewards-panel">
+            <h2>
+              Review rewards for{" "}
+              {cycle.proposalPeriods?.performance ||
+                cycle.period ||
+                "this period"}
+            </h2>
+            <p>
+              Your imported members, tasks, budgets and levels are ready to use.
+              Review the Performance and Merit worksheets, check budgets, then
+              prepare the Gist and proposal.
+            </p>
+            {(cycle.proposalPeriods?.performance || cycle.period) !==
+              rewardMonthLabel(currentRewardMonth()) && (
+              <div className="rewards-actions">
+                <span>
+                  Current month: {rewardMonthLabel(currentRewardMonth())}. Keep
+                  the saved period when reviewing historical rewards.
+                </span>
+                <button
+                  className="button"
+                  onClick={() => {
+                    download(
+                      "grape-rewards-before-new-month.json",
+                      JSON.stringify(cycle, null, 2),
+                    );
+                    update(startRewardMonth(cycle, currentRewardMonth()));
+                  }}
+                >
+                  Start current month from this data
+                </button>
+              </div>
+            )}
+            <label>
+              Proposal to prepare
+              <select
+                value={cycle.proposalProgram ?? "grip"}
+                onChange={(event) =>
+                  patch({
+                    proposalProgram: event.target
+                      .value as keyof typeof REWARD_TEMPLATES,
+                  })
+                }
+              >
+                {Object.entries(REWARD_TEMPLATES).map(([key, template]) => (
+                  <option key={key} value={key}>
+                    {template.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p>
+              Proposal title:{" "}
+              <strong>
+                {streamProposalTitle(cycle, cycle.proposalProgram ?? "grip")}
+              </strong>
+            </p>
+          </section>
           <RewardLevelReview
             cycle={cycle}
             onChange={update}
             onManageMembers={() => setStep("call")}
           />
+          <div className="rewards-draft-prepare-row">
+            <button
+              className="button primary"
+              onClick={() => setStep("policy")}
+            >
+              Continue to budget review
+            </button>
+          </div>
         </>
       )}
       {step === "policy" && (
@@ -831,6 +904,14 @@ export default function DaoRewards({
               </div>
             </div>
           </details>
+          <div className="rewards-draft-prepare-row">
+            <button
+              className="button primary"
+              onClick={() => setStep("proposal")}
+            >
+              Review allocation & prepare Gist / proposal
+            </button>
+          </div>
         </>
       )}
       {step === "proposal" && (
