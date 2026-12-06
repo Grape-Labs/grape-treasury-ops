@@ -167,7 +167,7 @@ test("period and note edits retain snapshot amounts, while extra cap edits inval
   assert.match(streamProposal(c, "guba"), /DRAFT/);
 });
 
-test("published assessments use current levels without spreadsheet provenance or stale source scores", () => {
+test("public proposals omit private assessments while retaining governance references", () => {
   const c = fixture();
   const row = c.contributions[0];
   row.level = 33;
@@ -182,17 +182,18 @@ test("published assessments use current levels without spreadsheet provenance or
     assert.ok(text.includes(REWARD_TEMPLATES[key].precedent));
   }
   const text = streamProposal(c, "grip");
-  assert.match(text, /33% — reviewed/);
-  assert.match(text, /Delivered proposal draft; reviewed during the DAO call/);
+  assert.ok(!text.includes("Contribution assessments"));
+  assert.ok(!text.includes("Delivered proposal draft"));
+  assert.ok(!text.includes("Member:"));
   assert.equal(row.evidence, original); // Private audit history is unchanged.
 });
-test("explicit work evidence links are preserved rather than treated as import provenance", () => {
+test("work evidence stays private even when it contains an explicit work link", () => {
   const c = fixture();
   c.contributions[0].evidence =
     "DAO call notes and completed work: https://example.com/work";
-  assert.match(streamProposal(c, "grip"), /https:\/\/example.com\/work/);
+  assert.ok(!streamProposal(c, "grip").includes("https://example.com/work"));
   c.contributions[0].evidence = `${c.sheetImport!.source} — supporting work reviewed by the DAO`;
-  assert.ok(streamProposal(c, "grip").includes(c.contributions[0].evidence));
+  assert.ok(!streamProposal(c, "grip").includes(c.contributions[0].evidence));
 });
 
 test("legacy editable drafts migrate sheet citations out of native work notes without altering payouts or review", async () => {
@@ -325,9 +326,35 @@ test("Performance proposals are not blocked by unreviewed Merit, while draft amo
   assert.equal(proposalAllocation(c, "guba").recipients.length, 1);
 });
 
-test("public proposal exports omit guide-source text references including saved edits",()=>{
- const c=fixture();
- assert.ok(!streamProposal(c,"guba").includes("Selected guide source text:"));
- c.proposalTextEdits={guba:{text:"Custom proposal\n- Selected guide source text: https://gist.github.com/example/old\nKeep this decision.",basis:"existing"}};
- const text=streamProposal(c,"guba");assert.equal(text,"Custom proposal\nKeep this decision.");
+test("public proposal exports omit guide-source text references including saved edits", () => {
+  const c = fixture();
+  assert.ok(!streamProposal(c, "guba").includes("Selected guide source text:"));
+  c.proposalTextEdits = {
+    guba: {
+      text: "Custom proposal\n- Selected guide source text: https://gist.github.com/example/old\nKeep this decision.",
+      basis: "existing",
+    },
+  };
+  const text = streamProposal(c, "guba");
+  assert.equal(text, "Custom proposal\nKeep this decision.");
+});
+
+test("legacy edited assessments and call attendance are removed from every program without changing private data", () => {
+  const c = fixture();
+  c.members[0].name = "Private Discord Identity";
+  for (const key of Object.keys(
+    REWARD_TEMPLATES,
+  ) as (keyof typeof REWARD_TEMPLATES)[]) {
+    const generated = streamProposal(c, key);
+    assert.ok(!generated.includes("Private Discord Identity"));
+    assert.ok(generated.includes(wallet));
+    const original = `# Edited proposal\nKeep my context.\n## Contribution assessments\n- Private Discord Identity: task — 66% — pending.\n## DAO calls\nAttendees: Private Discord Identity\n## Vote options\nApprove the wallet amounts.\n`;
+    c.proposalTextEdits = { [key]: { text: original, basis: "saved" } };
+    const text = streamProposal(c, key);
+    assert.ok(!text.includes("Private Discord Identity"));
+    assert.ok(text.includes("Keep my context."));
+    assert.ok(text.includes("## Vote options"));
+    assert.equal(c.proposalTextEdits[key]!.text, original);
+  }
+  assert.equal(c.members[0].name, "Private Discord Identity");
 });

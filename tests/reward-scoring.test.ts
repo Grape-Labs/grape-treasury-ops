@@ -82,7 +82,7 @@ test("scoring edits validate member/task/level, preserve source scores and allow
     true,
   );
 });
-test("task guidance is descriptive metadata; it appears with proposal evidence without altering source payouts", () => {
+test("task guidance remains private descriptive metadata without altering source payouts", () => {
   const c = fixture();
   c.sheetImport = {
     source: "source.xlsx",
@@ -103,7 +103,11 @@ test("task guidance is descriptive metadata; it appears with proposal evidence w
     66: "Delivered the agreed recap; final documentation remains.",
   };
   assert.ok(importedSnapshotActive(c));
-  assert.match(streamProposal(c, "grip"), /Delivered the agreed recap/);
+  assert.ok(!streamProposal(c, "grip").includes("Delivered the agreed recap"));
+  assert.equal(
+    c.categories[0].levelGuidance[66],
+    "Delivered the agreed recap; final documentation remains.",
+  );
   assert.doesNotThrow(() => parseCycle(JSON.parse(JSON.stringify(c))));
 });
 test("GRIPv2 keeps whole-unit GRAPE rounding and distinct sole-contributor denominators", () => {

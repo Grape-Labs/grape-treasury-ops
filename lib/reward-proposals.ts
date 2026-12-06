@@ -1,4 +1,3 @@
-import { proposalEvidence } from "./reward-evidence";
 import {
   calculateRewards,
   proposalIssues,
@@ -299,18 +298,6 @@ export function generatedStreamProposal(
     ),
     `Total proposed distribution: ${describe(total)}.`,
     "",
-    "## Contribution assessments",
-    ...c.contributions
-      .filter(
-        (row) =>
-          c.categories.find((cat) => cat.id === row.category)?.track ===
-          t.track,
-      )
-      .map(
-        (row) =>
-          `- ${clean(c.members.find((m) => m.id === row.member)?.name ?? "Unknown")}: ${clean(c.categories.find((cat) => cat.id === row.category)?.name ?? "Unknown")} — ${row.level}% — ${row.reviewed ? "reviewed" : "pending"}. ${clean(proposalEvidence(c, row))}${c.categories.find((cat) => cat.id === row.category)?.levelGuidance?.[row.level as 0 | 33 | 66 | 100] ? " Task criteria: " + clean(c.categories.find((cat) => cat.id === row.category)!.levelGuidance![row.level as 0 | 33 | 66 | 100]!) : ""}`,
-      ),
-    "",
     "## Vote options",
     `**Approve (YES):** Authorize the ${t.label} distributions for ${clean(proposalPeriod(c, key))} to the wallets and amounts listed in this proposal.`,
     "**Reject (NO):** Do not authorize these distributions.",
@@ -348,8 +335,32 @@ export function proposalTextIsStale(
   const edit = c.proposalTextEdits?.[key];
   return !!edit && edit.basis !== proposalEditBasis(c, key);
 }
+// Legacy editable proposals may contain generated private review sections.
+// Remove those sections from publication without mutating the local worksheet.
+export function publicProposalText(text: string): string {
+  const lines = text.split("\n"),
+    output: string[] = [];
+  let privateSection = false;
+  for (const line of lines) {
+    if (
+      /^\s*##\s+(Contribution assessments|Contribution evidence|DAO calls)\s*$/i.test(
+        line,
+      )
+    ) {
+      privateSection = true;
+      continue;
+    }
+    if (/^\s*#{1,2}\s+/.test(line)) privateSection = false;
+    if (privateSection || /^\s*-\s*Selected guide source text:/i.test(line))
+      continue;
+    output.push(line);
+  }
+  return output.join("\n");
+}
 export function streamProposal(c: RewardCycle, key: RewardTemplate): string {
-  return (c.proposalTextEdits?.[key]?.text ?? generatedStreamProposal(c, key)).split("\n").filter(line=>!/^\s*-\s*Selected guide source text:/i.test(line)).join("\n");
+  return publicProposalText(
+    c.proposalTextEdits?.[key]?.text ?? generatedStreamProposal(c, key),
+  );
 }
 export function streamProposalIssues(c: RewardCycle, key: RewardTemplate) {
   const issues = streamCalculationIssues(c, key);
