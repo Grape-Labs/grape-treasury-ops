@@ -167,6 +167,12 @@ export function csvCell(value: string) {
   const safe = /^[=+@-]/.test(text.trimStart()) ? `'${text}` : text;
   return `"${safe.replaceAll('"', '""')}"`;
 }
+export class AccountNotFoundError extends Error {
+  constructor(public readonly address: string) {
+    super("No on-chain account was found at this address on Solana mainnet.");
+    this.name = "AccountNotFoundError";
+  }
+}
 export async function readAccount(
   account: Account,
   endpoint: string,
@@ -178,7 +184,7 @@ export async function readAccount(
     [account.address, { encoding: "jsonParsed", commitment: "confirmed" }],
     signal,
   );
-  if (!result.value) throw new Error("Account not found on Solana mainnet.");
+  if (!result.value) throw new AccountNotFoundError(account.address);
   const info = result.value;
   const holdings: Holding[] = [];
   const pushToken = (entry: any, address: string) => {

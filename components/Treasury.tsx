@@ -45,6 +45,7 @@ import DaoRewards from "./DaoRewards";
 import { useDialogFocus } from "@/lib/useDialogFocus";
 import { DEFAULT_ACCOUNTS, ASSETS } from "@/lib/grape-config";
 import {
+  AccountNotFoundError,
   applyAssetSafety,
   isReviewedMint,
   csvCell,
@@ -102,6 +103,9 @@ export default function Treasury() {
   const [progress, setProgress] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [accountFailures, setAccountFailures] = useState<
+    { account: Account; missing: boolean; message: string }[]
+  >([]);
   const [rpcUrl, setRpcUrl] = useState(DEFAULT_RPC);
   const [rpcDraft, setRpcDraft] = useState(DEFAULT_RPC);
   const [rememberRpc, setRememberRpc] = useState(false);
@@ -165,6 +169,7 @@ export default function Treasury() {
     controller.current?.abort();
     cacheKey.current = null;
     setReadings({});
+    setAccountFailures([]);
     setCachedBalances(false);
     async function ensureFresh() {
       if (
@@ -285,6 +290,7 @@ export default function Treasury() {
       if (cacheKey.current) localStorage.removeItem(cacheKey.current);
     } catch {}
     setError("");
+    setAccountFailures([]);
     const abort = new AbortController();
     controller.current = abort;
     const completed: Reading[] = [];
@@ -299,7 +305,15 @@ export default function Treasury() {
       } catch (e) {
         if (!abort.signal.aborted) {
           failures++;
-          setError(e instanceof Error ? e.message : "Account read failed.");
+          const account = accounts[i];
+          setAccountFailures((previous) => [
+            ...previous,
+            {
+              account,
+              missing: e instanceof AccountNotFoundError,
+              message: e instanceof Error ? e.message : "Account read failed.",
+            },
+          ]);
         }
       }
     }
@@ -672,6 +686,65 @@ export default function Treasury() {
                 <X size={16} />
               </button>
             </div>
+          )}
+          {accountFailures.length > 0 && (
+            <section
+              className="account-read-failures"
+              aria-label="Accounts needing attention"
+            >
+              <div className="account-failure-heading">
+                <AlertTriangle size={18} />
+                <strong>
+                  {accountFailures.length}{" "}
+                  {accountFailures.length === 1
+                    ? "account needs"
+                    : "accounts need"}{" "}
+                  attention
+                </strong>
+              </div>
+              {accountFailures.map((failure) => (
+                <div
+                  className="account-failure-row"
+                  key={failure.account.address}
+                >
+                  <div>
+                    <strong>{failure.account.label}</strong>
+                    <code>{failure.account.address}</code>
+                    <p>
+                      {failure.missing
+                        ? "No account was found at this address. It may be closed or not yet funded. Check the address before removing it."
+                        : failure.message}
+                    </p>
+                  </div>
+                  <div className="account-failure-actions">
+                    <a
+                      className="button"
+                      href={`https://explorer.solana.com/address/${failure.account.address}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <ExternalLink size={14} />
+                      View account
+                    </a>
+                    {failure.missing && (
+                      <button
+                        className="button"
+                        disabled={busy}
+                        onClick={() => setRemove(failure.account)}
+                      >
+                        <Trash2 size={14} />
+                        Remove from watchlist
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+              <small>
+                Unread accounts are excluded from totals. Use Refresh balances
+                to retry. A missing account does not necessarily mean the
+                address is invalid.
+              </small>
+            </section>
           )}
           {view !== "settings" && view !== "guide" && view !== "rewards" && (
             <div className="data-banner">
@@ -1523,6 +1596,9 @@ export default function Treasury() {
             aria-labelledby="remove-title"
           >
             <h2 id="remove-title">Remove {remove.label}?</h2>
+            <p>
+              <code style={{ overflowWrap: "anywhere" }}>{remove.address}</code>
+            </p>
             <p className="muted">
               This removes the account from this browser’s watchlist. Its
               on-chain assets are unaffected.
