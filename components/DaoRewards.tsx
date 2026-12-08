@@ -60,34 +60,20 @@ const WORKFLOW: {
     title: "Choose program & period",
     description:
       "Choose the rewards program and confirm its month or quarter. Import a backup here if you already have your worksheets.",
-    next: "Continue to members",
-  },
-  {
-    id: "call",
-    title: "Check members & attendance",
-    description:
-      "Your imported members are already here. Resolve missing wallets if needed. Vine supplies attendance; call notes are optional.",
     next: "Continue to reward review",
   },
   {
     id: "review",
-    title: "Review the reward worksheets",
+    title: "Review rewards & budget",
     description:
-      "Switch between Performance and Merit, adjust contribution levels and mark the rows reviewed. Imported data is ready to edit; you do not need to enter it again.",
-    next: "Continue to budgets",
-  },
-  {
-    id: "policy",
-    title: "Check budgets & caps",
-    description:
-      "Confirm the selected program’s budget, task weights and member caps. Then review its final recipient amounts.",
-    next: "Continue to proposal & Gist",
+      "Review members receiving rewards, confirm their wallets and check the budget below. Zero rewards need no review.",
+    next: "Continue to proposal",
   },
   {
     id: "proposal",
-    title: "Prepare Gist & proposal",
+    title: "Prepare proposal",
     description:
-      "Check the selected proposal’s allocation and confirm the review. Edit its text, publish the Gist, then review and sign the on-chain draft at the bottom.",
+      "Confirm the allocation, then copy the proposal and recipient batches or prepare an on-chain draft. Publishing a personal Gist is optional.",
     next: "Review proposal text",
   },
 ];
@@ -104,12 +90,12 @@ export default function DaoRewards({
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState("");
   const [managerBackup, setManagerBackup] = useState<unknown>(null);
-  const [step, setStep] = useState<RewardStep>(initialStep);
+  const [step, setStep] = useState<RewardStep>(initialStep === "policy" ? "review" : initialStep);
   const [name, setName] = useState("");
   const [wallet, setWallet] = useState("");
   const workflowPanel = useRef<HTMLElement>(null);
   function goToStep(next: RewardStep) {
-    setStep(next);
+    setStep(next === "policy" ? "review" : next);
     requestAnimationFrame(() => {
       workflowPanel.current?.scrollIntoView({
         behavior: "smooth",
@@ -118,7 +104,7 @@ export default function DaoRewards({
       workflowPanel.current?.focus({ preventScroll: true });
     });
   }
-  const stageIndex = WORKFLOW.findIndex((stage) => stage.id === step);
+  const stageIndex = WORKFLOW.findIndex((stage) => stage.id === (step === "call" ? "review" : step));
   const stage = WORKFLOW[stageIndex];
   function workflowButtons() {
     return (
@@ -352,15 +338,13 @@ export default function DaoRewards({
       <div className="rewards-toolbar">
         <div className="filter-tabs">
           {[
-            ["template", "1. Template"],
-            ["call", "2. Members & calls"],
-            ["review", "3. Set levels"],
-            ["policy", "4. Budget & rules"],
-            ["proposal", "5. Proposal & batches"],
+            ["template", "1. Setup"],
+            ["review", "2. Review rewards"],
+            ["proposal", "3. Proposal & batches"],
           ].map(([key, text]) => (
             <button
               key={key}
-              className={step === key ? "selected" : ""}
+              className={(step === "call" ? "review" : step) === key ? "selected" : ""}
               aria-current={step === key ? "step" : undefined}
               onClick={() => goToStep(key as RewardStep)}
             >
@@ -446,7 +430,7 @@ export default function DaoRewards({
                 cycle.period ||
                 "Choose a reward period"}
               {step === "review"
-                ? ` · ${cycle.contributions.filter((row) => !row.reviewed).length} rows awaiting review`
+                ? ` · ${cycle.contributions.filter((row) => !row.reviewed && result.rows.some((award) => award.id === row.id && Object.values(award.amount).some((amount) => amount > 0))).length} rows awaiting review`
                 : ""}
             </p>
           )}
@@ -527,17 +511,17 @@ export default function DaoRewards({
           )}
         </>
       )}
-      {step === "call" && (
+      {(step === "call" || step === "review") && (
         <>
           {sheetImporter}
           <div className="panel rewards-panel">
-            <h2>Members</h2>
+            <h2>Recipient wallets</h2>
             <p>
               {cycle.members.length
-                ? `${cycle.members.length} members are already loaded${cycle.sheetImport ? " from your workbook" : " in this draft"}. Review their wallets below; add people only if they are missing.`
+                ? `${cycle.members.length} members are already loaded${cycle.sheetImport ? " from your workbook" : " in this draft"}. Only members receiving rewards in this proposal are shown; zero-reward wallets need no check.`
                 : "Import your Excel workbook or Google Sheet above to load member names, wallets and contribution levels together."}
             </p>
-            {cycle.members.map((m) => (
+            {cycle.members.filter((m) => proposalReview.recipients.some((recipient) => recipient.member.id === m.id)).map((m) => (
               <div className="rewards-member" key={m.id}>
                 <strong>{m.name}</strong>
                 <input
@@ -615,6 +599,8 @@ export default function DaoRewards({
               </p>
             )}
           </div>
+          <details className="panel rewards-panel">
+            <summary>Optional: attendance & call notes</summary>
           <VineAttendance
             members={cycle.members}
             onSave={(calls) =>
@@ -723,6 +709,7 @@ export default function DaoRewards({
               contribution-review decisions.
             </p>
           )}
+          </details>
         </>
       )}
       {step === "review" && (
@@ -793,7 +780,7 @@ export default function DaoRewards({
           />
         </>
       )}
-      {step === "policy" && (
+      {step === "review" && (
         <>
           <div className="panel rewards-panel">
             <h2>{rewardProgram.label} budget</h2>

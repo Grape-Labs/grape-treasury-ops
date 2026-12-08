@@ -54,7 +54,6 @@ export default function RewardLevelReview({
   const zeroRows = filtered.filter(
     (row) => !scoringRowHasAward(row.level, awardById.get(row.id), editing),
   );
-  const zeroPending = zeroRows.filter((row) => !row.reviewed);
   const visible = showZeroAwards
     ? filtered
     : filtered.filter((row) =>
@@ -152,7 +151,7 @@ export default function RewardLevelReview({
         </p>
       )}
       <div className="rewards-member-roster" aria-label="Members to review">
-        {cycle.members.map((member) => {
+        {cycle.members.filter((member) => showZeroAwards || Object.values(result.members.find((m) => m.id === member.id)![track]).some((amount) => amount > 0)).map((member) => {
           const rows = cycle.contributions.filter(
             (row) =>
               row.member === member.id &&
@@ -174,7 +173,7 @@ export default function RewardLevelReview({
               <strong>{member.name}</strong>
               <small>
                 {rows.length} tasks ·{" "}
-                {rows.filter((row) => !row.reviewed).length} pending
+                {rows.filter((row) => !row.reviewed && Object.values(awardById.get(row.id) ?? {}).some((amount) => amount > 0)).length} pending
               </small>
               <span>
                 {format(amounts.grape)} GRAPE · {format(amounts.usdc)} USDC
@@ -345,34 +344,7 @@ export default function RewardLevelReview({
           {!showZeroAwards ? ` · ${zeroRows.length} zero rows hidden` : ""}
         </span>
       </div>
-      {!showZeroAwards && zeroPending.length > 0 && (
-        <details className="scoring-zero-review">
-          <summary>
-            {zeroPending.length} hidden zero rows still need review
-          </summary>
-          <p>
-            Hidden rows stay in calculations. Showing or hiding them does not
-            approve them. Show zero awards to inspect them, or explicitly
-            confirm that these rows should receive no task award.
-          </p>
-          <button
-            className="button"
-            onClick={() =>
-              save({
-                ...cycle,
-                policyConfirmed: false,
-                contributions: cycle.contributions.map((row) =>
-                  zeroPending.some((zero) => zero.id === row.id)
-                    ? { ...row, reviewed: true }
-                    : row,
-                ),
-              })
-            }
-          >
-            Confirm {zeroPending.length} zero rows reviewed
-          </button>
-        </details>
-      )}
+      <p className="muted">Zero rewards do not need review. Show them only if you want to change a level.</p>
       <div className="rewards-section-title">
         <p>
           {visible.length} scoring rows ·{" "}

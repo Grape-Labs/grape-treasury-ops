@@ -240,18 +240,21 @@ export function proposalIssues(
     : c.contributions;
   if (!contributions.length && !(scope && importedSnapshotActive(c)))
     issues.push("Add contributions to review.");
-  const pending = contributions.filter((row) => !row.reviewed).length;
+  const result = calculateRewards(c);
+  const selectedTokens = scope?.tokens ?? tokens;
+  const rewarded = result.members.filter((m) =>
+    selectedTokens.some((t) => Number((scope ? m[scope.track] : m.total)[t].toFixed(t === "sol" ? 9 : 6)) > 0),
+  );
+  const pending = contributions.filter((row) =>
+    !row.reviewed && rewarded.some((member) => member.id === row.member) &&
+    result.rows.some((award) => award.id === row.id && selectedTokens.some((token) => award.amount[token] > 0)),
+  ).length;
   if (pending)
     issues.push(
       scope
         ? `Review ${pending} ${scope.track === "performance" ? "Performance" : "Merit"} contribution${pending === 1 ? "" : "s"} for this proposal.`
         : "Review every contribution in this reward cycle.",
     );
-  const result = calculateRewards(c);
-  const selectedTokens = scope?.tokens ?? tokens;
-  const rewarded = result.members.filter((m) =>
-    selectedTokens.some((t) => (scope ? m[scope.track] : m.total)[t] > 0),
-  );
   if (
     !result.members.some((m) =>
       tokens.some((t) => (scope ? m[scope.track] : m.total)[t] > 0),

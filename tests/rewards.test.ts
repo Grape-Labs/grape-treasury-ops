@@ -156,3 +156,22 @@ test("matches anonymous October GRIPv3 workbook task outputs for both tracks", a
     });
   }
 });
+
+test("zero rewards require neither wallet checks nor contribution review", () => {
+  const c = fixture("performance", [100, 0]);
+  c.contributions[1].reviewed = false;
+  assert.deepEqual(proposalIssues(c), []);
+  c.contributions[0].reviewed = false;
+  assert.ok(proposalIssues(c).some((issue) => issue.includes("Review")));
+});
+
+test("wallet and review checks apply only to the selected proposal's rewards", () => {
+  const c = fixture("performance", [100, 100]);
+  c.performanceGrapeCap = 0;
+  c.contributions.forEach((row) => { row.reviewed = false; });
+  const grapeIssues = proposalIssues(c, { track: "performance", tokens: ["grape"], period: c.period });
+  assert.ok(!grapeIssues.some((issue) => issue.includes("wallet") || issue.includes("Review")));
+  const usdcIssues = proposalIssues(c, { track: "performance", tokens: ["usdc"], period: c.period });
+  assert.ok(usdcIssues.some((issue) => issue.includes("wallet")));
+  assert.ok(usdcIssues.some((issue) => issue.includes("Review")));
+});
