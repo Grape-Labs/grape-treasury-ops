@@ -7,3 +7,19 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Product experience
+
+- Keep user flows easy and clean. Show the essential task first, use short plain-language instructions, and provide one clear primary next action.
+- Avoid repeated headings, summaries, progress indicators, and navigation buttons. Reduce decisions and visible controls instead of adding explanations to a crowded screen.
+- Keep backup, recovery, archives, historical references, full-cycle reports, and advanced settings available in clearly labeled expandable sections. Open a section automatically when it contains an issue the user must resolve.
+- Preserve existing drafts, imported data, and optional capabilities when simplifying the interface.
+
+## DAO calls & rewards
+
+- Keep the main workflow to three steps: Setup → Review rewards → Proposal & batches. Attendance and call notes are optional, not required stages.
+- Require wallet validation and distinct wallets only for members with positive payable rewards in the selected proposal's track and tokens, using the same rounding as the exported recipient batches. Zero-reward wallets must not block proposal readiness or export.
+- Zero-reward contribution rows do not require review and must not block exports. Keep them available for optional inspection and level editing; do not remove them from calculations or imported data.
+- Make recipient lists, pending-review counts, readiness checks, and exports consistent about which rewards are in scope. Unrelated programs must not block the selected proposal.
+- Keep budget and allocation confirmation clear. Preserve required checks for payable rewards and wallet approval for on-chain actions. Personal Gist publication remains optional.
+- When changing eligibility or export gating, add focused regression coverage for zero rewards, positive rewards, and selected-program scope. Run the relevant tests and type checking; verify the production build for UI changes.

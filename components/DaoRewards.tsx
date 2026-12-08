@@ -4,14 +4,12 @@ import {
   proposalAllocation,
   proposalPeriod,
   streamProposalIssues,
-  streamProposalTitle,
 } from "@/lib/reward-proposals";
 import { useEffect, useRef, useState } from "react";
 import {
   Plus,
   Download,
   Upload,
-  Users,
   Trash2,
   ArrowLeft,
   ArrowRight,
@@ -28,11 +26,6 @@ import {
 } from "@/lib/rewards";
 import { rewardRuleDescription } from "@/lib/reward-scoring";
 import { migrateImportedEvidence } from "@/lib/reward-evidence";
-import {
-  currentRewardMonth,
-  rewardMonthLabel,
-  startRewardMonth,
-} from "@/lib/reward-period";
 import ManagerBackupImport from "./ManagerBackupImport";
 import {
   isGrapeManagerBackup,
@@ -115,32 +108,16 @@ export default function DaoRewards({
             onClick={() => goToStep(WORKFLOW[stageIndex - 1].id)}
           >
             <ArrowLeft size={16} />
-            Back to{" "}
-            {WORKFLOW[stageIndex - 1].id === "call"
-              ? "members"
-              : WORKFLOW[stageIndex - 1].id === "review"
-                ? "reward review"
-                : WORKFLOW[stageIndex - 1].id === "policy"
-                  ? "budgets"
-                  : "program & period"}
+            {stageIndex === 1 ? "Back to setup" : "Back to review"}
           </button>
         )}
-        <button
+        {stageIndex < WORKFLOW.length - 1 && <button
           className="button primary"
-          onClick={() => {
-            if (stageIndex < WORKFLOW.length - 1)
-              goToStep(WORKFLOW[stageIndex + 1].id);
-            else
-              document
-                .getElementById(
-                  `reward-proposal-document-${cycle.proposalProgram ?? "grip"}`,
-                )
-                ?.scrollIntoView({ behavior: "smooth", block: "start" });
-          }}
+          onClick={() => goToStep(WORKFLOW[stageIndex + 1].id)}
         >
           {stage.next}
           <ArrowRight size={16} />
-        </button>
+        </button>}
       </div>
     );
   }
@@ -317,24 +294,6 @@ export default function DaoRewards({
   if (!ready) return <p>Loading rewards draft…</p>;
   return (
     <section className="dao-rewards">
-      <div className="rewards-intro panel">
-        <div>
-          <span className="eyebrow">TEMPLATE → REVIEW → PROPOSAL</span>
-          <h2>Make contributions count.</h2>
-          <p>
-            Walk through member work together. Score Performance and Merit, then
-            take a clear allocation to governance.
-          </p>
-          <small>
-            Browser-local draft ·{" "}
-            {importedSnapshotActive(cycle)
-              ? `${cycle.sheetImport!.profile} source payouts`
-              : `${rewardFormulaProfile(cycle).toUpperCase()} app calculation rules`}{" "}
-            · No automatic payments
-          </small>
-        </div>
-        <Users size={42} />
-      </div>
       <div className="rewards-toolbar">
         <div className="filter-tabs">
           {[
@@ -352,6 +311,8 @@ export default function DaoRewards({
             </button>
           ))}
         </div>
+        <details className="reward-secondary-tools">
+          <summary>Draft tools</summary>
         <div className="rewards-actions">
           <button
             className="button"
@@ -392,10 +353,11 @@ export default function DaoRewards({
             onChange={(e) => void importFile(e.target.files?.[0])}
           />
         </div>
+        </details>
       </div>
       <p role="status" className="rewards-status">
         {message ||
-          "Import your worksheets or choose a program to begin. Follow the step panel below; your draft saves as you edit."}
+          "Your draft saves automatically in this browser."}
       </p>
       {managerBackup === null && (
         <section
@@ -414,44 +376,8 @@ export default function DaoRewards({
             </div>
           </div>
           <p>{stage.description}</p>
-          <div className="reward-workflow-progress" aria-hidden="true">
-            {WORKFLOW.map((item) => (
-              <span
-                key={item.id}
-                className={item.id === step ? "current" : ""}
-              />
-            ))}
-          </div>
-          {cycle.members.length > 0 && (
-            <p className="reward-workflow-data">
-              {cycle.members.length} members loaded ·{" "}
-              {cycle.contributions.length} scoring rows ·{" "}
-              {cycle.proposalPeriods?.performance ||
-                cycle.period ||
-                "Choose a reward period"}
-              {step === "review"
-                ? ` · ${cycle.contributions.filter((row) => !row.reviewed && result.rows.some((award) => award.id === row.id && Object.values(award.amount).some((amount) => amount > 0))).length} rows awaiting review`
-                : ""}
-            </p>
-          )}
-          {workflowButtons()}
         </section>
       )}
-      <RewardVersions
-        cycle={cycle}
-        onRestore={update}
-        onLineage={(versionLineage) => {
-          const next = { ...cycle, versionLineage };
-          setCycle(next);
-          try {
-            localStorage.setItem(STORAGE, JSON.stringify(next));
-          } catch {
-            setMessage(
-              "Version saved, but draft storage is full. Download your signed package.",
-            );
-          }
-        }}
-      />
       {managerBackup !== null && (
         <ManagerBackupImport
           input={managerBackup}
@@ -477,7 +403,6 @@ export default function DaoRewards({
           <RewardTemplateSetup
             cycle={cycle}
             onChange={patch}
-            onStep={goToStep}
           />
           {sheetImporter}
           {cycle.sheetImport && (
@@ -513,9 +438,9 @@ export default function DaoRewards({
       )}
       {(step === "call" || step === "review") && (
         <>
-          {sheetImporter}
-          <div className="panel rewards-panel">
-            <h2>Recipient wallets</h2>
+          {!cycle.members.length && sheetImporter}
+          <details className="panel rewards-panel" open={step === "call" || reviewIssues.some((issue) => issue.toLowerCase().includes("wallet"))}>
+            <summary>Recipient wallets · {proposalReview.recipients.length} receiving rewards</summary>
             <p>
               {cycle.members.length
                 ? `${cycle.members.length} members are already loaded${cycle.sheetImport ? " from your workbook" : " in this draft"}. Only members receiving rewards in this proposal are shown; zero-reward wallets need no check.`
@@ -598,7 +523,7 @@ export default function DaoRewards({
                 it automatically.
               </p>
             )}
-          </div>
+          </details>
           <details className="panel rewards-panel">
             <summary>Optional: attendance & call notes</summary>
           <VineAttendance
@@ -715,64 +640,6 @@ export default function DaoRewards({
       {step === "review" && (
         <>
           {!cycle.members.length && sheetImporter}
-          <section className="panel rewards-panel">
-            <h2>
-              Review rewards for{" "}
-              {cycle.proposalPeriods?.performance ||
-                cycle.period ||
-                "this period"}
-            </h2>
-            <p>
-              Your imported members, tasks, budgets and levels are ready to use.
-              Review the Performance and Merit worksheets, check budgets, then
-              prepare the Gist and proposal.
-            </p>
-            {(cycle.proposalPeriods?.performance || cycle.period) !==
-              rewardMonthLabel(currentRewardMonth()) && (
-              <div className="rewards-actions">
-                <span>
-                  Current month: {rewardMonthLabel(currentRewardMonth())}. Keep
-                  the saved period when reviewing historical rewards.
-                </span>
-                <button
-                  className="button"
-                  onClick={() => {
-                    download(
-                      "grape-rewards-before-new-month.json",
-                      JSON.stringify(cycle, null, 2),
-                    );
-                    update(startRewardMonth(cycle, currentRewardMonth()));
-                  }}
-                >
-                  Start current month from this data
-                </button>
-              </div>
-            )}
-            <label>
-              Proposal to prepare
-              <select
-                value={cycle.proposalProgram ?? "grip"}
-                onChange={(event) =>
-                  patch({
-                    proposalProgram: event.target
-                      .value as keyof typeof REWARD_TEMPLATES,
-                  })
-                }
-              >
-                {Object.entries(REWARD_TEMPLATES).map(([key, template]) => (
-                  <option key={key} value={key}>
-                    {template.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p>
-              Proposal title:{" "}
-              <strong>
-                {streamProposalTitle(cycle, cycle.proposalProgram ?? "grip")}
-              </strong>
-            </p>
-          </section>
           <RewardLevelReview
             cycle={cycle}
             onChange={update}
@@ -783,12 +650,7 @@ export default function DaoRewards({
       {step === "review" && (
         <>
           <div className="panel rewards-panel">
-            <h2>{rewardProgram.label} budget</h2>
-            <p>
-              A pool is simply the budget available for rewards. Set the
-              approved amounts for this program; member task levels determine
-              how those amounts are allocated.
-            </p>
+            <h2>Reward budget</h2>
             <h3>
               {rewardProgram.track === "merit"
                 ? "Budget per month"
@@ -818,11 +680,6 @@ export default function DaoRewards({
                 </p>
               </>
             )}
-            <p>
-              During the call: confirm this budget, review member levels, then
-              prepare the proposal and recipient batches. Existing task shares
-              and limits carry forward with your draft.
-            </p>
           </div>
           <details className="panel rewards-panel">
             <summary>
@@ -1134,6 +991,8 @@ export default function DaoRewards({
                 Ready to export for DAO proposal review.
               </p>
             )}
+            <details className="reward-secondary-tools">
+              <summary>Optional: full-cycle reports</summary>
             <p className="muted">
               The summary downloads below combine all Performance and Merit
               programs for internal reporting. They are separate from the
@@ -1192,16 +1051,8 @@ export default function DaoRewards({
                 Full-cycle allocation CSV
               </button>
             </div>
-            <p>
-              After reviewing allocations, prepare the proposal text and
-              document link below. Create the on-chain draft as the final step;
-              rewards execute only after DAO approval.
-            </p>
+            </details>
           </div>
-          <details className="panel rewards-panel">
-            <summary>Full allocation summary preview</summary>
-            <pre className="rewards-preview">{rewardProposal(cycle)}</pre>
-          </details>
           <RewardBatchTransfers
             cycle={cycle}
             onChange={patch}
@@ -1217,6 +1068,25 @@ export default function DaoRewards({
           {workflowButtons()}
         </footer>
       )}
+      <details className="panel rewards-panel reward-secondary-tools">
+        <summary>Versions, recovery & permanent archive</summary>
+      <RewardVersions
+        cycle={cycle}
+        onRestore={update}
+        onLineage={(versionLineage) => {
+          const next = { ...cycle, versionLineage };
+          setCycle(next);
+          try {
+            localStorage.setItem(STORAGE, JSON.stringify(next));
+          } catch {
+            setMessage(
+              "Version saved, but draft storage is full. Download your signed package.",
+            );
+          }
+        }}
+      />
+      </details>
+
     </section>
   );
 }

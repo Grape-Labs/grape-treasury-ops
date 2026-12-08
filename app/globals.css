@@ -3547,3 +3547,11 @@ select.form-input,
 .scoring-row-notes summary { cursor: pointer; color: var(--muted); font-size: 11px; white-space: nowrap; }
 .dao-rewards .scoring-compact .scoring-row-notes textarea { min-width: 230px; margin-top: 7px; font-size: 12px; min-height: 75px; }
 .dao-rewards .scoring-compact .scoring-numeric { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Keep secondary reward tools quiet until they are needed. */
+.reward-secondary-tools { margin-top: 16px; }
+.reward-secondary-tools > summary { color: var(--muted); cursor: pointer; font-size: 13px; }
+.reward-secondary-tools[open] > summary { margin-bottom: 16px; color: var(--text); }
+.rewards-toolbar > .reward-secondary-tools { margin-top: 0; }
+.reward-workflow-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.reward-workflow-footer .reward-workflow-buttons { margin-top: 0; }

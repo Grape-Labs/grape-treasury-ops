@@ -196,12 +196,7 @@ export default function RewardBatchTransfers({
               onChange={(event) => editProposal(event.target.value)}
             />
           </label>
-          <p>
-            Correct the proposal here before copying or uploading. Your edits
-            are saved for {template.label} and used by exports, Gist uploads and
-            version snapshots. Editing text does not change batch recipients or
-            amounts.
-          </p>
+          <p>Edit the text if needed. Changes save automatically; recipient amounts stay the same.</p>
           {customText && (
             <div className="rewards-actions">
               <button
@@ -287,6 +282,8 @@ export default function RewardBatchTransfers({
               Copy title
             </button>
           </div>
+          <details className="reward-secondary-tools">
+            <summary>Optional: publish a personal Gist</summary>
           <ProposalGistUpload
             key={templateKey}
             cycle={cycle}
@@ -307,6 +304,7 @@ export default function RewardBatchTransfers({
               onChange({ proposalGistGuides: guides });
             }}
           />
+          </details>
         </section>
         <section className="rewards-proposal-batches">
           <h3>Batch instructions</h3>
@@ -387,12 +385,15 @@ export default function RewardBatchTransfers({
         token totals with this proposal and these batches. Copying or exporting
         does not create or execute transactions.
       </small>
+      <details className="reward-secondary-tools">
+        <summary>Create an on-chain proposal draft</summary>
       <GovernanceDraftBuilder
         key={templateKey}
         cycle={cycle}
         ready={!templateIssues.length}
         publishedDocument={publishedDocuments[templateKey]}
       />
+      </details>
     </section>
   );
 }

@@ -92,13 +92,8 @@ export default function RewardLevelReview({
     <section className="panel rewards-panel rewards-level-review">
       <div className="rewards-section-title">
         <div>
-          <h2>Set levels during the DAO call</h2>
-          <p>
-            Select a loaded member to review their tasks and change levels. One
-            Performance score drives GRIP GRAPE, GUBA USDC and SOL; Merit is
-            reviewed separately. Record work notes here when useful; no external
-            sheet or link is required.
-          </p>
+          <h2>Review contribution levels</h2>
+          <p>Check the levels below, then mark the reward rows reviewed.</p>
         </div>
         <button className="button" onClick={onManageMembers}>
           Manage members
@@ -224,6 +219,8 @@ export default function RewardLevelReview({
           </div>
         ))}
       </div>
+      <details className="reward-secondary-tools">
+        <summary>Add a task for a member</summary>
       <form
         className="rewards-add"
         onSubmit={(e) => {
@@ -296,6 +293,7 @@ export default function RewardLevelReview({
           <Plus size={16} /> Add scoring row
         </button>
       </form>
+      </details>
       <div className="rewards-fields">
         <label>
           Filter by member

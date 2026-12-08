@@ -1,6 +1,5 @@
 "use client";
-import { Check, ExternalLink } from "lucide-react";
-import type { RewardCycle, RewardStep } from "@/lib/rewards";
+import type { RewardCycle } from "@/lib/rewards";
 import {
   REWARD_TEMPLATES,
   proposalPeriod,
@@ -17,61 +16,29 @@ const TEMPLATE_DETAILS: Record<RewardTemplate, string> = {
 export default function RewardTemplateSetup({
   cycle,
   onChange,
-  onStep,
 }: {
   cycle: RewardCycle;
   onChange: (patch: Partial<RewardCycle>) => void;
-  onStep: (step: RewardStep) => void;
 }) {
   const templateKey = cycle.proposalProgram ?? "grip";
   const template = REWARD_TEMPLATES[templateKey];
   const title = streamProposalTitle(cycle, templateKey);
   return (
     <section className="panel rewards-panel rewards-proposal-builder">
-      <div className="eyebrow">TEMPLATE → REVIEW → PROPOSAL & BATCHES</div>
-      <h2>Use a previous proposal as your template</h2>
-      <p>
-        Choose the reward program, then select a reviewed proposal from the
-        dropdown or load a Grape proposal link as a guide. Your current levels,
-        wallets and allocations supply the new amounts.
-      </p>
-      <div
-        className="rewards-template-grid"
-        role="group"
-        aria-label="Previous proposal templates"
-      >
-        {(Object.keys(REWARD_TEMPLATES) as RewardTemplate[]).map((key) => {
-          const t = REWARD_TEMPLATES[key];
-          return (
-            <div
-              className={`rewards-template-card ${templateKey === key ? "selected" : ""}`}
-              key={key}
-            >
-              <button
-                className="rewards-template-choice"
-                aria-pressed={templateKey === key}
-                onClick={() => {
-                  onChange({ proposalProgram: key });
-                }}
-              >
-                <strong>
-                  {templateKey === key && <Check size={16} />} {t.label}
-                </strong>
-                <span>{TEMPLATE_DETAILS[key]}</span>
-                <small>{t.precedentLabel}</small>
-                <span className="rewards-template-action">
-                  {templateKey === key
-                    ? "Using this template"
-                    : "Use this template"}
-                </span>
-              </button>
-              <a href={t.precedent} target="_blank" rel="noreferrer">
-                View original proposal <ExternalLink size={13} />
-              </a>
-            </div>
-          );
-        })}
+      <h2>Choose your reward program</h2>
+      <div className="rewards-fields">
+        <label>
+          Program
+          <select value={templateKey} onChange={(event) => onChange({ proposalProgram: event.target.value as RewardTemplate })}>
+            {(Object.keys(REWARD_TEMPLATES) as RewardTemplate[]).map((key) => (
+              <option key={key} value={key}>{REWARD_TEMPLATES[key].label}</option>
+            ))}
+          </select>
+        </label>
       </div>
+      <p>{TEMPLATE_DETAILS[templateKey]}</p>
+      <details className="reward-secondary-tools">
+        <summary>Optional: previous proposal reference</summary>
       <ProposalGuidePicker
         key={templateKey}
         cycle={cycle}
@@ -83,9 +50,10 @@ export default function RewardTemplateSetup({
           });
         }}
       />
+      </details>
       <div className="rewards-fields">
         <label>
-          Proposal reward period
+          Reward period
           <input
             value={proposalPeriod(cycle, templateKey)}
             onChange={(e) =>
@@ -110,9 +78,6 @@ export default function RewardTemplateSetup({
           />
         </label>
       </div>
-      <button className="button primary" onClick={() => onStep("call")}>
-        Continue to members & calls
-      </button>
     </section>
   );
 }
