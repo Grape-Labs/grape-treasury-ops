@@ -433,10 +433,10 @@ export default function ExecutiveReport({
                 report &&
                 report.readCount < report.rows.length && (
                   <p className="error-text">
-                    Runway also needs complete reserve coverage.{" "}
+                    Runway uses the known reserve subtotal.{" "}
                     {report.rows.length - report.readCount} account(s) are
-                    unread; retry them or remove confirmed closed accounts from
-                    the watchlist.
+                    unread and excluded, not treated as zero. Retry them or remove
+                    confirmed closed accounts for a complete estimate.
                   </p>
                 )}
               <p>

@@ -122,7 +122,10 @@ test("different account scopes, reference/RPC bases, and incomplete captures are
     start + MONTH_MS,
   );
   assert.equal(partial.current?.complete, false);
-  assert.equal(partial.cashRunway, null);
+  near(partial.cashRunway,100);
+  near(partial.combinedRunway,200);
+  assert.equal(partial.partialReserves,true);
+  assert.equal(partial.unreadAccounts[0].address,stake);
   assert.equal(partial.valueChange, null);
 });
 test("combined runway includes all recorded stake SOL, including Stake #4", () => {
@@ -323,4 +326,17 @@ test("concise report keeps current figures and safeguards while the detailed app
   assert.ok(!html.includes("<h2>Account ledger and report notes</h2>"));
   assert.ok(html.includes("Enable the detailed appendix"));
   assert.ok(html.includes("script-src 'none'"));
+});
+
+test("known reserve estimates render with partial coverage labels and preserve unavailable missing-price states",()=>{
+ const expanded=[...accounts,{address:stake,label:"Unread stake",accountType:"S" as const}];
+ const report=buildExecutiveReport(expanded,rows(start),start,{burnMode:"budget",monthlyBudgetUsd:1000});
+ near(report.analytics.cashReserve,10000);near(report.analytics.combinedReserve,20000);
+ near(report.analytics.combinedRunway,20);
+ const html=executiveReportHtml(report,"");assert.ok(html.includes("Known combined starting reserve"));assert.ok(html.includes("Partial reserve coverage: 1 / 2"));assert.ok(html.includes("Unread stake"));assert.ok(html.includes("Runway from known reserves"));
+ const bad=rows(start);bad[wallet].holdings[1].usd=null;
+ const result=reportAnalytics(expanded,bad,{burnMode:"budget",monthlyBudgetUsd:1000},start);
+ near(result.cashReserve,10000);assert.equal(result.combinedReserve,null);assert.equal(result.combinedRunway,null);
+ const empty=reportAnalytics(expanded,{}, {burnMode:"budget",monthlyBudgetUsd:1000},start);
+ assert.equal(empty.cashReserve,null);assert.equal(empty.combinedReserve,null);assert.equal(empty.partialReserves,false);
 });

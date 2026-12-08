@@ -368,9 +368,12 @@ export function reportAnalytics(
             (solDrawdown === 0 || solPrice !== null)
           ? cashDrawdown * usdcPrice + solDrawdown * (solPrice ?? 0)
           : null;
-  const cashReserve = currentMetrics?.complete ? currentMetrics.cashUsd : null;
+  const hasReadings=!!currentMetrics&&currentMetrics.readCount>0;
+  const partialReserves=hasReadings&&!currentMetrics!.complete;
+  const unreadAccounts=accounts.filter(account=>!currentMetrics?.capture.readings[account.address]);
+  const cashReserve = hasReadings ? currentMetrics!.cashUsd : null;
   const combinedReserve =
-    currentMetrics?.complete &&
+    currentMetrics && hasReadings &&
     currentMetrics.cashUsd !== null &&
     currentMetrics.solUsd !== null
       ? currentMetrics.cashUsd + currentMetrics.solUsd
@@ -378,6 +381,8 @@ export function reportAnalytics(
   const runway = (reserve: number | null, burn: number | null) =>
     reserve === null || burn === null || burn <= 0 ? null : reserve / burn;
   return {
+    partialReserves,
+    unreadAccounts,
     monthlyBudgetBasis: options.monthlyBudgetBasis ?? null,
     legacy,
     legacyMonths,
