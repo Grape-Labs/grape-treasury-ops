@@ -278,7 +278,7 @@ export default function GovernanceDraftBuilder({
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary>Create draft proposal & instructions</summary>
+      <summary>Create an on-chain proposal</summary>
       <div className="draft-setup">
         <header className="draft-setup-header">
           <p>

@@ -3404,6 +3404,12 @@ select.form-input,
   font-size: 20px;
   font-weight: 650;
   cursor: pointer;
+  min-height: 48px;
+  padding: 12px 0;
+}
+.rewards-draft-builder > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
 }
 @media (max-width: 600px) {
   .rewards-draft-action {

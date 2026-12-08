@@ -385,15 +385,12 @@ export default function RewardBatchTransfers({
         token totals with this proposal and these batches. Copying or exporting
         does not create or execute transactions.
       </small>
-      <details className="reward-secondary-tools">
-        <summary>Create an on-chain proposal draft</summary>
       <GovernanceDraftBuilder
         key={templateKey}
         cycle={cycle}
         ready={!templateIssues.length}
         publishedDocument={publishedDocuments[templateKey]}
       />
-      </details>
     </section>
   );
 }

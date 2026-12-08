@@ -22,4 +22,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Zero-reward contribution rows do not require review and must not block exports. Keep them available for optional inspection and level editing; do not remove them from calculations or imported data.
 - Make recipient lists, pending-review counts, readiness checks, and exports consistent about which rewards are in scope. Unrelated programs must not block the selected proposal.
 - Keep budget and allocation confirmation clear. Preserve required checks for payable rewards and wallet approval for on-chain actions. Personal Gist publication remains optional.
+- On-chain proposal creation is a primary action in the proposal step. Keep its section prominent and open by default; do not hide it among secondary tools or behind nested expanders. If collapsible, use a large, clearly styled section heading.
 - When changing eligibility or export gating, add focused regression coverage for zero rewards, positive rewards, and selected-program scope. Run the relevant tests and type checking; verify the production build for UI changes.
