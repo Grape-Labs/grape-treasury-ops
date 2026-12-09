@@ -20,7 +20,7 @@ export default function ProposalGistUpload({
   ready: boolean;
   onReview?:()=>void;
   onGuide: (guide: PersonalGistGuide | null) => void;
-  onPublished: (document: { url: string; text: string }) => void;
+  onPublished: (document: { url: string; text?: string }) => void;
 }) {
   const reviewIssues=streamProposalIssues(cycle,program);
   const [account, setAccount] = useState<{
@@ -36,6 +36,7 @@ export default function ProposalGistUpload({
   const [personalToken, setPersonalToken] = useState("");
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
+  const [existingUrl, setExistingUrl] = useState("");
   const [isPublic, setPublic] = useState(false);
   const [disclosureAccepted, setDisclosureAccepted] = useState(false);
   useEffect(() => setDisclosureAccepted(false), [text, isPublic]);
@@ -231,7 +232,29 @@ export default function ProposalGistUpload({
       className="rewards-guide-source"
       id={`reward-proposal-gist-${program}`}
     >
-      <h4>Upload proposal to GitHub Gist</h4>
+      <h4>Use a GitHub Gist</h4>
+      <form className="reward-secondary-tools" onSubmit={(event) => {
+        event.preventDefault();
+        const link = existingUrl.trim();
+        if (!/^https:\/\/gist\.github\.com\/[A-Za-z0-9-]+\/[a-fA-F0-9]{5,40}\/?(?:[?#].*)?$/.test(link)) {
+          setMessage("Enter a GitHub Gist link, such as https://gist.github.com/username/gist-id.");
+          return;
+        }
+        const normalized = new URL(link);
+        normalized.search = "";
+        normalized.hash = "";
+        onPublished({ url: normalized.href.replace(/\/$/, "") });
+        setMessage("Gist applied as this proposal’s document link. Check its contents before creating the on-chain draft.");
+        document.getElementById(`reward-governance-draft-${program}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }}>
+        <label>
+          Existing Gist link
+          <input type="url" required value={existingUrl} placeholder="https://gist.github.com/username/…" onChange={(event) => setExistingUrl(event.target.value)} />
+        </label>
+        <p>Use an existing Gist as the on-chain proposal’s document. No GitHub sign-in needed. Check that it describes the rewards you are proposing.</p>
+        <button className="button primary" type="submit">Apply Gist to proposal</button>
+      </form>
+      <h4>Or publish the current proposal</h4>
       <p>
         Optional unencrypted personal copy. Gists can be deleted by their owner;
         use Versions & permanent archive for the durable DAO record. Publish the

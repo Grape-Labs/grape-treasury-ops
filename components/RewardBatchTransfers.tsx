@@ -40,7 +40,7 @@ export default function RewardBatchTransfers({
   const [combinedToken, setCombinedToken] = useState<keyof Amounts>("grape");
   const [status, setStatus] = useState("");
   const [publishedDocuments, setPublishedDocuments] = useState<
-    Partial<Record<RewardTemplate, { url: string; text: string }>>
+    Partial<Record<RewardTemplate, { url: string; text?: string }>>
   >({});
   const template = REWARD_TEMPLATES[templateKey];
   const issues = proposalIssues(cycle);

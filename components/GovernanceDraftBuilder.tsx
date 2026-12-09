@@ -29,7 +29,7 @@ export default function GovernanceDraftBuilder({
 }: {
   cycle: RewardCycle;
   ready: boolean;
-  publishedDocument?: { url: string; text: string };
+  publishedDocument?: { url: string; text?: string };
 }) {
   const { account, signTransactions } = useWallet();
   const [url, setUrl] = useState(publishedDocument?.url ?? ""),
@@ -41,6 +41,7 @@ export default function GovernanceDraftBuilder({
   const staleDocument =
     !!publishedDocument &&
     url === publishedDocument.url &&
+    publishedDocument.text !== undefined &&
     publishedDocument.text !== proposalText;
   const [open, setOpen] = useState(true);
   useEffect(() => {
