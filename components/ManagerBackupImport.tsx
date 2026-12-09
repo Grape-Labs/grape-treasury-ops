@@ -14,10 +14,10 @@ export default function ManagerBackupImport({
   input,
   onApply,
   onCancel,
-  backsUpCurrentDraft = false,
+  onBackup,
 }: {
   input: unknown;
-  backsUpCurrentDraft?: boolean;
+  onBackup?: () => void;
   onApply: (cycle: RewardCycle) => void;
   onCancel: () => void;
 }) {
@@ -217,11 +217,10 @@ export default function ManagerBackupImport({
             recalculate with this tool; do not certify source payouts.
           </label>
           <p className="muted">
-            {backsUpCurrentDraft
-              ? "Importing replaces your current draft. First, we’ll download a safety backup of that existing draft so you can recover it. Your incoming file stays unchanged."
-              : "Your current draft is empty. The worksheets will import directly; no extra backup file will download."}
+            Importing replaces your current draft. Download it first if you want to keep a copy.
           </p>
           <div className="rewards-actions">
+            {onBackup && <button className="button" onClick={onBackup}>Download current draft</button>}
             <button
               className="button primary"
               disabled={

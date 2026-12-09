@@ -257,17 +257,18 @@ export default function RewardSheetImport({
                 draft. I can review them during the DAO call.
               </label>
               <p>
-                Import replaces the current rewards draft. A JSON backup of your
-                current draft will download first.
+                Import replaces the current rewards draft. Download it first if you want to keep a copy.
               </p>
+              <button
+                className="button"
+                onClick={() => download("grape-rewards-backup.json", JSON.stringify(current, null, 2))}
+              >
+                <Download size={16} /> Download current draft
+              </button>
               <button
                 className="button primary"
                 disabled={!accepted || pending}
                 onClick={() => {
-                  download(
-                    "grape-rewards-before-sheet-import.json",
-                    JSON.stringify(current, null, 2),
-                  );
                   onImport({
                     ...preview,
                     contributions: preview.contributions.map((r) => ({
@@ -280,7 +281,7 @@ export default function RewardSheetImport({
                   setPreview(null);
                 }}
               >
-                <Download size={16} /> Back up current draft & import workbook
+                Import workbook
               </button>
             </div>
           )}

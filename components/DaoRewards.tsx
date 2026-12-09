@@ -378,14 +378,12 @@ export default function DaoRewards({
       {managerBackup !== null && (
         <ManagerBackupImport
           input={managerBackup}
-          backsUpCurrentDraft={hasCurrentDraft}
+          onBackup={hasCurrentDraft ? () => download(
+            "grape-rewards-backup.json",
+            JSON.stringify(cycle, null, 2),
+          ) : undefined}
           onCancel={() => setManagerBackup(null)}
           onApply={(next) => {
-            if (hasCurrentDraft)
-              download(
-                "grape-rewards-before-manager-import.json",
-                JSON.stringify(cycle, null, 2),
-              );
             update(next);
             setManagerBackup(null);
             goToStep("review");
