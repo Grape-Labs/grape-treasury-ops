@@ -18,8 +18,8 @@ export default function ProposalGistUpload({
   text: string;
   ready: boolean;
   onReview?:()=>void;
-  document?: { url: string; text?: string };
-  onPublished: (document: { url: string; text?: string }) => void;
+  document?: { url: string; text?: string; previewText?: string };
+  onPublished: (document: { url: string; text?: string; previewText?: string }) => void;
 }) {
   const reviewIssues=streamProposalIssues(cycle,program);
   const [account, setAccount] = useState<{
@@ -238,7 +238,7 @@ export default function ProposalGistUpload({
       {mode === "load" && (
         <>
           {account?.login && <PersonalGistPicker key={account.login} onLoad={(guide) => {
-            onPublished({ url: guide.url });
+            onPublished({ url: guide.url, previewText: guide.body });
             setMessage("Gist loaded and description link updated. Check that its contents match this proposal.");
           }} />}
           <form onSubmit={(event) => {

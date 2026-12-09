@@ -1,4 +1,5 @@
 "use client";
+import GovernanceProposalPreview from "./GovernanceProposalPreview";
 import { useEffect, useRef, useState } from "react";
 import {
   Download,
@@ -30,7 +31,7 @@ export default function GovernanceDraftBuilder({
 }: {
   cycle: RewardCycle;
   ready: boolean;
-  publishedDocument?: { url: string; text?: string };
+  publishedDocument?: { url: string; text?: string; previewText?: string };
   onDocumentChange?: (url: string) => void;
 }) {
   const { account, signTransactions } = useWallet();
@@ -301,6 +302,16 @@ export default function GovernanceDraftBuilder({
               : `${prepareBlockers.length} ${prepareBlockers.length === 1 ? "item" : "items"} remaining`}
           </span>
         </header>
+        <details className="governance-preview-disclosure">
+          <summary>Preview on governance.so</summary>
+          <GovernanceProposalPreview
+            title={title}
+            markdown={publishedDocument?.previewText ?? publishedDocument?.text ?? proposalText}
+            author={account?.address}
+            documentUrl={url}
+            source={publishedDocument?.previewText !== undefined ? "Loaded Gist content" : publishedDocument?.text !== undefined ? "Saved Gist content" : "Current draft text · linked document content not loaded"}
+          />
+        </details>
         <div className="draft-setup-grid">
           <section className="draft-setup-card">
             <div className="draft-card-heading">
@@ -317,15 +328,6 @@ export default function GovernanceDraftBuilder({
                 ? "Reward review complete."
                 : "Complete reward review before preparing the draft."}
             </p>
-            <details>
-              <summary>Preview prepared description text</summary>
-              <textarea
-                readOnly
-                rows={8}
-                value={proposalText}
-                aria-label="Proposal description document preview"
-              />
-            </details>
             <a
               className="text-button"
               href={`#reward-proposal-document-${program}`}

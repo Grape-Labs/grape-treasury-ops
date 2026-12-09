@@ -3583,3 +3583,27 @@ select.form-input,
 .gist-current-document { border: 1px solid var(--border); border-radius: 12px; padding: 14px; justify-content: space-between; }
 .gist-connection > p, .gist-connection > form { flex-basis: 100%; }
 .gist-connection small { display: inline-flex; align-items: center; gap: 6px; }
+
+.governance-preview-disclosure { margin: 20px 0; }
+.governance-preview-disclosure > summary { cursor: pointer; color: var(--accent); padding: 14px 0; font-weight: 600; }
+.governance-proposal-preview { background: #162230; color: #e8eef8; border: 1px solid #334253; border-radius: 16px; padding: clamp(18px, 3vw, 36px); margin-top: 12px; min-width: 0; }
+.governance-preview-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #a6b5c8; font-size: 12px; letter-spacing: .16em; }
+.governance-preview-badge { border: 1px solid #415165; padding: 6px 12px; border-radius: 8px; letter-spacing: normal; }
+.dao-rewards .governance-preview-title { font-size: clamp(24px, 3vw, 38px); line-height: 1.25; margin: 24px 0; color: #edf2fb; overflow-wrap: anywhere; }
+.dao-rewards .governance-preview-author, .dao-rewards .governance-preview-source { color: #a7b6c8; font-size: 13px; }
+.governance-preview-banner { max-width: 860px; padding: 26px; margin: 26px 0; background: linear-gradient(110deg, #302078, #702064); font-size: 36px; font-weight: 800; letter-spacing: .08em; color: white; }
+.governance-markdown { color: #c4cfde; line-height: 1.8; overflow-wrap: anywhere; }
+.dao-rewards .governance-markdown p, .dao-rewards .governance-markdown li { color: #c4cfde; }
+.governance-markdown h1, .governance-markdown h2, .governance-markdown h3, .governance-markdown h4 { color: #d6e0ee; line-height: 1.4; margin: 28px 0 16px; }
+.governance-markdown h1 { font-size: 28px; }
+.dao-rewards .governance-markdown h2 { font-size: 24px; margin: 28px 0 16px; }
+.governance-markdown a, .governance-preview-document { color: #69dec0; text-decoration: underline; }
+.governance-markdown ul, .governance-markdown ol { padding-left: 26px; }
+.governance-markdown pre { overflow-x: auto; padding: 16px; background: #101923; border-radius: 8px; }
+.governance-markdown blockquote { border-left: 3px solid #69dec0; margin-left: 0; padding-left: 16px; }
+.governance-preview-table { overflow-x: auto; }
+.governance-markdown table { width: 100%; border-collapse: collapse; }
+.governance-markdown th, .governance-markdown td { padding: 12px; border-bottom: 1px solid #3b4858; text-align: left; }
+.governance-preview-image { color: #a7b6c8; font-size: 13px; }
+.governance-preview-document { display: block; text-align: right; margin-top: 24px; }
+.governance-proposal-preview > footer { border-top: 1px solid #334253; padding-top: 18px; margin-top: 24px; color: #a7b6c8; font-size: 12px; line-height: 1.6; }

@@ -58,7 +58,7 @@ export type RewardCycle = {
   proposalTextEdits?: Partial<
     Record<GuideProgram, { text: string; basis: string }>
   >;
-  proposalDocuments?: Partial<Record<GuideProgram, { url: string; text?: string }>>;
+  proposalDocuments?: Partial<Record<GuideProgram, { url: string; text?: string; previewText?: string }>>;
   proposalGistGuides?: Partial<Record<GuideProgram, PersonalGistGuide>>;
   proposalGuides?: Partial<Record<GuideProgram, ProposalGuide>>;
   months: number;
@@ -466,7 +466,7 @@ export function parseCycle(input: unknown): RewardCycle {
     if (!c.proposalDocuments || typeof c.proposalDocuments !== "object" || Array.isArray(c.proposalDocuments))
       throw Error("Invalid proposal documents.");
     for (const [key, document] of Object.entries(c.proposalDocuments)) {
-      if (!GUIDE_PROGRAMS.includes(key as GuideProgram) || !document || typeof document.url !== "string" || document.url.length > 2000 || (document.text !== undefined && (typeof document.text !== "string" || document.text.length > 200000)))
+      if (!GUIDE_PROGRAMS.includes(key as GuideProgram) || !document || typeof document.url !== "string" || document.url.length > 2000 || (document.text !== undefined && (typeof document.text !== "string" || document.text.length > 200000)) || (document.previewText !== undefined && (typeof document.previewText !== "string" || document.previewText.length > 60000)))
         throw Error("Invalid proposal document.");
       const url = new URL(document.url);
       if (url.protocol !== "https:" || url.username || url.password) throw Error("Invalid proposal document URL.");
