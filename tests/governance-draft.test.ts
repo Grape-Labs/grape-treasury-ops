@@ -159,8 +159,8 @@ test("draft creation uses CreateProposal and AddSignatory only; no sign-off or r
     assert.equal(step.estimatedPayerDebitLamports, 6000);
   }
   const batch = await buildDraftSigningBatch(connection, {...plan,batches:Array.from({length:20},()=>plan.batches[0])},0);
-  assert.equal(batch.steps.length,16);
-  assert.equal(batch.nextIndex,16);
+  assert.equal(batch.steps.length,1);
+  assert.equal(batch.nextIndex,1);
   assert.equal(batch.steps.filter(step=>!step.skip && step.simulated).length,1);
   assert.ok(batch.steps.every(step=>!step.skip && Transaction.from(Buffer.from(step.transaction,"base64")).recentBlockhash===PublicKey.default.toBase58()));
   await assert.rejects(draftStep(connection, plan, 1), /Invalid/);

@@ -712,7 +712,7 @@ export async function buildDraftSigningBatch(
     const step = await draftStep(connection, plan, index, {
       state,
       block,
-      allowFuture: true,
+      allowFuture: false,
       simulate: !simulated,
     });
     if (!step.skip) simulated = true;

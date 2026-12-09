@@ -192,7 +192,7 @@ export default function GovernanceDraftBuilder({
       while (index < prepared.plan.batches.length) {
         if (!active.current || attempt !== generation.current) return;
         setProgress(index);
-        setMessage("Preparing a batch of draft transactions…");
+        setMessage("Preparing the next draft transaction…");
         const batch = await request({
           action: "buildBatch",
           ...prepared,
@@ -204,7 +204,7 @@ export default function GovernanceDraftBuilder({
         );
         if (steps.length) {
           setMessage(
-            `Review one batch signing request for ${steps.length} transactions. They submit in order and only create the draft and store instructions. Network fees, account rent and any required proposal deposit apply. No rewards execute.`,
+            `Review transaction ${index + 1} of ${prepared.plan.batches.length} in your wallet. Each transaction is simulated, signed and confirmed before the next. Network fees, account rent and any required proposal deposit apply. No rewards execute.`,
           );
           const signed = await signTransactions(
             steps.map((step: { transaction: string }) =>
@@ -216,7 +216,7 @@ export default function GovernanceDraftBuilder({
             const step = steps[offset];
             setProgress(step.index);
             setMessage(
-              `Submitting draft transaction ${step.index + 1} of ${prepared.plan.batches.length} from the signed batch…`,
+              `Submitting draft transaction ${step.index + 1} of ${prepared.plan.batches.length} …`,
             );
             const sent = await request({
               action: "send",
@@ -536,7 +536,7 @@ export default function GovernanceDraftBuilder({
             <br />
             Treasury source: <code>{prepared.plan.treasury}</code>
             <br />
-            {Math.ceil(prepared.plan.batches.length / 16)} batch signing
+            {prepared.plan.batches.length} wallet signing
             request(s)
             {" · "}
             {prepared.plan.groups.length} recipients
@@ -545,8 +545,9 @@ export default function GovernanceDraftBuilder({
             {" · "}execution delay {prepared.plan.holdUpSeconds} seconds.
             <br />
             Instructions are packed within transaction size limits. Transactions
-            are signed together in batches of up to 16, then submitted in order.
-            Your wallet controls how it displays the signing request.
+            are simulated and signed one at a time, with confirmation before
+            the next request. If your wallet displays a security warning, close
+            the request and stop; do not bypass it.
           </p>
           <details open>
             <summary>Recipient instruction preview</summary>
