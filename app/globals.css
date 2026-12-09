@@ -3561,3 +3561,18 @@ select.form-input,
 .rewards-toolbar > .reward-secondary-tools { margin-top: 0; }
 .reward-workflow-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .reward-workflow-footer .reward-workflow-buttons { margin-top: 0; }
+
+.reward-gist-section > summary {
+  display: list-item;
+  cursor: pointer;
+  padding: 10px 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.reward-gist-optional {
+  display: inline-block;
+  margin-left: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}

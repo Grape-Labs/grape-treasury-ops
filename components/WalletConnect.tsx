@@ -19,6 +19,12 @@ export default function WalletConnect({
     disconnect: disconnectWallet,
   } = useWallet();
   const address = account?.address || "";
+  const [mobileUrl, setMobileUrl] = useState("");
+  useEffect(() => {
+    if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+      setMobileUrl(`https://phantom.app/ul/browse/${encodeURIComponent(window.location.href)}?ref=${encodeURIComponent(window.location.origin)}`);
+    }
+  }, []);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -124,16 +130,17 @@ export default function WalletConnect({
               <div className="empty-wallet">
                 <p>No compatible wallet detected.</p>
                 <p className="muted">
-                  Install or enable a Solana Wallet Standard wallet, then reload
-                  this page.
+                  {mobileUrl
+                    ? "Open this site in your wallet’s browser to connect. If you are already there, unlock your wallet and reload the page."
+                    : "Install or enable a Solana wallet, then reload this page."}
                 </p>
                 <a
                   className="button"
-                  href="https://phantom.com/"
-                  target="_blank"
+                  href={mobileUrl || "https://phantom.com/"}
+                  target={mobileUrl ? "_self" : "_blank"}
                   rel="noreferrer"
                 >
-                  Get Phantom <ExternalLink size={14} />
+                  {mobileUrl ? "Open in Phantom" : "Get Phantom"} <ExternalLink size={14} />
                 </a>
               </div>
             )}

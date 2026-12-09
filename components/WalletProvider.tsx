@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { getWallets } from "@wallet-standard/app";
+import { discoverInjectedWallets, type InjectedProvider, type WalletWindow } from "@/lib/injected-wallet";
 import type {
   Wallet as StandardWallet,
   WalletAccount,
@@ -24,20 +25,27 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const activeAddress = useRef<string | null>(null);
   useEffect(() => {
     const registry = getWallets();
+    const cache = new Map<InjectedProvider, StandardWallet>();
     const update = () =>
       setWallets(
-        registry
+        discoverInjectedWallets(window as Window & WalletWindow, registry
           .get()
           .filter(
             (w) =>
               w.chains.includes("solana:mainnet") &&
               w.features["standard:connect"],
-          ),
+          ), cache),
       );
     update();
     const a = registry.on("register", update);
     const b = registry.on("unregister", update);
+    const timer = window.setInterval(update, 1000);
+    window.addEventListener("focus", update);
+    document.addEventListener("visibilitychange", update);
     return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", update);
+      document.removeEventListener("visibilitychange", update);
       a();
       b();
     };

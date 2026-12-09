@@ -282,29 +282,6 @@ export default function RewardBatchTransfers({
               Copy title
             </button>
           </div>
-          <details className="reward-secondary-tools">
-            <summary>Optional: publish a personal Gist</summary>
-          <ProposalGistUpload
-            key={templateKey}
-            cycle={cycle}
-            program={templateKey}
-            text={proposalText}
-            ready={!templateIssues.length}
-            onReview={()=>onStep("review")}
-            onPublished={(document) =>
-              setPublishedDocuments((current) => ({
-                ...current,
-                [templateKey]: document,
-              }))
-            }
-            onGuide={(guide) => {
-              const guides = { ...cycle.proposalGistGuides };
-              if (guide) guides[templateKey] = guide;
-              else delete guides[templateKey];
-              onChange({ proposalGistGuides: guides });
-            }}
-          />
-          </details>
         </section>
         <section className="rewards-proposal-batches">
           <h3>Batch instructions</h3>
@@ -328,6 +305,29 @@ export default function RewardBatchTransfers({
           </pre>
         </section>
       </div>
+      <details key={`gist-${templateKey}`} className="rewards-guide-source reward-gist-section">
+            <summary>GitHub Gist <span className="reward-gist-optional">Optional personal copy</span></summary>
+          <ProposalGistUpload
+            key={templateKey}
+            cycle={cycle}
+            program={templateKey}
+            text={proposalText}
+            ready={!templateIssues.length}
+            onReview={()=>onStep("review")}
+            onPublished={(document) =>
+              setPublishedDocuments((current) => ({
+                ...current,
+                [templateKey]: document,
+              }))
+            }
+            onGuide={(guide) => {
+              const guides = { ...cycle.proposalGistGuides };
+              if (guide) guides[templateKey] = guide;
+              else delete guides[templateKey];
+              onChange({ proposalGistGuides: guides });
+            }}
+          />
+          </details>
       {templateIssues.length > 0 && (
         <div className="rewards-issues" role="status">
           <strong>
