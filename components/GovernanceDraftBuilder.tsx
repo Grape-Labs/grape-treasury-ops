@@ -26,10 +26,12 @@ export default function GovernanceDraftBuilder({
   cycle,
   ready,
   publishedDocument,
+  onDocumentChange,
 }: {
   cycle: RewardCycle;
   ready: boolean;
   publishedDocument?: { url: string; text?: string };
+  onDocumentChange?: (url: string) => void;
 }) {
   const { account, signTransactions } = useWallet();
   const [url, setUrl] = useState(publishedDocument?.url ?? ""),
@@ -348,6 +350,13 @@ export default function GovernanceDraftBuilder({
                 value={url}
                 disabled={pending}
                 onChange={(event) => setUrl(event.target.value)}
+                onBlur={() => {
+                  if (!url.trim()) { onDocumentChange?.(""); return; }
+                  try {
+                    const parsed = new URL(url.trim());
+                    if (parsed.protocol === "https:" && !parsed.username && !parsed.password && url.trim() !== publishedDocument?.url) onDocumentChange?.(url.trim());
+                  } catch {}
+                }}
                 placeholder="Upload the prepared text to Gist above, or paste its published link"
               />
             </label>

@@ -58,6 +58,7 @@ export type RewardCycle = {
   proposalTextEdits?: Partial<
     Record<GuideProgram, { text: string; basis: string }>
   >;
+  proposalDocuments?: Partial<Record<GuideProgram, { url: string; text?: string }>>;
   proposalGistGuides?: Partial<Record<GuideProgram, PersonalGistGuide>>;
   proposalGuides?: Partial<Record<GuideProgram, ProposalGuide>>;
   months: number;
@@ -459,6 +460,16 @@ export function parseCycle(input: unknown): RewardCycle {
         edit.basis.length > 1000000
       )
         throw Error("Invalid saved proposal text.");
+    }
+  }
+  if (c.proposalDocuments !== undefined) {
+    if (!c.proposalDocuments || typeof c.proposalDocuments !== "object" || Array.isArray(c.proposalDocuments))
+      throw Error("Invalid proposal documents.");
+    for (const [key, document] of Object.entries(c.proposalDocuments)) {
+      if (!GUIDE_PROGRAMS.includes(key as GuideProgram) || !document || typeof document.url !== "string" || document.url.length > 2000 || (document.text !== undefined && (typeof document.text !== "string" || document.text.length > 200000)))
+        throw Error("Invalid proposal document.");
+      const url = new URL(document.url);
+      if (url.protocol !== "https:" || url.username || url.password) throw Error("Invalid proposal document URL.");
     }
   }
   if (c.proposalGistGuides !== undefined) {

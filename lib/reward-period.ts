@@ -32,6 +32,7 @@ export function startRewardMonth(
     period: performance,
     proposalPeriods: { performance, merit },
     proposalTextEdits: undefined,
+    proposalDocuments: undefined,
     proposalGistGuides: undefined,
     versionLineage: undefined,
     calls: [],

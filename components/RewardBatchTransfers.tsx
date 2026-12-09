@@ -39,9 +39,6 @@ export default function RewardBatchTransfers({
   const templateKey = cycle.proposalProgram ?? "grip";
   const [combinedToken, setCombinedToken] = useState<keyof Amounts>("grape");
   const [status, setStatus] = useState("");
-  const [publishedDocuments, setPublishedDocuments] = useState<
-    Partial<Record<RewardTemplate, { url: string; text?: string }>>
-  >({});
   const template = REWARD_TEMPLATES[templateKey];
   const issues = proposalIssues(cycle);
   const templateIssues = streamProposalIssues(cycle, templateKey);
@@ -314,18 +311,8 @@ export default function RewardBatchTransfers({
             text={proposalText}
             ready={!templateIssues.length}
             onReview={()=>onStep("review")}
-            onPublished={(document) =>
-              setPublishedDocuments((current) => ({
-                ...current,
-                [templateKey]: document,
-              }))
-            }
-            onGuide={(guide) => {
-              const guides = { ...cycle.proposalGistGuides };
-              if (guide) guides[templateKey] = guide;
-              else delete guides[templateKey];
-              onChange({ proposalGistGuides: guides });
-            }}
+            document={cycle.proposalDocuments?.[templateKey]}
+            onPublished={(document) => onChange({ proposalDocuments: { ...cycle.proposalDocuments, [templateKey]: document } })}
           />
           </details>
       {templateIssues.length > 0 && (
@@ -389,7 +376,13 @@ export default function RewardBatchTransfers({
         key={templateKey}
         cycle={cycle}
         ready={!templateIssues.length}
-        publishedDocument={publishedDocuments[templateKey]}
+        publishedDocument={cycle.proposalDocuments?.[templateKey]}
+        onDocumentChange={(url) => {
+          const documents = { ...cycle.proposalDocuments };
+          if (url) documents[templateKey] = { url };
+          else delete documents[templateKey];
+          onChange({ proposalDocuments: documents });
+        }}
       />
     </section>
   );

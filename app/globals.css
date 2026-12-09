@@ -3576,3 +3576,10 @@ select.form-input,
   font-size: 13px;
   font-weight: 400;
 }
+
+.gist-workspace { padding-top: 16px; }
+.gist-workspace form > .button { margin-top: 12px; }
+.gist-current-document, .gist-connection { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 18px 0; }
+.gist-current-document { border: 1px solid var(--border); border-radius: 12px; padding: 14px; justify-content: space-between; }
+.gist-connection > p, .gist-connection > form { flex-basis: 100%; }
+.gist-connection small { display: inline-flex; align-items: center; gap: 6px; }

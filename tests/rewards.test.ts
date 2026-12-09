@@ -175,3 +175,19 @@ test("wallet and review checks apply only to the selected proposal's rewards", (
   assert.ok(usdcIssues.some((issue) => issue.includes("wallet")));
   assert.ok(usdcIssues.some((issue) => issue.includes("Review")));
 });
+
+
+test("proposal document links survive draft reload and remain scoped by program", () => {
+  const c = fixture("performance", [100]);
+  c.proposalDocuments = {
+    grip: { url: "https://gist.github.com/member/abcdef123", text: "Reviewed GRIP proposal" },
+    guba: { url: "https://gist.github.com/member/abcdef456" },
+  };
+  const restored = parseCycle(JSON.parse(JSON.stringify(c)));
+  assert.deepEqual(restored.proposalDocuments, c.proposalDocuments);
+  assert.equal(restored.policyConfirmed, true);
+  c.proposalDocuments.grip = { url: "javascript:alert(1)" };
+  assert.throws(() => parseCycle(c), /document URL/);
+  c.proposalDocuments.grip = { url: "https://user:secret@example.com/proposal" };
+  assert.throws(() => parseCycle(c), /document URL/);
+});
