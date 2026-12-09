@@ -17,6 +17,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## DAO calls & rewards
 
+- Keep JSON backup / Grape Manager import clearly visible in Step 1 alongside Excel / Google Sheet import; do not hide importing under Draft tools.
 - Keep the main workflow to three steps: Setup → Review rewards → Proposal & batches. Attendance and call notes are optional, not required stages.
 - Require wallet validation and distinct wallets only for members with positive payable rewards in the selected proposal's track and tokens, using the same rounding as the exported recipient batches. Zero-reward wallets must not block proposal readiness or export.
 - Zero-reward contribution rows do not require review and must not block exports. Keep them available for optional inspection and level editing; do not remove them from calculations or imported data.

@@ -294,6 +294,13 @@ export default function DaoRewards({
   if (!ready) return <p>Loading rewards draft…</p>;
   return (
     <section className="dao-rewards">
+          <input
+            ref={file}
+            type="file"
+            accept=".json,application/json"
+            hidden
+            onChange={(e) => void importFile(e.target.files?.[0])}
+          />
       <div className="rewards-toolbar">
         <div className="filter-tabs">
           {[
@@ -325,9 +332,6 @@ export default function DaoRewards({
           >
             <Download size={15} /> Backup
           </button>
-          <button className="button" onClick={() => file.current?.click()}>
-            <Upload size={15} /> Import worksheets / backup
-          </button>
           <button
             className="button"
             onClick={() => {
@@ -345,13 +349,6 @@ export default function DaoRewards({
           >
             Back up & start new cycle
           </button>
-          <input
-            ref={file}
-            type="file"
-            accept=".json,application/json"
-            hidden
-            onChange={(e) => void importFile(e.target.files?.[0])}
-          />
         </div>
         </details>
       </div>
@@ -404,6 +401,13 @@ export default function DaoRewards({
             cycle={cycle}
             onChange={patch}
           />
+          <section className="panel rewards-panel">
+            <h2>Import JSON backup</h2>
+            <p>Restore a rewards draft or import a Grape Manager JSON export.</p>
+            <button className="button" onClick={() => file.current?.click()}>
+              <Upload size={16} /> Import JSON
+            </button>
+          </section>
           {sheetImporter}
           {cycle.sheetImport && (
             <div className="panel rewards-panel">
