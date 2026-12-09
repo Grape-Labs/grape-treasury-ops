@@ -328,6 +328,10 @@ export default function ProposalGistUpload({
           {published?.text===text&&<p role="status">This exact proposal text has already been uploaded. Use its published link below, or edit the proposal to upload a new version.</p>}
           <PersonalGistPicker
             key={account.login}
+            onLoad={(guide) => {
+              setExistingUrl(guide.url);
+              onPublished({ url: guide.url });
+            }}
             onUse={onGuide}
             selected={cycle.proposalGistGuides?.[program]}
           />

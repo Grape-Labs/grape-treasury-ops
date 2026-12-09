@@ -28,4 +28,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Import actions must only import; never trigger an automatic backup download. Offer a separate, explicitly labeled download/backup button so the user chooses whether to save the current draft.
 - In the Gist section, let users paste an existing Gist link and explicitly apply it as the on-chain proposal document without requiring GitHub login or uploading a new Gist. Do not treat externally supplied text as verified against current allocations.
+- Loading a selected personal Gist must immediately populate the current proposal's Published description URL. Do not require a separate guide-selection or apply action for the loaded URL.
 - For dependent on-chain draft transactions, simulate and sign one transaction at a time, submit with preflight enabled, and confirm before building the next. Never ask users to bypass wallet security warnings.

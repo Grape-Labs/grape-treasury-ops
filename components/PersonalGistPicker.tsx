@@ -4,9 +4,11 @@ import { validateGistGuide, type PersonalGistGuide } from "@/lib/github-gists";
 type Gist = { id: string; title: string; files: string[]; public: boolean };
 export default function PersonalGistPicker({
   onUse,
+  onLoad,
   selected,
 }: {
   onUse: (guide: PersonalGistGuide | null) => void;
+  onLoad?: (guide: PersonalGistGuide) => void;
   selected?: PersonalGistGuide;
 }) {
   const [gists, setGists] = useState<Gist[]>([]),
@@ -54,7 +56,10 @@ export default function PersonalGistPicker({
       });
       const data = await response.json();
       if (!response.ok) throw Error(data.error);
-      setPreview(validateGistGuide(data.guide));
+      const guide = validateGistGuide(data.guide);
+      setPreview(guide);
+      onLoad?.(guide);
+      if (onLoad) setMessage("Gist loaded. Published description URL updated for this proposal.");
     } catch (error) {
       setMessage(
         error instanceof Error ? error.message : "Unable to load Gist.",
