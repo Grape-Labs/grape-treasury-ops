@@ -46,7 +46,7 @@ function Gate() {
     });
     const data = await response.json();
     if (!response.ok)
-      throw new Error(data.error || "Your session needs verification.");
+      throw Object.assign(new Error(data.error || "Your session needs verification."), { status: response.status });
     if (data.membership.wallet !== wallet)
       throw new Error("Connected wallet differs from the verified session.");
     if (!Number.isFinite(data.expires) || data.expires <= Date.now())
@@ -90,9 +90,9 @@ function Gate() {
     if (!verified) return;
     const timer = setTimeout(
       () => {
-        setVerified(null);
+        // Keep the workspace mounted while the same wallet renews its login.
         setError(
-          "Your membership session expired. Verify your wallet again to continue.",
+          "Your session needs verification. Your draft and proposal progress are preserved.",
         );
       },
       Math.max(0, verified.expires - Date.now()),
@@ -108,18 +108,24 @@ function Gate() {
       pending = true;
       try {
         const m = await checkSession(address, abort.signal);
-        if (identity.current === address)
+        if (identity.current === address) {
+          setError("");
           setVerified({
             wallet: address,
             membership: m.membership,
             expires: m.expires,
             checkedAt: Date.now(),
           });
+        }
       } catch (e) {
         if (!abort.signal.aborted && identity.current === address) {
-          setVerified(null);
+          const status = (e as Error & { status?: number }).status;
+          if (status === 403) setVerified(null);
+          else if (status === 401) setVerified((current) => current ? { ...current, expires: 0 } : null);
           setError(
-            e instanceof Error ? e.message : "Membership must be reverified.",
+            status === 401 || status === 403
+              ? (e instanceof Error ? e.message : "Membership must be reverified.")
+              : "Membership check temporarily unavailable. Your session and proposal progress are preserved; we’ll retry automatically.",
           );
         }
       } finally {
@@ -195,7 +201,13 @@ function Gate() {
       }
     }
   }
-  if (allowed) return <Treasury key={address} />;
+  const workspace = verified?.wallet === address ? (
+    <div hidden={!allowed} inert={!allowed}>
+      {allowed && error && <div className="alert" role="status">{error}</div>}
+      <Treasury key={address} />
+    </div>
+  ) : null;
+  if (allowed) return <>{workspace}</>;
   if (!address)
     return (
       <div className="welcome-page">
@@ -224,6 +236,8 @@ function Gate() {
       </div>
     );
   return (
+    <>
+    {workspace}
     <div className="membership-page">
       <header className="membership-top">
         <a
@@ -345,8 +359,8 @@ function Gate() {
           )}
           <p className="membership-signature">
             Verification asks you to sign a login message. No transaction, fee,
-            or spending approval. Sessions last 15 minutes; eligibility is
-            rechecked every minute while this page is open.
+            or spending approval. Sessions renew after successful membership checks while you are active.
+            Eligibility is rechecked every minute; inactive sessions expire after 15 minutes.
           </p>
           <div className="membership-links">
             <a
@@ -401,6 +415,7 @@ function Gate() {
         Grape Treasury OPS · On-chain membership. Community coordination.
       </footer>
     </div>
+    </>
   );
 }
 export default function AccessGate() {

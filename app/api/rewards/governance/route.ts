@@ -26,7 +26,7 @@ export const runtime = "nodejs";
 export async function POST(request: NextRequest) {
   try {
     assertOrigin(request);
-    const member = await requireMembership(request),
+    const member = await requireMembership(request, { maxAgeMs: 60_000 }),
       origin = requestOrigin(request);
     const body = JSON.parse(
       (await boundedBytes(request.body, 3 * 1024 * 1024)).toString("utf8"),

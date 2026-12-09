@@ -13,6 +13,7 @@ import {
 import { useWallet } from "./WalletProvider";
 import { streamProposal, streamProposalTitle } from "@/lib/reward-proposals";
 import type { RewardCycle } from "@/lib/rewards";
+import { restorePreparedDraft } from "@/lib/prepared-draft";
 import type { GovernanceDraftPlan } from "@/lib/governance-draft";
 import { download } from "@/lib/treasury";
 const LAST = "grape-treasury-ops:last-governance-draft";
@@ -127,7 +128,17 @@ export default function GovernanceDraftBuilder({
   }, []);
   useEffect(() => {
     generation.current++;
-    setPrepared(null);
+    let restored = null;
+    if (account?.address) {
+      try {
+        restored = restorePreparedDraft(
+          sessionStorage.getItem(`${LAST}:prepared:${account.address}:${program}`),
+          account.address,
+          JSON.stringify([cycle, url, governance, source]),
+        );
+      } catch {}
+    }
+    setPrepared(restored);
     setConsent(false);
     setProgress(0);
   }, [cycle, url, governance, source, account?.address]);
@@ -157,6 +168,14 @@ export default function GovernanceDraftBuilder({
       });
       if (!active.current || attempt !== generation.current) return;
       setPrepared(data);
+      try {
+        sessionStorage.setItem(`${LAST}:prepared:${account?.address}:${program}`, JSON.stringify({
+          wallet: account?.address,
+          basis: JSON.stringify([cycle, url, governance, source]),
+          expires: Date.now() + 30 * 60_000,
+          prepared: data,
+        }));
+      } catch {}
       setMessage(
         "Instructions prepared for review. GRAPE grants governance power; USDC and SOL transfer from the governance treasury. No transaction has been sent.",
       );
@@ -239,6 +258,7 @@ export default function GovernanceDraftBuilder({
       }
       if (!active.current || attempt !== generation.current) return;
       await request({ action: "verify", ...prepared });
+      try { sessionStorage.removeItem(`${LAST}:prepared:${account.address}:${program}`); } catch {}
       setProgress(prepared.plan.batches.length);
       setConsent(false);
       setMessage(

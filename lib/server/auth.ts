@@ -19,6 +19,7 @@ export type Token = {
   wallet: string;
   origin: string;
   expires: number;
+  membership?: Membership;
   nonce?: string;
   message?: string;
 };
@@ -175,15 +176,38 @@ export async function readSession(request: NextRequest) {
 }
 export async function requireMembership(
   request: NextRequest,
+  options: { maxAgeMs?: number } = {},
 ): Promise<Membership> {
   const token = await readSession(request);
-  const membership = await checkMembership(token.wallet, membershipRpc());
+  const cached = token.membership;
+  // Only a server-signed, recent proof for this wallet can avoid duplicate RPC work.
+  const maxAge = Math.min(Math.max(options.maxAgeMs ?? 0, 0), 60_000);
+  if (cached?.eligible && cached.wallet === token.wallet && Number.isFinite(cached.checkedAt) && cached.checkedAt <= Date.now() && Date.now() - cached.checkedAt < maxAge)
+    return cached;
+  const membership = await checkMembershipWithRetry(token.wallet);
   if (!membership.eligible)
     throw new AuthError(
       "Access requires deposited GRAPE and positive Vine reputation in this DAO.",
       403,
     );
   return membership;
+}
+export async function checkMembershipWithRetry(wallet: string): Promise<Membership> {
+  const endpoint = membershipRpc();
+  try {
+    return await checkMembership(wallet, endpoint, AbortSignal.timeout(8000));
+  } catch {
+    // Retry an unavailable read, never a successful ineligibility result.
+    return checkMembership(wallet, endpoint, AbortSignal.timeout(8000));
+  }
+}
+export async function renewSession(request: NextRequest, membership: Membership) {
+  const expires = Date.now() + SESSION_SECONDS * 1000;
+  const response = privateResponse({ membership, expires });
+  setAuthCookie(response, request, "session", await signToken({
+    kind: "session", wallet: membership.wallet, origin: requestOrigin(request), expires, membership,
+  }), SESSION_SECONDS);
+  return response;
 }
 export async function verifyMessage(
   wallet: string,
@@ -237,7 +261,7 @@ export function authFailure(error: unknown) {
   return privateResponse(
     {
       error:
-        "Membership verification is temporarily unavailable. Please retry; access remains locked.",
+        "Membership verification is temporarily unavailable. Your draft is preserved. Please retry shortly.",
     },
     503,
   );

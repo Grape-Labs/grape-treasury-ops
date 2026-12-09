@@ -38,7 +38,7 @@ const treasurySteps: GuideStep[] = [
     instructions: [
       "Balances load automatically after sign-in. A complete same-day browser cache is reused for the same wallet, account list and RPC; otherwise the app reads Solana. Check the observation time in the data banner.",
       "Open an account name to inspect its address, holdings, observation time, and source.",
-      "Refresh balances bypasses the daily cache whenever you need a newer reading. Failed account reads show the account label and address. A confirmed missing account offers View account and Remove from watchlist with confirmation; temporary RPC failures can be retried without removing the account. Cache dates use UTC; the app checks again on focus and while open. Failed or incomplete reads are not treated as a successful daily update.",
+      "Refresh balances bypasses the daily cache whenever you need a newer reading. Failed account reads show the account label and address. A confirmed missing account offers View account and Remove from watchlist with confirmation; temporary RPC failures can be retried without removing the account. Cache dates use UTC. Balances load once on workspace entry and stay unchanged until you press Refresh balances; switching tabs or returning from your wallet does not refresh them. Failed or incomplete reads are not treated as a successful daily update.",
     ],
     destination: "overview",
     action: "Open overview",
@@ -218,7 +218,7 @@ const articles: GuideArticle[] = [
     paragraphs: [
       "Connect wallet lists compatible Solana Wallet Standard wallets detected in your browser. Select a wallet and approve its connection prompt. Connecting alone does not sign anything. To unlock the workspace, select Verify DAO membership and sign the displayed login message. No transaction or spending approval is requested.",
       "Once connected, open your wallet button and choose Add to watchlist. You will still review the account label and address before saving. Connecting alone does not add the account.",
-      "Access requires a wallet-signed login, a positive GRAPE community-token deposit in Grape DAO governance, and positive Vine reputation in at least one season of that same DAO. A wallet token balance, council membership, or delegated voting power alone does not qualify. The signed server session lasts 15 minutes; eligibility is rechecked every minute while the app is open.",
+      "Access requires a wallet-signed login, a positive GRAPE community-token deposit in Grape DAO governance, and positive Vine reputation in at least one season of that same DAO. A wallet token balance, council membership, or delegated voting power alone does not qualify. Successful membership checks renew the signed 15-minute session while the app is open. Eligibility is rechecked every minute. Temporary verification failures preserve the still-valid session and proposal progress; expired sessions require re-verification without resetting the same-wallet draft.",
       "To disconnect, open the connected wallet button and select Disconnect. Your tracked account list stays in this browser. Disconnecting or changing the connected wallet locks the workspace, and export files already downloaded remain on your device.",
     ],
     destination: "overview" as GuideDestination,

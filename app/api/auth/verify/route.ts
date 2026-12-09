@@ -1,5 +1,4 @@
 import { NextRequest } from "next/server";
-import { checkMembership } from "@/lib/membership";
 import {
   requestOrigin,
   assertOrigin,
@@ -8,7 +7,7 @@ import {
   signToken,
   readToken,
   verifyMessage,
-  membershipRpc,
+  checkMembershipWithRetry,
   challengeCookie,
   authFailure,
   AuthError,
@@ -38,7 +37,7 @@ export async function POST(request: NextRequest) {
       ))
     )
       throw new AuthError("Wallet signature could not be verified.", 403);
-    const membership = await checkMembership(wallet, membershipRpc());
+    const membership = await checkMembershipWithRetry(wallet);
     if (!membership.eligible) {
       const denied = privateResponse(
         {
@@ -62,6 +61,7 @@ export async function POST(request: NextRequest) {
         wallet,
         origin: requestOrigin(request),
         expires,
+        membership,
       }),
       SESSION_SECONDS,
     );

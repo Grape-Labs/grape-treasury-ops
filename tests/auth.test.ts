@@ -140,7 +140,12 @@ test("signed member login grants a protected session; withdrawal revokes API acc
   const oldRpc = process.env.SOLANA_RPC_URL;
   process.env.SOLANA_RPC_URL = "https://trusted.example";
   let hasVine = true;
+  let unavailable = false;
+  let failNext = false;
+  let rpcReads = 0;
   global.fetch = async (url, init) => {
+    rpcReads++;
+    if (unavailable || failNext) { failNext = false; throw Error("Temporary RPC outage"); }
     assert.equal(url, "https://trusted.example");
     const body = JSON.parse(String(init?.body));
     return Response.json({
@@ -204,6 +209,24 @@ test("signed member login grants a protected session; withdrawal revokes API acc
     const allowed = await snapshot(memberRequest("/api/treasury-snapshot"));
     assert.equal(allowed.status, 200);
     assert.ok(Object.keys((await allowed.json()).readings).length > 0);
+    const { requireMembership } = await import("../lib/server/auth");
+    const signedProof = await readToken(cookie.value, "session", "https://treasury.example");
+    assert.equal(signedProof.membership?.wallet, member);
+    unavailable = true;
+    const readsBeforeCached = rpcReads;
+    assert.equal((await requireMembership(memberRequest("/api/rewards/governance"), { maxAgeMs: 60_000 })).wallet, member);
+    assert.equal(rpcReads, readsBeforeCached, "recent signed membership avoids repeating RPC for each signing step");
+    const outage = await session(memberRequest("/api/auth/session"));
+    assert.equal(outage.status, 503);
+    assert.ok(!outage.cookies.get("grape_ops_session"), "outages must not clear the session cookie");
+    const staleProof = await signToken({ ...signedProof, membership: { ...signedProof.membership!, checkedAt: Date.now() - 61_000 } });
+    await assert.rejects(requireMembership(new NextRequest("https://treasury.example/api/rewards/governance", { headers: { cookie: `grape_ops_session=${staleProof}` } }), { maxAgeMs: 60_000 }));
+    unavailable = false;
+    failNext = true;
+    const renewed = await session(memberRequest("/api/auth/session"));
+    assert.equal(renewed.status, 200, "one failed RPC read is retried");
+    assert.ok(renewed.cookies.get("grape_ops_session")?.value);
+    assert.ok((await renewed.json()).expires >= signedProof.expires, "successful activity renews the session");
     new DataView(deposit.buffer).setBigUint64(97, 0n, true);
     assert.equal(
       (await snapshot(memberRequest("/api/treasury-snapshot"))).status,

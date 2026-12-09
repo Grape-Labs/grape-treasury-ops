@@ -133,6 +133,7 @@ export default function Treasury() {
   );
   const file = useRef<HTMLInputElement>(null);
   const controller = useRef<AbortController | null>(null);
+  const loadedWallet = useRef<string | null>(null);
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE);
@@ -168,13 +169,17 @@ export default function Treasury() {
     let stopped = false;
     controller.current?.abort();
     cacheKey.current = null;
+    if (loadedWallet.current === connectedAccount.address) {
+      setBusy(false);
+      setProgress("");
+      return () => controller.current?.abort();
+    }
     setReadings({});
     setAccountFailures([]);
     setCachedBalances(false);
-    async function ensureFresh() {
+    async function loadInitialBalances() {
       if (
         stopped ||
-        document.visibilityState === "hidden" ||
         (controller.current && !controller.current.signal.aborted)
       )
         return;
@@ -184,6 +189,7 @@ export default function Treasury() {
         rpcUrl,
       );
       if (stopped) return;
+      loadedWallet.current = connectedAccount!.address;
       cacheKey.current = key;
       let cached: Record<string, Reading> | null = null;
       try {
@@ -197,19 +203,13 @@ export default function Treasury() {
       setCachedBalances(false);
       await refresh();
     }
-    void ensureFresh();
-    const timer = setInterval(() => void ensureFresh(), 60000);
-    const onFocus = () => void ensureFresh();
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onFocus);
+    void loadInitialBalances();
     return () => {
       stopped = true;
-      clearInterval(timer);
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onFocus);
       controller.current?.abort();
     };
-    // Re-evaluate the daily cache when identity, account scope or RPC changes.
+    // Only the first load for this wallet is automatic. Scope/settings edits cancel
+    // obsolete work; further balance reads require the Refresh balances button.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, accounts, rpcUrl, connectedAccount?.address]);
   useEffect(() => {
@@ -286,13 +286,18 @@ export default function Treasury() {
     if (controller.current && !controller.current.signal.aborted) return;
     setBusy(true);
     setCachedBalances(false);
+    const abort = new AbortController();
+    controller.current = abort;
     try {
+      cacheKey.current = connectedAccount?.address
+        ? await balanceCacheKey(connectedAccount.address, accounts, rpcUrl)
+        : null;
+      if (abort.signal.aborted) return;
       if (cacheKey.current) localStorage.removeItem(cacheKey.current);
     } catch {}
     setError("");
     setAccountFailures([]);
-    const abort = new AbortController();
-    controller.current = abort;
+    if (abort.signal.aborted) return;
     const completed: Reading[] = [];
     let failures = 0;
     for (let i = 0; i < accounts.length; i++) {
