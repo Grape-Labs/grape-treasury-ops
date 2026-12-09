@@ -61,7 +61,7 @@ Navigation may retain Template, Members & calls, Set levels, Budgets, and Propos
 
 ### Dates, starting data and historical records
 
-Compute recommendations from the runtime date using the configured DAO timezone (Europe/Athens for Grape), including year/month boundaries. Do not hardcode November or December 2026 or use an AI model's assumed date. Recommend the current calendar month while allowing a different month explicitly: early-month operators may be reviewing the previous month.
+Compute recommendations from the runtime date including month and year boundaries. Do not hardcode November or December 2026 or use an AI model's assumed date. Recommend the current calendar month while allowing a different month explicitly: early-month operators may be reviewing the previous month.
 
 Select a matching saved month when the backup contains it; otherwise use the backup's active period as the visible starting-data source. Distinguish "Load November's saved worksheets" from "Prepare December rewards." Offer Start current month (recommended) and Keep saved period. Never silently rename historical records, reinterpret source snapshot totals as the new month's actual rewards, or claim work occurred in the recommended month.
 
@@ -158,7 +158,7 @@ Test planned runway with and without a local reward cycle: average quarterly Mer
 
 Test compact worksheet filtering at 6-decimal GRAPE/USDC and 9-decimal SOL precision; ensure hidden zero rows keep participating in Merit denominators and shared-task calculations. Verify bulk review affects the intended visible or explicitly confirmed hidden-zero rows only. Check that editing a row to zero, adding a new row and using Undo keep the interface understandable without changing calculations unexpectedly.
 
-Test Athens month/year rollover, current-month versus saved-period selection, separate Merit quarter/duration, full-period budget scaling, both worksheet imports with overlapping IDs, duplicate/orphan handling, stale proposal clearing, source payout invalidation for a new cycle, and equality of selected-program review/proposal/batch totals after rounding. Verify partial account failures identify the exact label/address; suggest removal only for an explicit on-chain account-not-found response and require confirmation. RPC outages or malformed responses must not be treated as missing accounts.
+Test month/year rollover, current-month versus saved-period selection, separate Merit quarter/duration, full-period budget scaling, both worksheet imports with overlapping IDs, duplicate/orphan handling, stale proposal clearing, source payout invalidation for a new cycle, and equality of selected-program review/proposal/batch totals after rounding. Verify partial account failures identify the exact label/address; suggest removal only for an explicit on-chain account-not-found response and require confirmation. RPC outages or malformed responses must not be treated as missing accounts.
 
 Deliver working source, lockfile, environment-variable example with placeholders, setup/deployment guide, privacy/storage explanation, user guide and guided treasury/rewards tutorials. Include this rebuild prompt in the app with copy and download controls so another person can rebuild independently. Avoid inaccessible private dependencies, embedded secrets or essential fixtures containing real Discord/member mappings.
 
