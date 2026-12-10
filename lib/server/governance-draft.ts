@@ -93,7 +93,7 @@ export function transferInstructions(
   from: PublicKey,
   to: PublicKey,
   amount: string,
-  executionPayer: PublicKey = from,
+  destinationTokenAccount?: PublicKey,
 ): TransactionInstruction[] {
   if (token === "sol")
     return [
@@ -103,25 +103,12 @@ export function transferInstructions(
         lamports: atomicRewardAmount(amount, 9),
       }),
     ];
-  const destination = ata(to, USDC),
+  const destination = destinationTokenAccount ?? ata(to, USDC),
     source = ata(from, USDC);
-  const create = new TransactionInstruction({
-    programId: ATA,
-    keys: [
-      { pubkey: executionPayer, isSigner: true, isWritable: true },
-      { pubkey: destination, isSigner: false, isWritable: true },
-      { pubkey: to, isSigner: false, isWritable: false },
-      { pubkey: USDC, isSigner: false, isWritable: false },
-      { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
-      { pubkey: TOKEN, isSigner: false, isWritable: false },
-    ],
-    data: Buffer.from([1]),
-  });
   const data = Buffer.alloc(9);
   data[0] = 3;
   data.writeBigUInt64LE(atomicRewardAmount(amount, 6), 1);
   return [
-    create,
     new TransactionInstruction({
       programId: TOKEN,
       keys: [
@@ -132,6 +119,22 @@ export function transferInstructions(
       data,
     }),
   ];
+}
+// Use existing accounts only. Prefer the standard address, then an existing
+// non-associated USDC account owned by the recipient. Never create an ATA.
+export async function existingUsdcDestination(connection: Connection, recipient: PublicKey) {
+  const associated = ata(recipient, USDC);
+  const usable = (account: Awaited<ReturnType<Connection["getAccountInfo"]>>) =>
+    !!account?.owner.equals(TOKEN) && account.data.length >= 165 &&
+    new PublicKey(account.data.subarray(0, 32)).equals(USDC) &&
+    new PublicKey(account.data.subarray(32, 64)).equals(recipient) &&
+    account.data[108] === 1;
+  if (usable(await connection.getAccountInfo(associated, "confirmed"))) return associated;
+  const existing = await connection.getTokenAccountsByOwner(recipient, { mint: USDC }, "confirmed");
+  const candidates = existing.value.filter(({ account }) => usable(account))
+    .sort((a, b) => a.pubkey.toBase58().localeCompare(b.pubkey.toBase58(), "en"));
+  if (candidates.length) return candidates[0].pubkey;
+  throw new AuthError(`Cannot prepare USDC transfer: recipient ${recipient.toBase58()} has no usable existing USDC token account. No ATA creation is included.`, 400);
 }
 export async function grantInstructions(
   version: number,
@@ -417,7 +420,8 @@ export async function prepareGovernanceDraft(
               recordExists,
               native,
             )
-          : transferInstructions(token, treasury, to, amount, native);
+          : transferInstructions(token, treasury, to, amount,
+              token === "usdc" ? await existingUsdcDestination(connection, to) : undefined);
       groups.push({
         token,
         recipient,
@@ -562,6 +566,8 @@ export async function draftStep(
     simulate?: boolean;
   } = {},
 ) {
+  if (plan.groups?.some((group) => group.instructions.some((ix) => ix.programId === ATA.toBase58())))
+    throw new AuthError("This prepared draft contains recipient ATA creation from an older version. Prepare the rewards again for transfer-only instructions. Existing on-chain drafts are not modified automatically.", 400);
   if (
     !Number.isInteger(index) ||
     index < 0 ||

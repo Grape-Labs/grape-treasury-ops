@@ -23,3 +23,7 @@ The similarly named `sendVersionedTransactions.tsx` is not the sender called by 
 ## Validation and limits
 
 Regression coverage compares the OPS compiler with the reference v0 construction, signs/deserializes the wire transaction, verifies its exact message and bytes, rejects changed instructions/signatures, and checks packet sizes with compute-fee overhead. These are local tests, not evidence that a production Phantom transaction landed. Deployment and a live user signing retest remain necessary.
+
+## Recipient token accounts (updated 2026-12-10)
+
+The reference `BatchSendView.tsx` checks recipient ATA existence and creates an ATA only when missing; `TokenTransferView.tsx` also conditionally creates missing accounts. OPS previously added an idempotent creation instruction for every USDC recipient, which produced the repeated Create ATA labels. At the user's explicit direction, OPS now includes **no recipient ATA creation at all**. It validates existing USDC accounts, preferring the ATA and otherwise using another initialized account for the same mint and owner. A missing usable account stops preparation; rewards are not silently omitted. GRAPE remains a governance deposit/grant, not a transfer to the recipient ATA. Missing governance token-owner records are distinct accounts and can still be created for voting-power grants. Old prepared plans containing ATA creation are rejected and must be prepared again; existing on-chain proposals are not silently changed.

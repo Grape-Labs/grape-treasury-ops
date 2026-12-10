@@ -73,15 +73,15 @@ test("GRAPE uses a governance deposit without the recipient signing, not an SPL 
     encodeDraftInstruction(deposit),
   );
 });
-test("USDC prepares idempotent recipient ATA creation and token transfer; SOL is a native transfer", () => {
-  const [create, transfer] = transferInstructions(
+test("USDC prepares only a token transfer; SOL is a native transfer", () => {
+  const [transfer] = transferInstructions(
     "usdc",
     treasury,
     recipient,
     "12.000001",
   );
-  assert.equal(create.data[0], 1);
-  assert.equal(create.keys[2].pubkey.toBase58(), recipient.toBase58());
+  assert.equal(transferInstructions("usdc", treasury, recipient, "1").length, 1);
+  assert.equal(transferInstructions("sol", treasury, recipient, "1").length, 1);
   assert.equal(
     transfer.programId.toBase58(),
     "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
