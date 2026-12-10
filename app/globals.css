@@ -3607,3 +3607,4 @@ select.form-input,
 .governance-preview-image { color: #a7b6c8; font-size: 13px; }
 .governance-preview-document { display: block; text-align: right; margin-top: 24px; }
 .governance-proposal-preview > footer { border-top: 1px solid #334253; padding-top: 18px; margin-top: 24px; color: #a7b6c8; font-size: 12px; line-height: 1.6; }
+.governance-operation-message { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow-y: auto; }

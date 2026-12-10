@@ -46,9 +46,32 @@ export function governanceFailure(error: unknown, stage: string) {
   if (rpcCode === -32601) reason = "The configured server RPC does not support a required Solana method. The administrator must check SOLANA_RPC_URL.";
   if (/401|403|unauthorized|forbidden|invalid api.key/i.test(detail)) reason = "The configured server RPC rejected access. The administrator must check its API key, allowlist and SOLANA_RPC_URL.";
   const transactionDetail = error instanceof SendTransactionError
-    ? error.transactionError.message.match(/(?:Error processing Instruction \d+: [A-Za-z0-9 :.,_()-]+|Transaction signature verification failure|Blockhash not found|Transaction results in an account[^\n]*insufficient funds[^\n]*|invalid account data for instruction|invalid instruction data|account not found|insufficient funds for fee|already processed|Program failed to complete|Transaction too large|Transaction version[^\n]*not supported)/i)?.[0]?.replace(/https?:\/\/\S+/g, "[redacted]").slice(0, 300)
+    ? safeGovernanceDetail(error.transactionError.message)
+    : undefined;
+  const programLogs = error instanceof SendTransactionError
+    ? (error.transactionError.logs ?? []).slice(-10).map(safeGovernanceDetail)
+    : undefined;
+  const chainError = error instanceof GovernancePreflightError && error.chainError !== undefined
+    ? safeGovernanceDetail(JSON.stringify(error.chainError))
     : undefined;
   // Do not log raw messages: transport errors can include credential-bearing RPC URLs.
-  console.error("Governance request failed", { stage, type: error instanceof Error ? error.name : "unknown", rpcCode, transactionDetail });
-  return privateResponse({ error: `${stage}: ${reason}${transactionDetail ? ` ${transactionDetail}` : ""}`, stage, ...(rpcCode !== undefined ? { rpcCode } : {}) }, status);
+  console.error("Governance request failed", { stage, type: error instanceof Error ? error.name : "unknown", rpcCode, transactionDetail, chainError, programLogs });
+  return privateResponse({ error: `${stage}: ${reason}${transactionDetail ? ` RPC reason: ${transactionDetail}` : ""}${chainError ? ` Solana error: ${chainError}` : ""}`, stage, programLogs, chainError, ...(rpcCode !== undefined ? { rpcCode } : {}) }, status);
+}
+
+export class GovernancePreflightError extends SendTransactionError {
+  constructor(message: string, logs: string[] | undefined, public chainError?: unknown) {
+    super({ action: "simulate", signature: "", transactionMessage: message, logs });
+  }
+}
+
+// RPC/provider messages and public program logs are untrusted text, never HTML.
+// Keep the reason, but do not expose credentials embedded in provider error URLs.
+export function safeGovernanceDetail(value: string) {
+  return value
+    .replace(/https?:\/\/[^\s"'<>]+/gi, "[RPC URL redacted]")
+    .replace(/\bBearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/\b(api[-_]?key|token|secret|authorization)\s*[:=]\s*["']?[^\s,;"']+/gi, "$1=[redacted]")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, "")
+    .slice(0, 1200);
 }

@@ -60,3 +60,42 @@ test("draft compiler matches governance.so's v0 message construction and preserv
   assert.deepEqual(verified.serialize(), returnedBytes);
   assert.ok(returnedBytes.length <= 1232);
 });
+
+test("preflight rejection recovers structured Solana errors and logs without resubmitting", async () => {
+  const { compileDraftTransaction } = await import("../lib/server/governance-draft");
+  const { submitSignedDraft } = await import("../lib/server/governance-transaction");
+  const signer = Keypair.generate();
+  const tx = compileDraftTransaction(signer.publicKey, [SystemProgram.transfer({ fromPubkey: signer.publicKey, toPubkey: Keypair.generate().publicKey, lamports: 1 })], PublicKey.default.toBase58());
+  tx.sign([signer]);
+  const bytes = tx.serialize();
+  let sends = 0;
+  const connection = {
+    sendRawTransaction: async (actual: Uint8Array, options: { skipPreflight: boolean }) => {
+      sends++;
+      assert.deepEqual(actual, bytes);
+      assert.equal(options.skipPreflight, false);
+      throw new SendTransactionError({ action: "simulate", signature: "", transactionMessage: "Transaction simulation failed: provider-specific rejection https://rpc.example/?api-key=private-value", logs: [] });
+    },
+    simulateTransaction: async (actual: import("@solana/web3.js").VersionedTransaction, options: { sigVerify: boolean; replaceRecentBlockhash: boolean }) => {
+      assert.deepEqual(actual.serialize(), bytes);
+      assert.equal(options.sigVerify, true);
+      assert.equal(options.replaceRecentBlockhash, false);
+      return { value: { err: { InstructionError: [2, { Custom: 601 }] }, logs: ["Program log: proposal authority is not valid", "Program log: secret=private-value https://rpc.example/private-value"] } };
+    },
+  } as unknown as import("@solana/web3.js").Connection;
+  try { await submitSignedDraft(connection, bytes); assert.fail("must reject"); }
+  catch (error) {
+    const response = await governanceFailure(error, "Submitting transaction").json();
+    assert.match(response.error, /provider-specific rejection/);
+    assert.match(response.error, /InstructionError/);
+    assert.ok(response.programLogs.includes("Program log: proposal authority is not valid"));
+    assert.ok(!JSON.stringify(response).includes("private-value"));
+  }
+  assert.equal(sends, 1);
+});
+
+test("failed diagnostic simulation cannot replace the original preflight rejection", async () => {
+  const { submitSignedDraft } = await import("../lib/server/governance-transaction");
+  const connection = { sendRawTransaction: async () => { throw new SendTransactionError({ action: "simulate", signature: "", transactionMessage: "Unrecognized but important RPC rejection", logs: ["Program log: original failure"] }); } } as unknown as import("@solana/web3.js").Connection;
+  await assert.rejects(submitSignedDraft(connection, new Uint8Array()), /Unrecognized but important RPC rejection/);
+});

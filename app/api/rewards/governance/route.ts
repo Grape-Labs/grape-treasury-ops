@@ -1,4 +1,4 @@
-import { validateSignedDraftTransaction } from "@/lib/server/governance-transaction";
+import { validateSignedDraftTransaction, submitSignedDraft } from "@/lib/server/governance-transaction";
 import { governanceFetch, governanceFailure } from "@/lib/server/governance-rpc";
 import { GUIDE_PROGRAMS, type GuideProgram } from "@/lib/proposal-guides";
 import { NextRequest } from "next/server";
@@ -157,11 +157,7 @@ export async function POST(request: NextRequest) {
         throw new AuthError("Invalid signed transaction.", 400);
       const bytes = Buffer.from(body.transaction, "base64");
       await validateSignedDraftTransaction(bytes, ticket, member.wallet);
-      const signature = await connection.sendRawTransaction(bytes, {
-        skipPreflight: false,
-        preflightCommitment: "confirmed",
-        maxRetries: 2,
-      });
+      const signature = await submitSignedDraft(connection, bytes);
       try {
         const result = await connection.confirmTransaction(
           {

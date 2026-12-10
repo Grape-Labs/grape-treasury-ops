@@ -1,6 +1,7 @@
-import { VersionedTransaction } from "@solana/web3.js";
+import { VersionedTransaction, SendTransactionError, type Connection } from "@solana/web3.js";
 import { sha256 } from "../reward-versions";
 import { AuthError } from "./auth";
+import { GovernancePreflightError } from "./governance-rpc";
 
 export async function validateSignedDraftTransaction(bytes: Uint8Array, ticket: { messageHash?: string; blockhash?: string }, wallet: string) {
   let transaction: VersionedTransaction;
@@ -24,4 +25,26 @@ export async function validateSignedDraftTransaction(bytes: Uint8Array, ticket: 
       throw new AuthError("The wallet signature is invalid for the returned transaction. No transaction was submitted; reconnect the wallet and retry.", 400);
   }
   return transaction;
+}
+
+export async function submitSignedDraft(connection: Connection, bytes: Uint8Array) {
+  try {
+    return await connection.sendRawTransaction(bytes, {
+      skipPreflight: false, preflightCommitment: "confirmed", maxRetries: 2,
+    });
+  } catch (error) {
+    if (!(error instanceof SendTransactionError)) throw error;
+    // Like governance.so's sender, recover program logs by simulation on failure.
+    // Simulate the original signed bytes without changing their blockhash/signatures.
+    let chainError: unknown;
+    let logs = error.transactionError.logs;
+    try {
+      const simulation = await connection.simulateTransaction(VersionedTransaction.deserialize(bytes), {
+        sigVerify: true, replaceRecentBlockhash: false, commitment: "confirmed",
+      });
+      chainError = simulation.value.err ?? undefined;
+      if (simulation.value.logs?.length) logs = simulation.value.logs;
+    } catch { /* Preserve the original rejection even if diagnostic simulation fails. */ }
+    throw new GovernancePreflightError(error.transactionError.message, logs, chainError);
+  }
 }

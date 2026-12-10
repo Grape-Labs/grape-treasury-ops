@@ -150,7 +150,10 @@ export default function GovernanceDraftBuilder({
     });
     const data = await response.json();
     if (!response.ok)
-      throw Error(data.error ?? "Unable to prepare governance draft.");
+      throw Error([
+        data.error ?? "Unable to prepare governance draft.",
+        ...(Array.isArray(data.programLogs) && data.programLogs.length ? ["Program logs:", ...data.programLogs] : []),
+      ].join("\n"));
     return data;
   }
   async function prepare() {
@@ -695,7 +698,7 @@ export default function GovernanceDraftBuilder({
           Open draft in governance.so
         </a>
       )}
-      {message && <p role="status">{message}</p>}
+      {message && <p role="status" className="governance-operation-message">{message}</p>}
     </details>
   );
 }
