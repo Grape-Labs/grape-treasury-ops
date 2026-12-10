@@ -662,7 +662,7 @@ export async function draftStep(
         : null;
     if (simulation.value.err)
       throw new AuthError(
-        "Draft simulation failed. Check proposal permissions and fee/rent SOL, or finish the draft in governance.so.",
+        `Draft simulation failed: ${JSON.stringify(simulation.value.err)}. No signing request was sent. Check proposal permissions and payer SOL for fees, rent and deposit.`,
         400,
       );
   }

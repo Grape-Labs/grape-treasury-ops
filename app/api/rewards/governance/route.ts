@@ -1,3 +1,4 @@
+import { governanceFetch, governanceFailure } from "@/lib/server/governance-rpc";
 import { GUIDE_PROGRAMS, type GuideProgram } from "@/lib/proposal-guides";
 import { NextRequest } from "next/server";
 import { Connection, Transaction } from "@solana/web3.js";
@@ -24,16 +25,24 @@ import {
 } from "@/lib/server/governance-draft";
 export const runtime = "nodejs";
 export async function POST(request: NextRequest) {
+  let stage = "Membership verification";
   try {
     assertOrigin(request);
     const member = await requireMembership(request, { maxAgeMs: 60_000 }),
       origin = requestOrigin(request);
+    stage = "Reading proposal request";
     const body = JSON.parse(
       (await boundedBytes(request.body, 3 * 1024 * 1024)).toString("utf8"),
     );
+    const stages: Record<string, string> = {
+      source: "Resolving treasury", prepare: "Preparing proposal", build: "Building transaction",
+      buildBatch: "Building transaction", send: "Submitting transaction", verify: "Verifying proposal",
+    };
+    stage = stages[body.action] ?? "Reading proposal request";
     const connection = new Connection(membershipRpc(), {
       commitment: "confirmed",
       disableRetryOnRateLimit: true,
+      fetch: governanceFetch,
     });
     if (body.action === "source") {
       if (
@@ -189,6 +198,6 @@ export async function POST(request: NextRequest) {
     }
     throw new AuthError("Unsupported draft action.", 400);
   } catch (error) {
-    return authFailure(error);
+    return stage === "Membership verification" ? authFailure(error) : governanceFailure(error, stage);
   }
 }

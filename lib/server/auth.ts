@@ -258,11 +258,15 @@ export function authFailure(error: unknown) {
     "Membership verification unavailable:",
     error instanceof Error ? error.name : "unknown",
   );
-  return privateResponse(
-    {
-      error:
-        "Membership verification is temporarily unavailable. Your draft is preserved. Please retry shortly.",
-    },
-    503,
-  );
+  const detail = error instanceof Error ? error.message : "";
+  const hint = /401|403|unauthorized|forbidden|invalid api.key/i.test(detail)
+    ? "The server RPC rejected access; the administrator must check SOLANA_RPC_URL and its API key or allowlist."
+    : /429|rate.limit|too many requests/i.test(detail)
+      ? "The server RPC is rate-limited; retry shortly."
+      : "The server could not read membership records from Solana; retry shortly.";
+  return privateResponse({
+    error: `Membership verification unavailable. ${hint} Your draft is preserved.`,
+    code: "MEMBERSHIP_UNAVAILABLE",
+    stage: "Membership verification",
+  }, 503);
 }
