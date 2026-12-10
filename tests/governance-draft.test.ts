@@ -329,3 +329,13 @@ test("packs 20 real governance grant insertions within wire limits without losin
     /size limit/,
   );
 });
+
+test("proposal creation is isolated, then 18 insertions fit in one bounded signing window", async () => {
+  const { draftSigningWindow } = await import("../lib/governance-draft");
+  assert.equal(draftSigningWindow(0, 19, false), 1);
+  assert.equal(draftSigningWindow(1, 19, true), 19);
+  assert.equal(draftSigningWindow(0, 19, true), 19);
+  assert.equal(draftSigningWindow(1, 50, true), 21);
+  assert.equal(draftSigningWindow(21, 50, true), 41);
+  assert.equal(draftSigningWindow(41, 50, true), 50);
+});

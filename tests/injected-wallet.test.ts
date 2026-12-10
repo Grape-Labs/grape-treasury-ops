@@ -42,3 +42,35 @@ test("fallback refuses to turn a batch into individual signing prompts", async (
   assert.equal(wallet.features["solana:signMessage"], undefined);
   assert.ok(wallet.features["solana:signTransaction"]);
 });
+
+test("18 v0 draft transactions use one signAllTransactions request, never 18 signing calls", async () => {
+  const { Keypair, TransactionMessage, VersionedTransaction } = await import("@solana/web3.js");
+  const signer = Keypair.generate();
+  let batches = 0, singles = 0;
+  const wallet = injectedWallet("Phantom", {
+    publicKey: signer.publicKey, connect: async () => ({ publicKey: signer.publicKey }), disconnect: async () => {},
+    signTransaction: async (transaction) => { singles++; return transaction; },
+    signAllTransactions: async (transactions) => {
+      batches++;
+      for (const transaction of transactions) {
+        assert.ok(transaction instanceof VersionedTransaction);
+        transaction.sign([signer]);
+      }
+      return transactions;
+    },
+  });
+  const inputs = Array.from({ length: 18 }, (_, i) => ({ transaction: new VersionedTransaction(new TransactionMessage({
+    payerKey: signer.publicKey, recentBlockhash: PublicKey.default.toBase58(),
+    instructions: [SystemProgram.transfer({ fromPubkey: signer.publicKey, toPubkey: Keypair.generate().publicKey, lamports: i + 1 })],
+  }).compileToV0Message()).serialize() }));
+  const feature = wallet.features["solana:signTransaction"] as { signTransaction: (...inputs: { transaction: Uint8Array }[]) => Promise<{ signedTransaction: Uint8Array }[]> };
+  const signed = await feature.signTransaction(...inputs);
+  assert.equal(batches, 1);
+  assert.equal(singles, 0);
+  assert.equal(signed.length, 18);
+  for (let i = 0; i < signed.length; i++) {
+    const result = VersionedTransaction.deserialize(signed[i].signedTransaction);
+    assert.deepEqual(result.message.serialize(), VersionedTransaction.deserialize(inputs[i].transaction).message.serialize());
+    assert.ok(result.signatures[0].some((byte) => byte !== 0));
+  }
+});

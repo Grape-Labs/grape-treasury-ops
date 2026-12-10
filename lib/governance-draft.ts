@@ -13,8 +13,11 @@ export type DraftGroup = {
   delivery: "governance-power-grant" | "transfer";
   instructions: DraftInstruction[];
 };
-// Confirm each transaction before building the next so wallet simulation sees its dependencies.
-export const MAX_DRAFT_SIGN_BATCH = 1;
+// Confirm proposal creation first, then batch-sign independent insertions.
+export const MAX_DRAFT_SIGN_BATCH = 20;
+export function draftSigningWindow(start: number, count: number, proposalExists: boolean) {
+  return !proposalExists ? Math.min(1, count) : Math.min(Math.max(1, start) + MAX_DRAFT_SIGN_BATCH, count);
+}
 export type GovernanceDraftPlan = {
   schema: 1;
   createdAt: string;

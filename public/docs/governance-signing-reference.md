@@ -17,7 +17,7 @@ The similarly named `sendVersionedTransactions.tsx` is not the sender called by 
 - Proposal SDK instruction ordering and draft-only behavior are preserved. OPS currently supports the connected wallet's GRAPE owner record; delegated/council author selection and voter-weight add-ins remain outside its supported direct-creation scope and must not be bypassed.
 - Explicit compute-unit limit and priority-fee instructions are fixed before simulation and signing. This is an OPS addition to keep the server's signed message binding stable when using Phantom; the active reference sender does not inject these instructions itself.
 - OPS simulates the exact v0 message/blockhash before signing, verifies signatures over its raw message bytes, and submits those original signed bytes without recompilation.
-- OPS intentionally retains preflight and confirms one dependency before requesting the next signature. The reference signs batches (normally up to 20 sequential entries), and its sender defaults to skipping preflight. Those defaults are not copied merely to hide a failure.
+- OPS intentionally retains preflight and confirms proposal-account creation before requesting a batch of up to 20 insertion signatures. It then submits and confirms the signed transactions sequentially. The reference signs batches (normally up to 20 sequential entries), and its sender defaults to skipping preflight. The skip-preflight default is not copied merely to hide a failure.
 - OPS retains origin/wallet/expiry-bound server tickets and exact message hashes. Arbitrary wallet changes must still fail validation.
 
 ## Validation and limits

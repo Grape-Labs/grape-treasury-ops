@@ -49,7 +49,7 @@ import {
   type GovernanceDraftPlan,
   GOVERNANCE_REFERENCE_COMMIT,
   atomicRewardAmount,
-  MAX_DRAFT_SIGN_BATCH,
+  draftSigningWindow,
 } from "../governance-draft";
 import { AuthError } from "./auth";
 const TOKEN = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"),
@@ -718,7 +718,7 @@ export async function buildDraftSigningBatch(
     );
   const block = await connection.getLatestBlockhash("confirmed");
   const steps = [];
-  const end = Math.min(start + MAX_DRAFT_SIGN_BATCH, plan.batches.length);
+  const end = draftSigningWindow(start, plan.batches.length, !!state);
   let simulated = false;
   for (let index = start; index < end; index++) {
     const step = await draftStep(connection, plan, index, {

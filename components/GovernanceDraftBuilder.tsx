@@ -14,6 +14,7 @@ import { useWallet } from "./WalletProvider";
 import { streamProposal, streamProposalTitle } from "@/lib/reward-proposals";
 import type { RewardCycle } from "@/lib/rewards";
 import { restorePreparedDraft } from "@/lib/prepared-draft";
+import { MAX_DRAFT_SIGN_BATCH } from "@/lib/governance-draft";
 import type { GovernanceDraftPlan } from "@/lib/governance-draft";
 import { download } from "@/lib/treasury";
 const LAST = "grape-treasury-ops:last-governance-draft";
@@ -217,7 +218,7 @@ export default function GovernanceDraftBuilder({
       while (index < prepared.plan.batches.length) {
         if (!active.current || attempt !== generation.current) return;
         setProgress(index);
-        setMessage("Preparing the next draft transaction…");
+        setMessage("Preparing the next signing batch…");
         const batch = await request({
           action: "buildBatch",
           ...prepared,
@@ -229,7 +230,7 @@ export default function GovernanceDraftBuilder({
         );
         if (steps.length) {
           setMessage(
-            `Review transaction ${index + 1} of ${prepared.plan.batches.length} in your wallet. Each transaction is simulated, signed and confirmed before the next. Network fees, account rent and any required proposal deposit apply. No rewards execute.`,
+            `Approve ${steps.length === 1 ? "this transaction" : `this batch of ${steps.length} transactions`} in your wallet. Signed transactions submit and confirm in order. Network fees, account rent and any required proposal deposit apply. No rewards execute.`,
           );
           const signed = await signTransactions(
             steps.map((step: { transaction: string }) =>
@@ -570,8 +571,7 @@ export default function GovernanceDraftBuilder({
             <br />
             Treasury source: <code>{prepared.plan.treasury}</code>
             <br />
-            {prepared.plan.batches.length} wallet signing
-            request(s)
+            Typically {1 + Math.ceil(Math.max(0, prepared.plan.batches.length - 1) / MAX_DRAFT_SIGN_BATCH)} wallet approval request(s)
             {" · "}
             {prepared.plan.groups.length} recipients
             {" · "}
@@ -579,8 +579,8 @@ export default function GovernanceDraftBuilder({
             {" · "}execution delay {prepared.plan.holdUpSeconds} seconds.
             <br />
             Instructions are packed within transaction size limits. Transactions
-            are simulated and signed one at a time, with confirmation before
-            the next request. If your wallet displays a security warning, close
+            create the proposal first, then request batch approval for up to {MAX_DRAFT_SIGN_BATCH} instruction transactions at once.
+            Each signed transaction is submitted and confirmed in order. Your wallet controls how it displays batch approval. If your wallet displays a security warning, close
             the request and stop; do not bypass it.
           </p>
           <details open>
