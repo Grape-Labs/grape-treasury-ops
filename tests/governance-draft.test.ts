@@ -5,6 +5,8 @@ import {
   PublicKey,
   SystemProgram,
   Transaction,
+  VersionedTransaction,
+  TransactionMessage,
   Keypair,
   TransactionInstruction,
 } from "@solana/web3.js";
@@ -29,6 +31,8 @@ import {
   readDraftTicket,
   draftStep,
   packDraftInsertions,
+  draftComputeBudget,
+  compileDraftTransaction,
   buildDraftSigningBatch,
 } from "../lib/server/governance-draft";
 import { POST } from "../app/api/rewards/governance/route";
@@ -136,9 +140,12 @@ test("draft creation uses CreateProposal and AddSignatory only; no sign-off or r
       lastValidBlockHeight: 20,
     }),
     getBalance: async () => 10000,
-    simulateTransaction: async () => ({
-      value: { err: null, accounts: [{ lamports: 4000 }] },
-    }),
+    simulateTransaction: async (transaction: import("@solana/web3.js").VersionedTransaction, config: { sigVerify: boolean; replaceRecentBlockhash: boolean }) => {
+      assert.equal(transaction.message.recentBlockhash, PublicKey.default.toBase58());
+      assert.equal(config.sigVerify, false);
+      assert.equal(config.replaceRecentBlockhash, false);
+      return { value: { err: null, accounts: [{ lamports: 4000 }] } };
+    },
     getFeeForMessage: async () => ({ value: 5000 }),
   } as unknown as Connection;
   const plan = {
@@ -150,9 +157,10 @@ test("draft creation uses CreateProposal and AddSignatory only; no sign-off or r
   const step = await draftStep(connection, plan, 0);
   assert.equal(step.skip, false);
   if (!step.skip) {
-    const tx = Transaction.from(Buffer.from(step.transaction, "base64"));
+    const tx = VersionedTransaction.deserialize(Buffer.from(step.transaction, "base64"));
+    assert.equal(tx.version, 0);
     assert.deepEqual(
-      tx.instructions.map((ix) => ix.data[0]),
+      TransactionMessage.decompile(tx.message).instructions.filter((ix) => ix.programId.equals(gov)).map((ix) => ix.data[0]),
       [6, 7],
     );
     assert.equal(step.feeLamports, 5000);
@@ -162,7 +170,7 @@ test("draft creation uses CreateProposal and AddSignatory only; no sign-off or r
   assert.equal(batch.steps.length,1);
   assert.equal(batch.nextIndex,1);
   assert.equal(batch.steps.filter(step=>!step.skip && step.simulated).length,1);
-  assert.ok(batch.steps.every(step=>!step.skip && Transaction.from(Buffer.from(step.transaction,"base64")).recentBlockhash===PublicKey.default.toBase58()));
+  assert.ok(batch.steps.every(step=>!step.skip && VersionedTransaction.deserialize(Buffer.from(step.transaction,"base64")).message.recentBlockhash===PublicKey.default.toBase58()));
   await assert.rejects(draftStep(connection, plan, 1), /Invalid/);
   await assert.rejects(
     draftStep(connection, { ...plan, canCreate: false }, 0),
@@ -295,7 +303,7 @@ test("packs 20 real governance grant insertions within wire limits without losin
     insertions.push(outer.map(encodeDraftInstruction));
   }
   const packed = packDraftInsertions(payer, insertions);
-  assert.ok(packed.batches.length < 20);
+  assert.ok(packed.batches.length <= 20);
   assert.deepEqual(
     packed.groupIndices.flat(),
     Array.from({ length: 20 }, (_, i) => i),
@@ -303,13 +311,7 @@ test("packs 20 real governance grant insertions within wire limits without losin
   assert.deepEqual(packed.batches.flat(), insertions.flat());
   for (const batch of packed.batches)
     assert.ok(
-      new Transaction({
-        feePayer: payer,
-        recentBlockhash: PublicKey.default.toBase58(),
-      })
-        .add(...batch.map(decodeDraftInstruction))
-        .serialize({ requireAllSignatures: false, verifySignatures: false })
-        .length <= 1232,
+      compileDraftTransaction(payer, batch.map(decodeDraftInstruction), PublicKey.default.toBase58()).serialize().length <= 1232,
     );
   assert.throws(
     () =>

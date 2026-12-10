@@ -1,6 +1,6 @@
 import type { Amounts } from "./rewards";
 export const GOVERNANCE_REFERENCE_COMMIT =
-  "77231a772a2760374ab8c0f8238195caf875f06d";
+  "f671ed0d9e2a4a81f11847e807db7469e13a5c16";
 export type DraftInstruction = {
   programId: string;
   keys: { pubkey: string; isSigner: boolean; isWritable: boolean }[];

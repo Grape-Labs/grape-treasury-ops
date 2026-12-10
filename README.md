@@ -76,6 +76,8 @@ The authenticated snapshot endpoint returns normalized readings, not the origina
 
 ## Sources reviewed
 
+- Proposal signing was rechecked against the current `OMG-Labs/grape-governance` GitHub HEAD, `f671ed0d9e2a4a81f11847e807db7469e13a5c16`, on 2026-12-10. See [the signing reference comparison](public/docs/governance-signing-reference.md) for the active call path, v0 message alignment and intentional safety differences.
+
 - Official branding: https://www.grapedao.org/ — `grape-avatar.991af119.png`, copied to `public/grape-logo.png`.
 - Grape Labs public repository catalog: https://github.com/Grape-Labs and existing governance/DAO package manifests. The new `Grape-Labs/grape-treasury-ops` remote is configured locally but was unavailable through the public GitHub API; the initial checkout had no commits or source to review.
 - Membership sources: https://github.com/Grape-Labs/grape-governance (`spl_governance` IDL / member UI), https://github.com/Grape-Labs/og-reputation-dashboard (`VineReputation.tsx`), and https://github.com/Grape-Labs/vine-reputation-npm (`src/index.ts` PDA seeds and decoders).

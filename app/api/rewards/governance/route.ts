@@ -1,7 +1,8 @@
+import { validateSignedDraftTransaction } from "@/lib/server/governance-transaction";
 import { governanceFetch, governanceFailure } from "@/lib/server/governance-rpc";
 import { GUIDE_PROGRAMS, type GuideProgram } from "@/lib/proposal-guides";
 import { NextRequest } from "next/server";
-import { Connection, Transaction } from "@solana/web3.js";
+import { Connection } from "@solana/web3.js";
 import {
   assertOrigin,
   requireMembership,
@@ -154,21 +155,11 @@ export async function POST(request: NextRequest) {
         body.transaction.length > 4000
       )
         throw new AuthError("Invalid signed transaction.", 400);
-      const bytes = Buffer.from(body.transaction, "base64"),
-        tx = Transaction.from(bytes);
-      if (
-        !ticket.messageHash ||
-        ticket.messageHash !==
-          (await sha256(tx.serializeMessage().toString("base64"))) ||
-        tx.feePayer?.toBase58() !== member.wallet ||
-        !tx.verifySignatures()
-      )
-        throw new AuthError(
-          "The wallet signature or prepared transaction does not match.",
-          400,
-        );
+      const bytes = Buffer.from(body.transaction, "base64");
+      await validateSignedDraftTransaction(bytes, ticket, member.wallet);
       const signature = await connection.sendRawTransaction(bytes, {
         skipPreflight: false,
+        preflightCommitment: "confirmed",
         maxRetries: 2,
       });
       try {

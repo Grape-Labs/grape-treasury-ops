@@ -1,9 +1,11 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import {
   Connection,
+  ComputeBudgetProgram,
+  VersionedTransaction,
   PublicKey,
   SystemProgram,
-  Transaction,
+  TransactionMessage,
   TransactionInstruction,
 } from "@solana/web3.js";
 import BN from "bn.js";
@@ -169,6 +171,23 @@ export async function grantInstructions(
       if (key.pubkey.equals(config)) key.isWritable = false;
   return instructions;
 }
+// Fix fee instructions before hashing/signing; Phantom otherwise adds its own.
+// 1,000 micro-lamports/CU caps the priority fee at 1,400 lamports (0.0000014 SOL).
+export function draftComputeBudget() {
+  return [
+    ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }),
+    ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1_000 }),
+  ];
+}
+// Matches governance.so's modifiedMangolana sender: compile instructions directly
+// to a v0 message and preserve that message through wallet signing and submission.
+export function compileDraftTransaction(payer: PublicKey, instructions: TransactionInstruction[], blockhash: string) {
+  return new VersionedTransaction(new TransactionMessage({
+    payerKey: payer,
+    instructions: [...draftComputeBudget(), ...instructions],
+    recentBlockhash: blockhash,
+  }).compileToV0Message());
+}
 export function packDraftInsertions(
   payer: PublicKey,
   insertions: DraftInstruction[][],
@@ -179,15 +198,7 @@ export function packDraftInsertions(
     indices: number[] = [];
   function fits(instructions: DraftInstruction[]) {
     try {
-      return (
-        new Transaction({
-          feePayer: payer,
-          recentBlockhash: PublicKey.default.toBase58(),
-        })
-          .add(...instructions.map(decodeDraftInstruction))
-          .serialize({ requireAllSignatures: false, verifySignatures: false })
-          .length <= 1232
-      );
+      return compileDraftTransaction(payer, instructions.map(decodeDraftInstruction), PublicKey.default.toBase58()).serialize().length <= 1232;
     } catch {
       return false;
     }
@@ -470,13 +481,8 @@ export async function prepareGovernanceDraft(
   const batches = [base.map(encodeDraftInstruction), ...packed.batches];
   const batchGroupIndices = [[], ...packed.groupIndices];
   for (const batch of batches) {
-    const tx = new Transaction({
-      feePayer: payer,
-      recentBlockhash: PublicKey.default.toBase58(),
-    }).add(...batch.map(decodeDraftInstruction));
-    if (
-      tx.serialize({ requireAllSignatures: false, verifySignatures: false })
-        .length > 1232
+    const tx = compileDraftTransaction(payer, batch.map(decodeDraftInstruction), PublicKey.default.toBase58());
+    if (tx.serialize().length > 1232
     )
       throw new AuthError(
         "A draft instruction exceeds the Solana transaction size limit.",
@@ -642,19 +648,21 @@ export async function draftStep(
     );
   const block =
     options.block ?? (await connection.getLatestBlockhash("confirmed"));
-  const tx = new Transaction({
-    feePayer: new PublicKey(plan.proposer),
-    recentBlockhash: block.blockhash,
-  }).add(...instructions.map(decodeDraftInstruction));
+  const tx = compileDraftTransaction(new PublicKey(plan.proposer), instructions.map(decodeDraftInstruction), block.blockhash);
   let estimatedPayerDebitLamports: number | null = null;
   if (options.simulate !== false) {
     const payerBefore = await connection.getBalance(
       new PublicKey(plan.proposer),
       "confirmed",
     );
-    const simulation = await connection.simulateTransaction(tx, undefined, [
-      new PublicKey(plan.proposer),
-    ]);
+    // The legacy simulation overload fetches another blockhash internally.
+    // Simulate the exact compiled message that will be signed instead.
+    const simulation = await connection.simulateTransaction(tx, {
+      sigVerify: false,
+      replaceRecentBlockhash: false,
+      commitment: "confirmed",
+      accounts: { encoding: "base64", addresses: [plan.proposer] },
+    });
     const payerAfter = simulation.value.accounts?.[0]?.lamports;
     estimatedPayerDebitLamports =
       typeof payerAfter === "number" && payerBefore >= payerAfter
@@ -667,15 +675,13 @@ export async function draftStep(
       );
   }
   const fee = await connection.getFeeForMessage(
-    tx.compileMessage(),
+    tx.message,
     "confirmed",
   );
   return {
     skip: false as const,
-    transaction: tx
-      .serialize({ requireAllSignatures: false, verifySignatures: false })
-      .toString("base64"),
-    messageHash: await sha256(tx.serializeMessage().toString("base64")),
+    transaction: Buffer.from(tx.serialize()).toString("base64"),
+    messageHash: await sha256(Buffer.from(tx.message.serialize()).toString("base64")),
     ...block,
     feeLamports: fee.value,
     estimatedPayerDebitLamports,
