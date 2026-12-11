@@ -10,7 +10,7 @@ import type { GovernanceDraftPlan } from "../governance-draft";
 
 const GOV = new PublicKey(GOVERNANCE_PROGRAM), REALM = new PublicKey(GRAPE_REALM);
 const chain = (account: AccountInfo<Buffer>): ChainAccount => ({ owner: account.owner.toBase58(), data: [account.data.toString("base64"), "base64"], executable: account.executable });
-async function parallel<T, R>(values: T[], read: (value: T) => Promise<R>, width = 4) {
+async function parallel<T, R>(values: T[], read: (value: T) => Promise<R>, width = 1) {
   const output: R[] = new Array(values.length); let next = 0;
   await Promise.all(Array.from({ length: Math.min(width, values.length) }, async () => { while (next < values.length) { const index = next++; output[index] = await read(values[index]); } }));
   return output;
@@ -21,6 +21,7 @@ export class ProposalConflictError extends AuthError {
   }
 }
 export async function collectRecentGrapeProposals(connection: Connection): Promise<RecentProposalCheck> {
+  let stage = "realm verification";
   try {
     const realm = await connection.getAccountInfo(REALM, "confirmed");
     if (!realm || realm.executable || !realm.owner.equals(GOV) || realm.data.length < 33 || ![1, 16].includes(realm.data[0]) || !new PublicKey(realm.data.subarray(1, 33)).equals(new PublicKey(GRAPE_MINT))) throw Error("Unverified realm");
@@ -28,6 +29,7 @@ export async function collectRecentGrapeProposals(connection: Connection): Promi
     // GovernanceRealtimeInfo. Decode strictly: the SDK list helper silently
     // drops malformed accounts, which is unsafe for a duplicate check.
     const governanceTypes = [3, 4, 9, 10, 18, 19, 20, 21];
+    stage = "governance lookup";
     const governanceRows = (await parallel(governanceTypes, async (type) => {
       const rows = await connection.getProgramAccounts(GOV, { commitment: "confirmed", dataSlice: { offset: 0, length: 65 }, filters: [{ memcmp: { offset: 0, bytes: bs58.encode([type]) } }, { memcmp: { offset: 1, bytes: GRAPE_REALM } }] });
       if (rows.length > 128) throw Error("Too many governance accounts");
@@ -37,6 +39,7 @@ export async function collectRecentGrapeProposals(connection: Connection): Promi
     const governances = [...new Map(governanceRows.map((row) => [row.pubkey.toBase58(), row.pubkey])).values()];
     if (!governances.length || governances.length > 128) throw Error("Incomplete governance lookup");
     let bytes = 0, count = 0;
+    stage = "proposal title verification";
     const proposals = (await parallel(governances.flatMap((governance) => [5, 14].map((type) => ({ governance, type }))), async ({ governance, type }) => {
       const rows = await connection.getProgramAccounts(GOV, { commitment: "confirmed", filters: [{ memcmp: { offset: 0, bytes: bs58.encode([type]) } }, { memcmp: { offset: 1, bytes: governance.toBase58() } }] });
       count += rows.length;
@@ -51,7 +54,17 @@ export async function collectRecentGrapeProposals(connection: Connection): Promi
     })).flat();
     const latest = [...new Map(proposals.map((p) => [p.id, p])).values()].sort((a, b) => Date.parse(b.createdAt ?? "1970-01-01") - Date.parse(a.createdAt ?? "1970-01-01") || a.id.localeCompare(b.id)).slice(0, RECENT_PROPOSAL_LIMIT);
     return { checkedAt: new Date().toISOString(), proposals: latest.map(({ id, title, state, createdAt, descriptionUrl }) => ({ id, title, state, createdAt, descriptionUrl })) };
-  } catch { throw new AuthError("The latest Grape DAO proposals could not be fully verified. Retry the proposal check before creating a new draft. Your worksheet and existing proposal progress are preserved.", 503); }
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "";
+    const reason = /429|too many requests|rate.limit/i.test(detail)
+      ? "The Solana RPC is rate-limited. Wait briefly, then retry."
+      : /401|403|unauthorized|forbidden|invalid api.key/i.test(detail)
+        ? "The server RPC rejected access. The administrator must check its API key and allowlist."
+        : /timeout|timed out|fetch failed|502|503|504/i.test(detail)
+          ? "The Solana RPC is temporarily unavailable. Retry the proposal check."
+          : "Retry the proposal check; if this persists, the administrator must check RPC support and proposal metadata.";
+    throw new AuthError(`The latest Grape DAO proposals could not be fully verified during ${stage}. ${reason} New draft creation requires a verified check. Your worksheet and existing proposal progress are preserved.`, 503);
+  }
 }
 let memo: { key: string; value?: RecentProposalCheck; until: number; pending?: Promise<RecentProposalCheck> } | undefined;
 export async function recentGrapeProposals(connection: Connection, fresh = false) {

@@ -725,6 +725,9 @@ export default function GovernanceDraftBuilder({
         </a>
       )}
       {message && <p role="status" className="governance-operation-message">{message}</p>}
+      {history.error && <div className="rewards-actions">
+        <button className="button" disabled={history.pending || pending} onClick={() => void history.refresh()}>{history.pending ? "Checking proposals…" : "Retry proposal check"}</button>
+      </div>}
     </details>
   );
 }

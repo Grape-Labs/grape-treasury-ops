@@ -79,6 +79,17 @@ test("RPC failures or malformed proposal metadata cannot masquerade as an empty 
   const unavailable = fixture(); unavailable.fail(); await assert.rejects(collectRecentGrapeProposals(unavailable.connection), /could not be fully verified/);
   const corrupt = fixture(); corrupt.corrupt(); await assert.rejects(collectRecentGrapeProposals(corrupt.connection), /could not be fully verified/);
 });
+test("rate-limit failures identify the lookup stage without exposing RPC credentials", async () => {
+  const f = fixture();
+  f.connection.getProgramAccounts = async () => { throw Error("429 Too Many Requests https://rpc.example/?api-key=private-credential"); };
+  await assert.rejects(collectRecentGrapeProposals(f.connection), (error: Error) => {
+    assert.match(error.message, /governance lookup/);
+    assert.match(error.message, /rate-limited/);
+    assert.ok(!error.message.includes("private-credential"));
+    assert.ok(!error.message.includes("https://"));
+    return true;
+  });
+});
 test("fresh creation guards catch a proposal added after an earlier cached check", async () => {
   const f = fixture(); const prior = await recentGrapeProposals(f.connection); assert.equal(conflictBlockers(prior, target()).length, 0);
   const count = f.queries(); f.duplicate();
