@@ -905,8 +905,10 @@ export default function DaoRewards({
       )}
       {step === "proposal" && (
         <>
-          <div className="panel rewards-panel">
-            <h2>Proposal allocation review</h2>
+          <RewardBatchTransfers
+            reviewSummary={
+<div className="panel rewards-panel">
+            <h3>Allocation summary</h3>
             <p>
               <strong>{rewardProgram.label}</strong> ·{" "}
               {proposalPeriod(cycle, cycle.proposalProgram ?? "grip")} ·{" "}
@@ -972,15 +974,6 @@ export default function DaoRewards({
                 </table>
               </div>
             </details>
-            <label id="reward-policy-confirmation" className="rewards-check">
-              <input
-                type="checkbox"
-                checked={cycle.policyConfirmed}
-                onChange={(e) => confirmPolicy(e.target.checked)}
-              />{" "}
-              I have checked the period, pool budgets, category weights and
-              member caps for DAO review.
-            </label>
             {reviewIssues.length ? (
               <div className="rewards-issues">
                 <strong>Draft needs review</strong>
@@ -1060,7 +1053,8 @@ export default function DaoRewards({
             </div>
             </details>
           </div>
-          <RewardBatchTransfers
+            }
+            onConfirm={confirmPolicy}
             cycle={cycle}
             onChange={patch}
             onStep={goToStep}

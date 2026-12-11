@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Copy, Download } from "lucide-react";
 import {
   proposalIssues,
@@ -32,10 +32,14 @@ import RecentGrapeProposals from "./RecentGrapeProposals";
 
 export default function RewardBatchTransfers({
   cycle,
+  reviewSummary,
+  onConfirm,
   onStep,
   onChange,
 }: {
   cycle: RewardCycle;
+  reviewSummary: ReactNode;
+  onConfirm: (checked: boolean) => void;
   onChange: (patch: Partial<RewardCycle>) => void;
   onStep: (step: RewardStep) => void;
 }) {
@@ -153,20 +157,10 @@ export default function RewardBatchTransfers({
   }
   return (
     <section className="panel rewards-panel rewards-proposal-builder">
-      <div className="eyebrow">PROPOSAL → RECIPIENT BATCH → GOVERNANCE.SO</div>
-      <h2>Proposal & batch exports</h2>
-      <p>
-        {template.label} · {title}
-      </p>
-      <div className="rewards-actions">
-        <button className="button" onClick={() => onStep("template")}>
-          Change template or proposal guide
-        </button>
-      </div>
-      <p>
-        Review the proposal and instructions first, then approve draft creation
-        with your wallet.
-      </p>
+      <h2>Proposal & batches</h2>
+      <section className="proposal-numbered-step">
+      <h3>1. Review information</h3>
+      <p>{title}</p>
       <RecentGrapeProposals cycle={cycle} history={history} />
       {policyNotes.length > 0 && (
         <div className="rewards-issues">
@@ -183,7 +177,7 @@ export default function RewardBatchTransfers({
           className="rewards-proposal-document"
           id={`reward-proposal-document-${templateKey}`}
         >
-          <h3>Copy your proposal</h3>
+          <h4>Proposal text</h4>
           <p>
             Summary, methodology, pool allocations, recipient wallets, vote
             options and references for {template.label}.
@@ -286,8 +280,9 @@ export default function RewardBatchTransfers({
             </button>
           </div>
         </section>
-        <section className="rewards-proposal-batches">
-          <h3>Batch instructions</h3>
+        <details className="rewards-proposal-batches reward-secondary-tools">
+          <summary>Recipient batches & exports</summary>
+
           <p>
             GRAPE lists are for Grant governance power in governance.so, not
             token transfers. USDC and SOL lists are for batch transfers. Choose
@@ -306,8 +301,17 @@ export default function RewardBatchTransfers({
           <pre className="rewards-batch-example">
             WALLET,AMOUNT{"\n"}WALLET2,AMOUNT
           </pre>
-        </section>
+        </details>
       </div>
+      {reviewSummary}
+      <label id="reward-policy-confirmation" className="rewards-check">
+        <input type="checkbox" checked={cycle.policyConfirmed} onChange={(event) => onConfirm(event.target.checked)} />
+        I reviewed the proposal, periods, recipient wallets, amounts, budgets and allocation rules.
+      </label>
+      </section>
+      <section className="proposal-numbered-step">
+      <h3>2. Save or load Gist & archive worksheet</h3>
+      <p>Use the proposal reviewed above. Save a Gist or load an existing one, and save the public review worksheet to Arweave before preparing instructions.</p>
       <section className="proposal-worksheet-save" aria-label="Proposal worksheet snapshot">
         <h3>Proposal worksheet</h3>
         <p>Save a permanent review copy for this proposal. Review this file’s upload cost before saving. Each new revision is a separate upload; reusing a saved worksheet adds no upload charge. Paid uploads use Turbo credits; buying credits can include additional fees. Recipient wallets, amounts, scoring levels and budgets are public; member names, Discord IDs and work notes are excluded.</p>
@@ -318,8 +322,7 @@ export default function RewardBatchTransfers({
         {worksheet.message && <p role="status">{worksheet.message}</p>}
         {worksheet.prepared && <details><summary>Upload recovery</summary><button className="button" onClick={() => download("grape-public-worksheet-recovery.json", worksheet.recovery())}>Download prepared worksheet</button></details>}
       </section>
-      <details key={`gist-${templateKey}`} className="rewards-guide-source reward-gist-section">
-            <summary>GitHub Gist <span className="reward-gist-optional">Optional personal copy</span></summary>
+      <div key={`gist-${templateKey}`} className="reward-gist-section">
           <ProposalGistUpload
             key={templateKey}
             cycle={cycle}
@@ -333,7 +336,10 @@ export default function RewardBatchTransfers({
             worksheetEstimate={worksheet.estimate}
             onPublished={(document) => onChange({ proposalDocuments: { ...cycle.proposalDocuments, [templateKey]: document } })}
           />
-          </details>
+          </div>
+      </section>
+      <details className="reward-secondary-tools">
+      <summary>Export tools & review issues</summary>
       {templateIssues.length > 0 && (
         <div className="rewards-issues" role="status">
           <strong>
@@ -391,6 +397,9 @@ export default function RewardBatchTransfers({
         token totals with this proposal and these batches. Copying or exporting
         does not create or execute transactions.
       </small>
+      </details>
+      <section className="proposal-numbered-step">
+      <h3>3. Review & create proposal</h3>
       <GovernanceDraftBuilder
         key={templateKey}
         cycle={cycle}
@@ -405,6 +414,7 @@ export default function RewardBatchTransfers({
           onChange({ proposalDocuments: documents });
         }}
       />
+      </section>
     </section>
   );
 }

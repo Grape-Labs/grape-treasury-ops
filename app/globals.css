@@ -3649,3 +3649,10 @@ select.form-input,
 .recent-proposal-table table { width: 100%; border-collapse: collapse; }
 .recent-proposal-table th, .recent-proposal-table td { text-align: left; padding: 12px; border-bottom: 1px solid var(--line); min-width: 100px; }
 .recent-proposal-table td:first-child { min-width: 260px; }
+
+.proposal-numbered-step { padding: 24px 0; border-top: 1px solid var(--line); }
+.proposal-numbered-step > h3 { margin: 0 0 16px; font-size: 22px; color: var(--text); }
+.proposal-numbered-step .rewards-proposal-output-grid { grid-template-columns: minmax(0, 1fr); }
+.proposal-numbered-step > .panel { margin: 20px 0; }
+.proposal-numbered-step > .rewards-check { margin-top: 24px; padding: 18px; border: 1px solid var(--line); border-radius: 8px; }
+.proposal-numbered-step .reward-gist-section { margin: 24px 0; }
