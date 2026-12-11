@@ -363,8 +363,14 @@ export function streamProposal(c: RewardCycle, key: RewardTemplate): string {
     c.proposalTextEdits?.[key]?.text ?? generatedStreamProposal(c, key),
   );
   if (c.proposalSnapshots?.[key]) text = text.replace(/\n*## Worksheet snapshot\s*\n[\s\S]*?(?=\n## |$)/g, (section) => /Worksheet SHA-256: [a-f0-9]{64}/.test(section) ? "" : section);
+  // Replace our generated reference even when it was saved inside custom prose.
+  if (c.proposalSnapshots?.[key]) text = text.replace(/^- Public review worksheet: .*Worksheet SHA-256: [a-f0-9]{64}\.\s*$/gm, "");
   const snapshot = currentProposalSnapshot(c, key);
-  return snapshot ? `${text.trimEnd()}\n\n## Worksheet snapshot\n[Open the ${clean(snapshot.period)} proposal worksheet](${snapshot.url})\n\nRevision ${snapshot.revision}. This signed, permanent review copy records the reward inputs and recipient amounts behind this proposal. Member names, Discord IDs and work notes are excluded.\nWorksheet SHA-256: ${snapshot.hash}\n` : text;
+  if (!snapshot) return text;
+  const reference = `- Public review worksheet: [Open the ${clean(snapshot.period)} proposal worksheet in Grape Treasury Ops](${snapshot.url}). Anyone can review the reward inputs and recipient amounts without a wallet. Signed permanent copy, revision ${snapshot.revision}; member names, Discord IDs and work notes are excluded. Worksheet SHA-256: ${snapshot.hash}.`;
+  return /^## References\s*$/m.test(text)
+    ? text.replace(/^## References\s*$/m, `## References\n${reference}`)
+    : `${text.trimEnd()}\n\n## References\n${reference}\n`;
 }
 export function streamProposalIssues(c: RewardCycle, key: RewardTemplate) {
   const issues = streamCalculationIssues(c, key);

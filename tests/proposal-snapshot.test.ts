@@ -45,6 +45,7 @@ test("worksheet links are added once to edited proposals and become stale when p
   const text = streamProposal(cycle, "grip");
   assert.ok(text.startsWith("# Reviewed proposal\n\nOur approved wording."));
   assert.equal(text.split(ref.url).length, 2);
+  assert.match(text, /## References\n- Public review worksheet:/);
   assert.equal(proposalTextIsStale(cycle, "grip"), false);
   cycle.proposalTextEdits.grip!.text = text;
   assert.equal(streamProposal(cycle, "grip").split(ref.url).length, 2);
@@ -53,6 +54,21 @@ test("worksheet links are added once to edited proposals and become stale when p
   cycle.contributions[0].level = 66;
   assert.equal(currentProposalSnapshot(cycle, "grip"), undefined);
   assert.ok(!streamProposal(cycle, "grip").includes(ref.url));
+});
+test("generated Gist references include the public app worksheet and migrate older edited snapshot sections", async () => {
+  const { cycle, ref } = await fixture();
+  cycle.proposalSnapshots = { grip: ref };
+  const text = streamProposal(cycle, "grip");
+  const references = text.split("## References\n")[1].split("\n## ")[0];
+  assert.ok(references.includes(ref.url));
+  assert.ok(references.includes("without a wallet"));
+  assert.equal(text.split(ref.url).length, 2);
+  cycle.proposalTextEdits = { grip: { text: `# Custom proposal\n\n## References\n- Existing reference\n\n## Worksheet snapshot\n[Old worksheet](${ref.url})\nWorksheet SHA-256: ${ref.hash}\n`, basis: proposalEditBasis(cycle, "grip") } };
+  const migrated = streamProposal(cycle, "grip");
+  assert.ok(migrated.includes("- Existing reference"));
+  assert.ok(!migrated.includes("## Worksheet snapshot"));
+  assert.match(migrated, /## References\n- Public review worksheet:/);
+  assert.equal(migrated.split(ref.url).length, 2);
 });
 test("worksheet references survive backups/checkpoints, exclude bearer keys and are cleared for another period", async () => {
   const { cycle, ref } = await fixture(); cycle.proposalSnapshots = { grip: ref };
