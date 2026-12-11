@@ -3611,6 +3611,7 @@ select.form-input,
 
 .reward-workspace { margin: 20px 0; }
 .reward-draft-picker { min-width: 220px; flex: 1; max-width: 720px; }
+.reward-workspace-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .reward-share-panel { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 16px; }
 .reward-share-panel form { margin-top: 24px; }
 .reward-share-panel .button { margin: 8px 8px 8px 0; }

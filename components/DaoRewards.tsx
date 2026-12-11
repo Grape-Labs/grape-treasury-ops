@@ -314,7 +314,13 @@ export default function DaoRewards({
         <button className="button" onClick={() => setPeriodEditRequest((request) => request + 1)}>Change period</button>
       </header>
       <RewardWorkspace cycle={cycle} step={step} editPeriodRequest={periodEditRequest}
-        onOpen={(next, position) => { update(next, true); goToStep(position); }}
+        onOpen={(next, position) => {
+          setManagerBackup(null);
+          setName("");
+          setWallet("");
+          update(next, true);
+          goToStep(position);
+        }}
         onCheckpoint={(next) => update(next, true)} />
       <div className="rewards-toolbar">
         <div className="filter-tabs">
@@ -346,23 +352,6 @@ export default function DaoRewards({
             }
           >
             <Download size={15} /> Backup
-          </button>
-          <button
-            className="button"
-            onClick={() => {
-              download(
-                "grape-rewards-previous-cycle.json",
-                JSON.stringify(cycle, null, 2),
-              );
-              update({ ...freshCycle(), members: cycle.members });
-
-              goToStep("template");
-              setMessage(
-                "Previous cycle backed up. New draft started with your member list.",
-              );
-            }}
-          >
-            Back up & start new cycle
           </button>
         </div>
         </details>

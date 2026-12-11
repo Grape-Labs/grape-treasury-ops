@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Share2, Copy, Download, FolderOpen } from "lucide-react";
+import { Share2, Copy, Download, FolderOpen, Plus } from "lucide-react";
 import { useWallet } from "./WalletProvider";
-import { type RewardCycle, type RewardStep } from "@/lib/rewards";
+import { freshCycle, type RewardCycle, type RewardStep } from "@/lib/rewards";
 import { createRewardVersion, restoreRewardVersion, compareVersionCycles, CALCULATION_VERSION, type RewardVersion } from "@/lib/reward-versions";
 import { encryptRewardVersion, type EncryptedRewardVersion } from "@/lib/reward-encryption";
 import { encryptedArchiveQuote, publishEncryptedArchive, archiveErrorMessage, type EncryptedArchiveQuote } from "@/lib/reward-archive-upload";
@@ -35,7 +35,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
   const [loadAttempt, setLoadAttempt] = useState(0);
   const sharedStorage = `${CHECKPOINT_STORAGE}:${account?.address}`;
   const [incoming, setIncoming] = useState(() => hasCheckpointLink(window.location.hash) ? window.location.href : "");
-  const [linkedWork] = useState(() => /checkpoint=|reward.*(?:grip|guba|merit)|performance|merit/i.test(window.location.hash));
+  const [linkedWork, setLinkedWork] = useState(() => /checkpoint=|reward.*(?:grip|guba|merit)|performance|merit/i.test(window.location.hash));
   const [loaded, setLoaded] = useState<{ version: RewardVersion; cycle: RewardCycle; id: string } | null>(null);
   const [month, setMonth] = useState(() => rewardMonthValue(cycle.proposalPeriods?.performance || cycle.period));
   const [meritPeriod, setMeritPeriod] = useState(cycle.proposalPeriods?.merit || cycle.period);
@@ -129,8 +129,21 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
       onOpen(next, position);
       setPeriodChosen(true);
       setEditingPeriod(false);
-      setMessage(`Working on ${next.proposalPeriods?.performance || next.period || "the selected period"}. Other saved drafts are unchanged.`);
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Draft could not be opened safely."); }
+      setMessage(`Working on ${next.proposalPeriods?.performance || next.period || "the selected period"}.`);
+      return true;
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Draft could not be opened safely.");
+      return false;
+    }
+  }
+  function newCycle() {
+    if (!openDraft(freshCycle(), "template")) return;
+    setIncoming("");
+    setOpen(false);
+    setLinkInput("");
+    setLinkedWork(false);
+    setPeriodChosen(false);
+    setMessage("New cycle started. Find your previous draft under Working draft.");
   }
   async function prepareShare() {
     if (!account) return;
@@ -179,7 +192,10 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
             {drafts.map((draft) => <option key={draft.id} value={draft.id}>{draft.cycle.period || "Untitled period"} · {draft.cycle.proposalProgram ?? "grip"} · {draft.cycle.versionLineage ? `r${draft.cycle.versionLineage.revision} base` : "local"} · {new Date(draft.updatedAt).toLocaleString()}</option>)}
           </select>
         </label>
-        <button className="button" aria-expanded={open} onClick={() => setOpen(!open)}><Share2 size={16} /> Share {cycle.proposalPeriods?.performance || cycle.period || "checkpoint"}</button>
+        <div className="reward-workspace-actions">
+          <button className="button primary" disabled={pending || !draftId} onClick={newCycle}><Plus size={16} /> New cycle</button>
+          <button className="button" aria-expanded={open} onClick={() => setOpen(!open)}><Share2 size={16} /> Share {cycle.proposalPeriods?.performance || cycle.period || "checkpoint"}</button>
+        </div>
       </div>
       {step === "template" && !periodChosen && shouldShowPeriodHints(cycle, linkedWork || !!incoming) && <RewardPeriodHints onChoose={(hint) => {
         const track = hint.program === "grip" || hint.program === "guba" ? "performance" : "merit";

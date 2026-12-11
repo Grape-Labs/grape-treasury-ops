@@ -176,7 +176,7 @@ const rewardSteps: GuideStep[] = [
       "Combined token lists are custom exports, with no historical proposal template. Use separate streams or a combined list for a token, so the same rewards are not included twice.",
       "For a private backup, select a signed version in Versions & permanent archive, choose Encrypt selected version, and save the encrypted package plus its separate recovery key. Only ciphertext is uploaded on this path. Recover by importing both files and choosing Decrypt & verify locally. Keep the key separate; without it the package cannot be recovered.",
       "Open Versions & permanent archive above the workflow to Save signed draft version during review. Once checks pass, Freeze reviewed version. Download the signed package or estimate the permanent upload, inspect the saved proposal, confirm public permanent publication and sign with the connected wallet. Use Copy permanent proposal link for governance.so. Gist remains an optional personal copy.",
-      "Before submission, compare governance.so’s decoded instructions, recipient counts and token totals with the proposal and batch files. Exports do not create or execute transactions. Use Backup to preserve the draft; Back up & start new cycle retains members and starts a fresh scoring period.",
+      "Before submission, compare governance.so’s decoded instructions, recipient counts and token totals with the proposal and batch files. Exports do not create or execute transactions. Use Backup to download a copy of the draft.",
     ],
     destination: "rewards",
     rewardStep: "proposal",
@@ -448,7 +448,7 @@ articles.push(
       "Keep call notes and scoring work portable between periods and browsers.",
     paragraphs: [
       "Rewards save as you edit in this browser. Use Backup for the rewards JSON draft and Import backup to restore that format on another device. Browser-local drafts are not shared live with other DAO members. If browser storage is unavailable or full, download a backup before leaving.",
-      "Back up & start new cycle downloads the current draft and starts a fresh cycle with the member directory retained. Scores, calls, pools and policy need to be established for the new cycle. Reimporting a workbook replaces the current reward draft after downloading a backup.",
+      "Select New cycle beside the Working draft picker to start with a blank worksheet. Reopen the previous cycle from Working draft. Use Change period to open a saved period or carry the current worksheet into a different period.",
       "2. Members & calls lists imported members and optional dated contribution-review notes. OG Reputation / Vine supplies attendance; the attendance view loads 1-point award transactions automatically without duplicate check-in. Choose the date range, load earlier history if needed, and optionally save matched attendance to the cycle. Unmatched wallets are displayed without adding new members. Wallets can be completed later, but every rewarded member needs a valid distinct wallet before a ready export. Source wallet conflicts reported during import should be resolved in the source workbook.",
     ],
     destination: "rewards",
