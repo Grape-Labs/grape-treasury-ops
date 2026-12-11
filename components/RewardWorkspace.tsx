@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Share2, Copy, Download, FolderOpen, Plus } from "lucide-react";
+import { Share2, Copy, Download, FolderOpen, Plus, ChevronDown } from "lucide-react";
 import { useWallet } from "./WalletProvider";
 import { freshCycle, type RewardCycle, type RewardStep } from "@/lib/rewards";
 import { createRewardVersion, restoreRewardVersion, compareVersionCycles, CALCULATION_VERSION, type RewardVersion } from "@/lib/reward-versions";
@@ -185,12 +185,15 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
   const differences = loaded ? compareVersionCycles(cycle, loaded.cycle, { working: true }) : [];
   return (
     <section className="panel rewards-panel reward-workspace" aria-label="Working drafts and sharing">
-      <div className="rewards-section-title">
-        <label className="reward-draft-picker"><FolderOpen size={16} /> Working draft
+      <div className="rewards-section-title reward-workspace-toolbar">
+        <label className="reward-draft-picker"><span className="reward-draft-label"><FolderOpen size={16} aria-hidden="true" /> Working draft</span>
+          <span className="reward-draft-select">
           <select value={draftId} disabled={pending || !draftId} onChange={(event) => { const selected = drafts.find((draft) => draft.id === event.target.value); if (selected) openDraft(selected.cycle, selected.step, selected.id); }}>
             {draftId && !drafts.some((draft) => draft.id === draftId) && <option value={draftId}>{cycle.period || "Untitled period"} · current draft</option>}
             {drafts.map((draft) => <option key={draft.id} value={draft.id}>{draft.cycle.period || "Untitled period"} · {draft.cycle.proposalProgram ?? "grip"} · {draft.cycle.versionLineage ? `r${draft.cycle.versionLineage.revision} base` : "local"} · {new Date(draft.updatedAt).toLocaleString()}</option>)}
           </select>
+          <ChevronDown size={16} aria-hidden="true" />
+          </span>
         </label>
         <div className="reward-workspace-actions">
           <button className="button primary" disabled={pending || !draftId} onClick={newCycle}><Plus size={16} /> New cycle</button>
