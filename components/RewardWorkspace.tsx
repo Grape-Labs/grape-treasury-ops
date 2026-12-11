@@ -159,12 +159,21 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
   }
   function newCycle() {
     if (!openDraft(freshCycle(), "template")) return;
+    clearIncomingCheckpoint(incoming);
+    resumeLink.current = "";
     setIncoming("");
+    setLoadAttempt(0);
+    setVerifiedStages([]);
+    setVerificationError("");
+    setPaymentRequired(false);
+    setPublishedBasis("");
+    setMonth("");
+    setMeritPeriod("");
     setOpen(false);
     setLinkInput("");
     setLinkedWork(false);
     setPeriodChosen(false);
-    setMessage("New cycle started. Find your previous draft under Working draft.");
+    setMessage("New blank worksheet started. Your previous work is saved under Working draft.");
   }
   async function prepareShare() {
     if (!account) return;
@@ -219,6 +228,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
           </span>
         </label>
         <div className="reward-workspace-actions" role="group" aria-label="File actions">
+          <button className="button" disabled={pending || !draftId} title="Start a blank worksheet and keep the current draft" onClick={newCycle}><Plus size={16} /> New worksheet</button>
           {(["load", "save", "share"] as const).map((action) => <button key={action} className="button" disabled={pending} aria-expanded={open && fileAction === action} aria-controls="reward-file-panel" onClick={() => { setOpen(!open || fileAction !== action); setFileAction(action); }}>{action === "load" ? <FolderOpen size={16} /> : action === "save" ? <Save size={16} /> : <Share2 size={16} />}{action === "load" ? "Load" : action === "save" ? "Save" : "Share"}</button>)}
         </div>
       </div>
@@ -259,7 +269,6 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
       </form>}
       </div>
       <details className="reward-secondary-tools"><summary>Manage saved drafts</summary>
-        <button className="button" disabled={pending || !draftId} onClick={newCycle}><Plus size={16} /> New cycle</button>
         {drafts.filter((draft) => draft.id !== draftId).map((draft) => <div className="reward-local-draft" key={draft.id}><span>{draft.cycle.period || "Untitled period"} · {new Date(draft.updatedAt).toLocaleString()}</span><button className="text-button" onClick={() => { if (!window.confirm("Remove this local copy? Shared Arweave checkpoints are unaffected.")) return; try { const kept = readLocalDrafts(localStorage.getItem(storage)).filter((item) => item.id !== draft.id); localStorage.setItem(storage, JSON.stringify(kept)); setDrafts(kept); } catch { setMessage("Could not remove local draft."); } }}>Remove local copy</button></div>)}
       </details>
       {open && <div id="reward-file-panel" className="reward-share-panel">

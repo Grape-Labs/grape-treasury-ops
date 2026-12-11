@@ -6,6 +6,15 @@ import { canonical } from "../reward-versions";
 import type { RewardCycle } from "../rewards";
 import type { RewardTemplate } from "../reward-proposals";
 import { AuthError } from "./auth";
+import { readGuideSource } from "./proposal-guides";
+
+export async function requireCurrentSnapshotDocument(cycle: RewardCycle, program: RewardTemplate, descriptionUrl: string) {
+  const ref = currentProposalSnapshot(cycle, program);
+  let body: string | undefined;
+  try { body = (await readGuideSource(descriptionUrl)).body; } catch { /* Fail closed with an actionable message. */ }
+  const references = body?.match(/^## References\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m)?.[1];
+  if (!ref || !references?.includes(`](${ref.url})`) || !references.includes(ref.hash)) throw new AuthError("Save or update the published Gist after saving the worksheet. Its References must link to the current snapshot and include its SHA-256 before preparing the proposal.", 400);
+}
 
 export async function requireSavedProposalSnapshot(cycle: RewardCycle, program: RewardTemplate, origin: string) {
   const ref = currentProposalSnapshot(cycle, program);

@@ -4,7 +4,7 @@ import { Github, Copy, ExternalLink, Upload } from "lucide-react";
 import PersonalGistPicker from "./PersonalGistPicker";
 import type { RewardCycle } from "@/lib/rewards";
 import {streamProposalIssues,type RewardTemplate} from "@/lib/reward-proposals";
-import { proposalSnapshotBasis, type ProposalSnapshotRef } from "@/lib/proposal-snapshot";
+import { currentProposalSnapshot, proposalSnapshotBasis, type ProposalSnapshotRef } from "@/lib/proposal-snapshot";
 export default function ProposalGistUpload({
   cycle,
   program,
@@ -32,6 +32,7 @@ export default function ProposalGistUpload({
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const reviewIssues=streamProposalIssues(cycle,program);
+  const savedWorksheet = currentProposalSnapshot(cycle, program);
   const [account, setAccount] = useState<{
     configured: boolean;
     login: string | null;
@@ -192,6 +193,7 @@ export default function ProposalGistUpload({
   }
   async function upload() {
     if (!disclosureAccepted) return;
+    if (!savedWorksheet) { setMessage("Save the worksheet to Arweave first, then save the Gist so it includes the current snapshot link."); return; }
     setPending(true);
     setMessage("");
     try {
@@ -284,8 +286,9 @@ export default function ProposalGistUpload({
             <>
               <label>Visibility<select value={isPublic ? "public" : "unlisted"} disabled={pending} onChange={(event) => setPublic(event.target.value === "public")}><option value="unlisted">Unlisted</option><option value="public">Public</option></select></label>
               <label className="rewards-check"><input type="checkbox" checked={disclosureAccepted} onChange={(event) => setDisclosureAccepted(event.target.checked)} />Publish this proposal and a permanent worksheet with public wallets, amounts, scores and budgets. The worksheet excludes member names, Discord IDs and private notes. Any text I added to the proposal is published as written.</label>
+              {!savedWorksheet && <p role="status">Save the Arweave worksheet above first. Then save the Gist with its verified snapshot link.</p>}
               {worksheetEstimate && <p>{worksheetEstimate}</p>}
-              <button className="button primary" disabled={pending || worksheetPending || !ready || !disclosureAccepted || document?.text === text} onClick={() => void upload()}><Upload size={16} />{pending || worksheetPending ? "Saving…" : document?.text === text ? "Saved" : "Save snapshot & Gist"}</button>
+              <button className="button primary" disabled={pending || worksheetPending || !ready || !savedWorksheet || !disclosureAccepted || document?.text === text} onClick={() => void upload()}><Upload size={16} />{pending || worksheetPending ? "Saving…" : document?.text === text ? "Saved" : document ? "Save updated Gist" : "Save Gist"}</button>
               {!ready && <p role="status">{reviewIssues.join(" ")} {onReview && <button className="text-button" onClick={onReview}>Review rewards</button>}</p>}
               {document?.text !== undefined && document.text !== text && <p role="status">Proposal changed. Save a new Gist to publish the current text.</p>}
             </>

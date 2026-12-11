@@ -6,7 +6,7 @@ import { canonical, workingCycle } from "../lib/reward-versions";
 import { proposalAllocation, streamProposal, proposalEditBasis, proposalTextIsStale } from "../lib/reward-proposals";
 import { createProposalSnapshot, verifyProposalSnapshot, proposalSnapshotBasis, currentProposalSnapshot, type ProposalSnapshotRef } from "../lib/proposal-snapshot";
 import { quoteProposalSnapshot, uploadProposalSnapshot } from "../lib/proposal-snapshot-upload";
-import { fetchProposalSnapshot, requireSavedProposalSnapshot } from "../lib/server/proposal-snapshots";
+import { fetchProposalSnapshot, requireSavedProposalSnapshot, requireCurrentSnapshotDocument } from "../lib/server/proposal-snapshots";
 import { startRewardMonth } from "../lib/reward-period";
 import { inputFingerprint } from "../lib/reward-source";
 import { archiveCostLabel } from "../lib/reward-archive-upload";
@@ -158,6 +158,23 @@ test("preparation requires an available signed Arweave worksheet matching curren
     await assert.rejects(requireSavedProposalSnapshot(cycle, "grip", "https://treasury.example"), /could not be retrieved/);
     cycle.performance.grape += 1;
     await assert.rejects(requireSavedProposalSnapshot(cycle, "grip", "https://treasury.example"), /Save the current worksheet/);
+  } finally { global.fetch = original; }
+});
+test("preparation reads the published Gist and requires the current snapshot in References", async () => {
+  const { cycle, ref } = await fixture();
+  cycle.proposalSnapshots = { grip: ref };
+  const original = global.fetch;
+  let published = streamProposal(cycle, "grip");
+  try {
+    global.fetch = (async () => Response.json({ files: { "proposal.md": { filename: "proposal.md", content: published, truncated: false } } })) as typeof fetch;
+    const url = `https://gist.github.com/member/${"a".repeat(32)}`;
+    await requireCurrentSnapshotDocument(cycle, "grip", url);
+    published = published.replace(ref.url, ref.url.replace(ref.archiveId, "b".repeat(43)));
+    await assert.rejects(requireCurrentSnapshotDocument(cycle, "grip", url), /Save or update/);
+    published = `# Old proposal\n\n## References\n- Old reference\n\n## Notes\n[Snapshot](${ref.url}) ${ref.hash}`;
+    await assert.rejects(requireCurrentSnapshotDocument(cycle, "grip", url), /Save or update/);
+    published = streamProposal(cycle, "grip").replace(ref.hash, "0".repeat(64));
+    await assert.rejects(requireCurrentSnapshotDocument(cycle, "grip", url), /Save or update/);
   } finally { global.fetch = original; }
 });
 test("public worksheet upload checks allowance and approved price and uploads only the signed public projection", async () => {

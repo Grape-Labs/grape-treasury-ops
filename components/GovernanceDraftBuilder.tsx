@@ -311,7 +311,7 @@ export default function GovernanceDraftBuilder({
       : []),
     ...(staleDocument
       ? [
-          "Upload the corrected text: the selected Gist is older than your current proposal.",
+          "Save or update the Gist after saving the snapshot so its References contains the current worksheet link.",
         ]
       : []),
     ...(!sourceAddress

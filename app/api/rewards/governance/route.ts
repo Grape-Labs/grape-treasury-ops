@@ -17,7 +17,7 @@ import {
   AuthError,
 } from "@/lib/server/auth";
 import { boundedBytes } from "@/lib/server/reward-workbook";
-import { requireSavedProposalSnapshot } from "@/lib/server/proposal-snapshots";
+import { requireSavedProposalSnapshot, requireCurrentSnapshotDocument } from "@/lib/server/proposal-snapshots";
 import { parseCycle } from "@/lib/rewards";
 import { canonical, sha256 } from "@/lib/reward-versions";
 import {
@@ -79,6 +79,9 @@ export async function POST(request: NextRequest) {
           "Enter the reviewed public proposal document URL.",
           400,
         );
+      stage = "Verifying published snapshot reference";
+      await requireCurrentSnapshotDocument(cycle, cycle.proposalProgram ?? "grip", body.descriptionUrl);
+      stage = "Preparing proposal";
       const plan = await prepareGovernanceDraft(
         connection,
         cycle,
