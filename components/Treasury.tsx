@@ -90,7 +90,12 @@ export default function Treasury() {
   const [accounts, setAccounts] = useState<Account[]>(defaults);
   const [ready, setReady] = useState(false);
   const [readings, setReadings] = useState<Record<string, Reading>>({});
-  const [view, setView] = useState<View>("overview");
+  const [view, setView] = useState<View>(() => typeof window !== "undefined" && window.location.hash.startsWith("#checkpoint=") ? "rewards" : "overview");
+  useEffect(() => {
+    const shared = () => { if (window.location.hash.startsWith("#checkpoint=")) setView("rewards"); };
+    window.addEventListener("hashchange", shared);
+    return () => window.removeEventListener("hashchange", shared);
+  }, []);
   const [tutorialStep, setTutorialStep] = useState(0);
   const [tutorialTrack, setTutorialTrack] = useState<GuideTutorial>("treasury");
   const [rewardGuideStep, setRewardGuideStep] =

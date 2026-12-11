@@ -23,12 +23,9 @@ export default function ManagerBackupImport({
 }) {
   const periods = useMemo(() => managerPeriods(input), [input]);
   const [selected, setSelected] = useState(
-    periods.find((p) => p.name === rewardMonthLabel(currentRewardMonth()))
-      ?.id ??
-      periods.find((p) => p.active)?.id ??
-      periods[0].id,
+    periods.find((p) => p.active)?.id ?? periods[0].id,
   );
-  const [mode, setMode] = useState<"new" | "restore">("new");
+  const [mode, setMode] = useState<"new" | "restore">("restore");
   const [month, setMonth] = useState(() => currentRewardMonth());
   const [resolve, setResolve] = useState(false),
     [accepted, setAccepted] = useState(false);
@@ -84,7 +81,7 @@ export default function ManagerBackupImport({
             }}
           />
           Start {rewardMonthLabel(currentRewardMonth())} from these saved
-          worksheets (recommended)
+          worksheets
         </label>
         {mode === "new" && (
           <label>
@@ -109,7 +106,7 @@ export default function ManagerBackupImport({
               setAccepted(false);
             }}
           />
-          Keep the saved reward period
+          Keep the saved reward period (recommended)
         </label>
         <p>
           {mode === "new"

@@ -164,6 +164,7 @@ export default function RewardVersions({
         cycleId: version.manifest.cycleId,
         revision: version.manifest.revision,
         hash: version.hash,
+        periodKey: version.manifest.periodKey,
       });
       setMessage(
         `${stage === "frozen" ? "Frozen" : "Draft"} version ${version.manifest.revision} signed and saved in this browser. Download or publish it to keep a copy outside this browser.`,

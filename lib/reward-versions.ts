@@ -2,7 +2,7 @@ import { type VersionLineage } from "./version-lineage";
 export { validLineage, type VersionLineage } from "./version-lineage";
 import { validLineage } from "./version-lineage";
 import bs58 from "bs58";
-import { parseCycle, type RewardCycle } from "./rewards";
+import { parseCycle, type RewardCycle, type RewardStep } from "./rewards";
 import {
   REWARD_TEMPLATES,
   streamProposal,
@@ -28,6 +28,9 @@ export type RewardVersion = {
     author: string;
     program: RewardTemplate;
     stage: "draft" | "frozen";
+    snapshot?: "working";
+    resumeStep?: RewardStep;
+    periodKey?: string;
     calculationVersion: string;
     profile: string;
     files: { path: string; sha256: string; bytes: number }[];
@@ -95,19 +98,38 @@ export function versionCycle(cycle: RewardCycle): RewardCycle {
     if (guide) delete guide.body;
   return copy;
 }
+export async function rewardPeriodKey(cycle: RewardCycle) {
+  return sha256(canonical([
+    (cycle.proposalPeriods?.performance || cycle.period).trim().toLowerCase(),
+    (cycle.proposalPeriods?.merit || cycle.period).trim().toLowerCase(),
+  ]));
+}
+// Checkpoints contain the app's worksheet data, never browser sessions, RPC
+// settings, recovery keys or arbitrary unknown top-level fields from imports.
+export function workingCycle(cycle: RewardCycle): RewardCycle {
+  const keys: (keyof RewardCycle)[] = ["version", "calculationProfile", "sheetImport", "title", "period", "proposalPeriods", "proposalProgram", "proposalTextEdits", "proposalDocuments", "proposalRecords", "proposalGistGuides", "proposalGuides", "months", "performance", "merit", "performanceGrapeCap", "performanceUsdcCap", "performanceSolCap", "meritGrapeCap", "meritUsdcCap", "categories", "members", "calls", "contributions", "policyConfirmed", "forkedFrom"];
+  return parseCycle(JSON.parse(JSON.stringify(Object.fromEntries(keys.filter((key) => cycle[key] !== undefined).map((key) => [key, cycle[key]])))));
+}
 export async function createRewardVersion(
   cycle: RewardCycle,
   author: string,
   stage: "draft" | "frozen",
   sign: (message: Uint8Array) => Promise<Uint8Array>,
   now = new Date().toISOString(),
+  options?: { working: true; step: RewardStep },
 ): Promise<RewardVersion> {
   if (!validAddress(author))
     throw Error("Connect your wallet to sign a version.");
   const program = cycle.proposalProgram ?? "grip";
   if (stage === "frozen" && streamProposalIssues(cycle, program).length)
     throw Error("Complete the proposal review before freezing a version.");
-  const saved = versionCycle(cycle);
+  if (options && stage !== "draft") throw Error("Working checkpoints must be draft versions.");
+  const periodKey = await rewardPeriodKey(cycle);
+  const previous = cycle.versionLineage ?? null;
+  if (previous && !validLineage(previous)) throw Error("Invalid checkpoint parent.");
+  const parent = previous?.periodKey && previous.periodKey !== periodKey ? null : previous;
+  const saved = options ? workingCycle(cycle) : versionCycle(cycle);
+  if (previous && !parent) saved.forkedFrom = previous;
   const files: Record<string, string> = {
     "cycle.json": JSON.stringify(saved, null, 2),
     "proposal.md": streamProposal(saved, program),
@@ -119,7 +141,6 @@ export async function createRewardVersion(
         token,
         REWARD_TEMPLATES[program].track,
       );
-  const parent = cycle.versionLineage ?? null;
   const manifest: RewardVersion["manifest"] = {
     schema: 1,
     realm: GUIDE_REALM,
@@ -130,6 +151,8 @@ export async function createRewardVersion(
     author,
     program,
     stage,
+    periodKey,
+    ...(options ? { snapshot: "working" as const, resumeStep: options.step } : {}),
     calculationVersion: CALCULATION_VERSION,
     profile: rewardFormulaProfile(saved),
     files: await Promise.all(
@@ -170,6 +193,9 @@ export async function verifyRewardVersion(
     m.realm !== GUIDE_REALM ||
     !GUIDE_PROGRAMS.includes(m.program) ||
     !["draft", "frozen"].includes(m.stage) ||
+    (m.snapshot !== undefined && (m.snapshot !== "working" || m.stage !== "draft")) ||
+    (m.resumeStep !== undefined && !["template", "call", "review", "policy", "proposal"].includes(m.resumeStep)) ||
+    (m.periodKey !== undefined && !/^[a-f0-9]{64}$/.test(m.periodKey)) ||
     !validAddress(m.author) ||
     typeof m.createdAt !== "string" ||
     !Number.isFinite(Date.parse(m.createdAt)) ||
@@ -180,7 +206,8 @@ export async function verifyRewardVersion(
     (m.parent !== null &&
       (!validLineage(m.parent) ||
         m.parent.cycleId !== m.cycleId ||
-        m.parent.revision + 1 !== m.revision)) ||
+        m.parent.revision + 1 !== m.revision ||
+        (m.parent.periodKey !== undefined && m.periodKey !== undefined && m.parent.periodKey !== m.periodKey))) ||
     (!m.parent && m.revision !== 1)
   )
     throw Error("Invalid reward version manifest.");
@@ -221,6 +248,7 @@ export async function verifyRewardVersion(
   if ((await sha256(canonical(m))) !== v.hash)
     throw Error("Version manifest hash does not match.");
   const cycle = parseCycle(JSON.parse(v.files["cycle.json"]));
+  if (m.periodKey !== undefined && m.periodKey !== await rewardPeriodKey(cycle)) throw Error("Checkpoint period does not match manifest.");
   if (cycle.versionLineage || (cycle.proposalProgram ?? "grip") !== m.program)
     throw Error("Version cycle does not match manifest.");
   if (typeof v.signature !== "string" || v.signature.length > 100)
@@ -274,6 +302,7 @@ export async function restoreRewardVersion(
       cycleId: v.manifest.cycleId,
       revision: v.manifest.revision,
       hash: v.hash,
+      periodKey: await rewardPeriodKey(parseCycle(JSON.parse(v.files["cycle.json"]))),
       ...(arweaveId ? { arweaveId } : {}),
     },
   };
@@ -282,6 +311,7 @@ export type VersionChange = { path: string; before: string; after: string };
 export function compareVersionCycles(
   before: RewardCycle,
   after: RewardCycle,
+  options?: { working: true },
 ): VersionChange[] {
   const changes: VersionChange[] = [];
   function walk(a: unknown, b: unknown, path: string) {
@@ -315,6 +345,6 @@ export function compareVersionCycles(
       after: b === undefined ? "(absent)" : canonical(b),
     });
   }
-  walk(versionCycle(before), versionCycle(after), "");
+  walk(options?.working ? workingCycle(before) : versionCycle(before), options?.working ? workingCycle(after) : versionCycle(after), "");
   return changes;
 }

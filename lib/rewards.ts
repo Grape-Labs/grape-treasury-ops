@@ -48,6 +48,7 @@ export type Contribution = {
 };
 export type RewardCycle = {
   versionLineage?: VersionLineage;
+  forkedFrom?: VersionLineage;
   version: 1;
   calculationProfile?: "gripv2" | "gripv3";
   sheetImport?: SheetImport;
@@ -58,6 +59,7 @@ export type RewardCycle = {
   proposalTextEdits?: Partial<
     Record<GuideProgram, { text: string; basis: string }>
   >;
+  proposalRecords?: Partial<Record<GuideProgram, { address: string; status: "draft" | "unverified"; recordedAt: string }>>;
   proposalDocuments?: Partial<Record<GuideProgram, { url: string; text?: string; previewText?: string }>>;
   proposalGistGuides?: Partial<Record<GuideProgram, PersonalGistGuide>>;
   proposalGuides?: Partial<Record<GuideProgram, ProposalGuide>>;
@@ -365,6 +367,8 @@ export function parseCycle(input: unknown): RewardCycle {
     typeof c.policyConfirmed !== "boolean"
   )
     throw Error("Invalid reward cycle.");
+  if ((c.versionLineage !== undefined && !validLineage(c.versionLineage)) || (c.forkedFrom !== undefined && !validLineage(c.forkedFrom)))
+    throw Error("Invalid reward version lineage.");
   for (const pool of [c.performance, c.merit])
     if (!pool || tokens.some((t) => !num(pool[t])))
       throw Error("Invalid pools.");
@@ -460,6 +464,12 @@ export function parseCycle(input: unknown): RewardCycle {
         edit.basis.length > 1000000
       )
         throw Error("Invalid saved proposal text.");
+    }
+  }
+  if (c.proposalRecords !== undefined) {
+    if (!c.proposalRecords || typeof c.proposalRecords !== "object" || Array.isArray(c.proposalRecords)) throw Error("Invalid proposal records.");
+    for (const [program, record] of Object.entries(c.proposalRecords)) {
+      if (!GUIDE_PROGRAMS.includes(program as GuideProgram) || !record || !validAddress(record.address) || !["draft", "unverified"].includes(record.status) || typeof record.recordedAt !== "string" || !Number.isFinite(Date.parse(record.recordedAt))) throw Error("Invalid recorded proposal.");
     }
   }
   if (c.proposalDocuments !== undefined) {

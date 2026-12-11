@@ -3608,3 +3608,22 @@ select.form-input,
 .governance-preview-document { display: block; text-align: right; margin-top: 24px; }
 .governance-proposal-preview > footer { border-top: 1px solid #334253; padding-top: 18px; margin-top: 24px; color: #a7b6c8; font-size: 12px; line-height: 1.6; }
 .governance-operation-message { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow-y: auto; }
+
+.reward-workspace { margin: 20px 0; }
+.reward-draft-picker { min-width: 220px; flex: 1; max-width: 720px; }
+.reward-share-panel { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 16px; }
+.reward-share-panel form { margin-top: 24px; }
+.reward-share-panel .button { margin: 8px 8px 8px 0; }
+.reward-share-result, .reward-checkpoint-preview { margin-top: 20px; padding: 18px; border: 1px solid #b4ef7955; border-radius: 12px; }
+.reward-share-result input, .reward-checkpoint-preview code { overflow-wrap: anywhere; word-break: break-word; }
+.reward-local-draft { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.reward-share-diff { max-height: 320px; overflow: auto; }
+.reward-share-diff pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+.reward-active-period { position: sticky; top: 10px; z-index: 15; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 18px 22px; background: #1b261b; border: 1px solid #b4ef7970; border-radius: 14px; box-shadow: 0 8px 24px #0005; }
+.dao-rewards .reward-active-period h2 { margin: 6px 0; color: var(--accent); font-size: clamp(24px, 3vw, 32px); }
+.dao-rewards .reward-active-period p { margin: 4px 0; font-size: 13px; }
+.reward-active-period small { font-size: 12px; }
+.reward-period-editor { scroll-margin-top: 170px; }
+.reward-period-editor form { margin-top: 18px; padding: 18px; border: 1px solid #b4ef7955; border-radius: 12px; }
+.reward-period-editor .button { margin: 14px 8px 0 0; }
+@media (max-width: 600px) { .reward-active-period { top: 0; padding: 12px 14px; gap: 8px; } .reward-period-editor { scroll-margin-top: 200px; } }

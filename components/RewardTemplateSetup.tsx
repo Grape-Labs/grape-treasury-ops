@@ -16,12 +16,13 @@ const TEMPLATE_DETAILS: Record<RewardTemplate, string> = {
 export default function RewardTemplateSetup({
   cycle,
   onChange,
+  onEditPeriod,
 }: {
   cycle: RewardCycle;
   onChange: (patch: Partial<RewardCycle>) => void;
+  onEditPeriod: () => void;
 }) {
   const templateKey = cycle.proposalProgram ?? "grip";
-  const template = REWARD_TEMPLATES[templateKey];
   const title = streamProposalTitle(cycle, templateKey);
   return (
     <section className="panel rewards-panel rewards-proposal-builder">
@@ -54,20 +55,8 @@ export default function RewardTemplateSetup({
       <div className="rewards-fields">
         <label>
           Reward period
-          <input
-            value={proposalPeriod(cycle, templateKey)}
-            onChange={(e) =>
-              onChange({
-                period: e.target.value,
-                proposalPeriods: {
-                  performance:
-                    cycle.proposalPeriods?.performance || cycle.period,
-                  merit: cycle.proposalPeriods?.merit || cycle.period,
-                  [template.track]: e.target.value,
-                },
-              })
-            }
-          />
+          <input readOnly value={proposalPeriod(cycle, templateKey)} />
+          <button type="button" className="text-button" onClick={onEditPeriod}>Change working period</button>
         </label>
         <label>
           New proposal title

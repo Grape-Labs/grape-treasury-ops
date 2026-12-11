@@ -377,6 +377,7 @@ export default function RewardBatchTransfers({
         cycle={cycle}
         ready={!templateIssues.length}
         publishedDocument={cycle.proposalDocuments?.[templateKey]}
+        onProposalRecord={(address, status) => onChange({ proposalRecords: { ...cycle.proposalRecords, [templateKey]: { address, status, recordedAt: new Date().toISOString() } } })}
         onDocumentChange={(url) => {
           const documents = { ...cycle.proposalDocuments };
           if (url) documents[templateKey] = { url };

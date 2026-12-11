@@ -20,6 +20,8 @@ export function startRewardMonth(
   cycle: RewardCycle,
   month: string,
 ): RewardCycle {
+  // Period workspaces must not share mutable budgets, members or category objects.
+  cycle = structuredClone(cycle);
   const performance = rewardMonthLabel(month),
     year = month.slice(0, 4),
     quarter = Math.ceil(Number(month.slice(5)) / 3);
@@ -33,8 +35,10 @@ export function startRewardMonth(
     proposalPeriods: { performance, merit },
     proposalTextEdits: undefined,
     proposalDocuments: undefined,
+    proposalRecords: undefined,
     proposalGistGuides: undefined,
     versionLineage: undefined,
+    forkedFrom: cycle.versionLineage ?? cycle.forkedFrom,
     calls: [],
     contributions: cycle.contributions.map((row) => ({
       ...row,
@@ -42,4 +46,15 @@ export function startRewardMonth(
     })),
     policyConfirmed: false,
   };
+}
+
+export function rewardMonthValue(period: string) {
+  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(period.trim())) return period.trim();
+  const months = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+  const match = /^([a-z]+)\s+(\d{4})$/i.exec(period.trim());
+  const index = match ? months.indexOf(match[1].toLowerCase()) : -1;
+  return match && index >= 0 ? `${match[2]}-${String(index + 1).padStart(2, "0")}` : "";
+}
+export function rewardPeriodIdentity(cycle: RewardCycle) {
+  return JSON.stringify([cycle.proposalPeriods?.performance || cycle.period, cycle.proposalPeriods?.merit || cycle.period].map((period) => period.trim().toLowerCase().replace(/\s+/g, " ")));
 }

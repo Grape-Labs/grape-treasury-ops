@@ -30,11 +30,13 @@ export default function GovernanceDraftBuilder({
   ready,
   publishedDocument,
   onDocumentChange,
+  onProposalRecord,
 }: {
   cycle: RewardCycle;
   ready: boolean;
   publishedDocument?: { url: string; text?: string; previewText?: string };
   onDocumentChange?: (url: string) => void;
+  onProposalRecord?: (address: string, status: "draft" | "unverified") => void;
 }) {
   const { account, signTransactions } = useWallet();
   const [url, setUrl] = useState(publishedDocument?.url ?? ""),
@@ -265,10 +267,12 @@ export default function GovernanceDraftBuilder({
       try { sessionStorage.removeItem(`${LAST}:prepared:${account.address}:${program}`); } catch {}
       setProgress(prepared.plan.batches.length);
       setConsent(false);
+      onProposalRecord?.(prepared.plan.proposal, "draft");
       setMessage(
         "Draft and reward instructions created. Voting has not started and no reward payments or grants have executed. Open governance.so to review and sign off when the DAO is ready.",
       );
     } catch (error) {
+      if (signatures.length && active.current) onProposalRecord?.(prepared.plan.proposal, "unverified");
       if (active.current)
         setMessage(
           `${error instanceof Error ? error.message : "Draft creation stopped."} Confirmed steps are retained. You can resume this prepared draft or open it in governance.so. Preparation expires after 30 minutes.`,

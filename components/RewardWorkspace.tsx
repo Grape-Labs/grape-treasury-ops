@@ -1,0 +1,239 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { Share2, Copy, Download, FolderOpen } from "lucide-react";
+import { useWallet } from "./WalletProvider";
+import { type RewardCycle, type RewardStep } from "@/lib/rewards";
+import { createRewardVersion, restoreRewardVersion, compareVersionCycles, CALCULATION_VERSION, type RewardVersion } from "@/lib/reward-versions";
+import { encryptRewardVersion, type EncryptedRewardVersion } from "@/lib/reward-encryption";
+import { encryptedArchiveQuote, publishEncryptedArchive } from "@/lib/reward-archive-upload";
+import { CHECKPOINT_STORAGE, WORKSPACE_STORAGE, fetchSharedCheckpoint, checkpointLink, parseCheckpointLink, hasCheckpointLink, checkpointBasis, draftFingerprint, readLocalDrafts, retainWorkingDraft, type LocalRewardDraft } from "@/lib/reward-collaboration";
+import { rewardMonthValue, rewardMonthLabel, startRewardMonth } from "@/lib/reward-period";
+import { download } from "@/lib/treasury";
+
+type Prepared = { version: RewardVersion; envelope: EncryptedRewardVersion; recoveryKey: string; basis: string; quote: { bytes: number; winc: string } };
+type SharedEntry = { url: string; period: string; revision: number; cycleId: string; hash: string; createdAt: string };
+export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, editPeriodRequest = 0 }: {
+  cycle: RewardCycle; step: RewardStep; editPeriodRequest?: number;
+  onOpen: (cycle: RewardCycle, step: RewardStep) => void;
+  onCheckpoint: (cycle: RewardCycle) => void;
+}) {
+  const { account, signMessage } = useWallet();
+  const storage = `${WORKSPACE_STORAGE}:${account?.address}`;
+  const [drafts, setDrafts] = useState<LocalRewardDraft[]>([]);
+  const [draftId, setDraftId] = useState("");
+  const [recent, setRecent] = useState<SharedEntry[]>([]);
+  const [open, setOpen] = useState(false), [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+  const [prepared, setPrepared] = useState<Prepared | null>(null);
+  const [consent, setConsent] = useState(false);
+  const [result, setResult] = useState<SharedEntry | null>(null);
+  const [publishedBasis, setPublishedBasis] = useState("");
+  const [linkInput, setLinkInput] = useState("");
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const sharedStorage = `${CHECKPOINT_STORAGE}:${account?.address}`;
+  const [incoming, setIncoming] = useState(() => hasCheckpointLink(window.location.hash) ? window.location.href : "");
+  const [loaded, setLoaded] = useState<{ version: RewardVersion; cycle: RewardCycle; id: string } | null>(null);
+  const [month, setMonth] = useState(() => rewardMonthValue(cycle.proposalPeriods?.performance || cycle.period));
+  const [meritPeriod, setMeritPeriod] = useState(cycle.proposalPeriods?.merit || cycle.period);
+  const [editingPeriod, setEditingPeriod] = useState(false);
+  const periodEditor = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!editPeriodRequest) return;
+    setMonth(rewardMonthValue(current.current.cycle.proposalPeriods?.performance || current.current.cycle.period));
+    setMeritPeriod(current.current.cycle.proposalPeriods?.merit || current.current.cycle.period);
+    setEditingPeriod(true);
+    requestAnimationFrame(() => { periodEditor.current?.scrollIntoView({ behavior: "smooth", block: "center" }); periodEditor.current?.focus(); });
+  }, [editPeriodRequest]);
+  const expected = useRef<string | undefined>(undefined);
+  const mounted = useRef(true);
+  const activeDraft = useRef(draftId); activeDraft.current = draftId;
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const basis = checkpointBasis(cycle);
+  const current = useRef({ cycle, step }); current.current = { cycle, step };
+
+  useEffect(() => {
+    try {
+      const saved = readLocalDrafts(localStorage.getItem(storage));
+      const activeId = sessionStorage.getItem(`${storage}:active`);
+      const active = saved.find((draft) => draft.id === activeId && draftFingerprint(draft.cycle) === draftFingerprint(current.current.cycle));
+      setDrafts(saved);
+      expected.current = active ? draftFingerprint(active.cycle) : undefined;
+      setDraftId(active?.id ?? crypto.randomUUID());
+      const links = JSON.parse(localStorage.getItem(sharedStorage) ?? "[]");
+      if (Array.isArray(links)) setRecent(links.slice(0, 20).filter((entry) => {
+        try { return parseCheckpointLink(entry.url).hash === entry.hash; } catch { return false; }
+      }));
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Unable to read local drafts. Existing storage was not replaced."); }
+  }, [storage]);
+  function persist(id = draftId, value = current.current.cycle, position = current.current.step) {
+    if (!id) throw Error("Working drafts are not ready yet.");
+    const next = retainWorkingDraft(readLocalDrafts(localStorage.getItem(storage)), id, value, position, expected.current);
+    // Write first: failure must never replace a current draft during a handoff.
+    localStorage.setItem(storage, JSON.stringify(next.drafts));
+    sessionStorage.setItem(`${storage}:active`, next.id);
+    expected.current = draftFingerprint(value);
+    setDrafts(next.drafts);
+    if (next.id !== draftId) setDraftId(next.id);
+    if (next.periodChanged) setMessage(`Opened a separate ${value.proposalPeriods?.performance || value.period} working draft. The previous period's draft is unchanged.`);
+    else if (next.conflict) setMessage("Another tab changed this draft. Your edits were kept as a separate working draft.");
+    return next;
+  }
+  useEffect(() => {
+    if (!draftId) return;
+    const timer = setTimeout(() => {
+      try { persist(); }
+      catch (error) { setMessage(error instanceof Error ? error.message : "Local draft could not be saved. Download a backup."); }
+    }, 300);
+    // Local save only; no background publishing or network refresh.
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cycle, step, draftId]);
+  useEffect(() => { setPrepared(null); setConsent(false); }, [basis]);
+
+  useEffect(() => {
+    const receive = () => { if (hasCheckpointLink(window.location.hash)) { setIncoming(window.location.href); setOpen(true); } };
+    window.addEventListener("hashchange", receive);
+    return () => window.removeEventListener("hashchange", receive);
+  }, []);
+  useEffect(() => {
+    if (!incoming) return;
+    let cancelled = false;
+    setOpen(true); setPending(true); setLoaded(null); setMessage("");
+    // Remove the bearer key from the address bar/history before any API request.
+    if (hasCheckpointLink(window.location.hash)) history.replaceState(null, "", window.location.pathname + window.location.search);
+    (async () => {
+      try {
+        const link = parseCheckpointLink(incoming);
+        const checkpoint = await fetchSharedCheckpoint(link);
+        if (!cancelled) { setLoaded(checkpoint); setLinkInput(""); setMessage("Decrypted locally. Author signature and file hashes verified. Your current draft has not changed."); }
+      } catch (error) { if (!cancelled) setMessage(error instanceof Error ? error.message : "Checkpoint could not be verified."); }
+      finally { if (!cancelled) setPending(false); }
+    })();
+    return () => { cancelled = true; };
+  }, [incoming, loadAttempt]);
+
+  function openDraft(next: RewardCycle, position: RewardStep, id = crypto.randomUUID()) {
+    try {
+      const kept = persist();
+      if (!kept.drafts.some((draft) => draft.id === id) && kept.drafts.length >= 20) throw Error("Remove an unused local draft before opening another. Your current draft is preserved.");
+      const saved = retainWorkingDraft(kept.drafts, id, next, position);
+      localStorage.setItem(storage, JSON.stringify(saved.drafts));
+      sessionStorage.setItem(`${storage}:active`, saved.id);
+      expected.current = draftFingerprint(next);
+      setDrafts(saved.drafts); setDraftId(saved.id); setLoaded(null); setPrepared(null); setConsent(false); setResult(null);
+      onOpen(next, position);
+      setEditingPeriod(false);
+      setMessage(`Working on ${next.proposalPeriods?.performance || next.period || "the selected period"}. Other saved drafts are unchanged.`);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Draft could not be opened safely."); }
+  }
+  async function prepareShare() {
+    if (!account) return;
+    setPending(true); setMessage(""); setResult(null); setConsent(false);
+    try {
+      persist();
+      const version = await createRewardVersion(cycle, account.address, "draft", signMessage, new Date().toISOString(), { working: true, step });
+      const encrypted = await encryptRewardVersion(version);
+      const quote = await encryptedArchiveQuote(encrypted.envelope, account.address, signMessage);
+      setPrepared({ version, ...encrypted, basis, quote });
+      setMessage("Checkpoint signed and encrypted locally. Review the upload quote before sharing.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Checkpoint could not be prepared."); }
+    finally { setPending(false); }
+  }
+  async function publish() {
+    if (!prepared || !account || !consent || prepared.basis !== basis) return;
+    setPending(true); setMessage("");
+    try {
+      // Keep a recoverable encrypted package/key before a possibly ambiguous upload.
+      localStorage.setItem(`${storage}:pending-share:${draftId}`, JSON.stringify(prepared));
+      const id = await publishEncryptedArchive(prepared.envelope, account.address, signMessage);
+      const url = checkpointLink(window.location.origin + window.location.pathname, { id, key: prepared.recoveryKey, hash: prepared.version.hash });
+      const manifest = prepared.version.manifest;
+      const entry: SharedEntry = { url, period: cycle.period || "Untitled period", revision: manifest.revision, cycleId: manifest.cycleId, hash: prepared.version.hash, createdAt: manifest.createdAt };
+      setResult(entry);
+      setPublishedBasis(prepared.basis);
+      const links = [entry, ...recent.filter((item) => item.hash !== entry.hash)].slice(0, 20);
+      setRecent(links);
+      let persisted = true;
+      try { localStorage.setItem(sharedStorage, JSON.stringify(links)); localStorage.removeItem(`${storage}:pending-share:${draftId}`); } catch { persisted = false; }
+      const unchanged = mounted.current && activeDraft.current === draftId && checkpointBasis(current.current.cycle) === prepared.basis;
+      if (unchanged) onCheckpoint({ ...current.current.cycle, forkedFrom: JSON.parse(prepared.version.files["cycle.json"]).forkedFrom, versionLineage: { cycleId: manifest.cycleId, revision: manifest.revision, hash: prepared.version.hash, arweaveId: id, periodKey: manifest.periodKey } });
+      setConsent(false);
+      setMessage(`Upload accepted. Copy the full link; gateway availability and permanent settlement can still be pending.${unchanged ? "" : " You edited the sheet while uploading; those newer edits are preserved and are not in this checkpoint."}${persisted ? "" : " Link could not be saved locally—copy it now."}`);
+    } catch (error) { setConsent(false); setMessage(`${error instanceof Error ? error.message : "Upload failed."} No successful upload is assumed. The encrypted package and key remain in Pending share recovery; check the upload service before retrying to avoid duplicate charges.`); }
+    finally { setPending(false); }
+  }
+  const monthLabel = /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? rewardMonthLabel(month) : "";
+  const differences = loaded ? compareVersionCycles(cycle, loaded.cycle, { working: true }) : [];
+  return (
+    <section className="panel rewards-panel reward-workspace" aria-label="Working drafts and sharing">
+      <div className="rewards-section-title">
+        <label className="reward-draft-picker"><FolderOpen size={16} /> Working draft
+          <select value={draftId} disabled={pending || !draftId} onChange={(event) => { const selected = drafts.find((draft) => draft.id === event.target.value); if (selected) openDraft(selected.cycle, selected.step, selected.id); }}>
+            {draftId && !drafts.some((draft) => draft.id === draftId) && <option value={draftId}>{cycle.period || "Untitled period"} · current draft</option>}
+            {drafts.map((draft) => <option key={draft.id} value={draft.id}>{draft.cycle.period || "Untitled period"} · {draft.cycle.proposalProgram ?? "grip"} · {draft.cycle.versionLineage ? `r${draft.cycle.versionLineage.revision} base` : "local"} · {new Date(draft.updatedAt).toLocaleString()}</option>)}
+          </select>
+        </label>
+        <button className="button" aria-expanded={open} onClick={() => setOpen(!open)}><Share2 size={16} /> Share {cycle.proposalPeriods?.performance || cycle.period || "checkpoint"}</button>
+      </div>
+      <div ref={periodEditor} tabIndex={-1} className="reward-period-editor">
+      {editingPeriod && <form onSubmit={(event) => {
+        event.preventDefault();
+        try {
+          const period = rewardMonthLabel(month);
+          const matches = drafts.filter((draft) => (draft.cycle.proposalPeriods?.performance || draft.cycle.period) === period && (draft.cycle.proposalPeriods?.merit || draft.cycle.period) === meritPeriod.trim());
+          const saved = matches.find((draft) => draft.id === draftId) ?? matches[0];
+          if (matches.length > 1 && !matches.some((draft) => draft.id === draftId)) { setMessage(`There are ${matches.length} drafts for ${period}. Choose the revision you want in Working draft.`); return; }
+          if (saved) openDraft(saved.cycle, saved.step, saved.id);
+          else {
+            const next = startRewardMonth(cycle, month);
+            next.proposalPeriods = { performance: period, merit: meritPeriod.trim() };
+            openDraft(next, "template");
+          }
+        } catch (error) { setMessage(error instanceof Error ? error.message : "Choose a valid period."); }
+      }}>
+        <h3>Choose the period to work on</h3>
+        <p>Continue an existing draft, or create a separate copy for another period. The current draft will be kept.</p>
+        <div className="rewards-fields">
+          <label>Performance month<input type="month" required value={month} onChange={(event) => { setMonth(event.target.value); if (/^\d{4}-(0[1-9]|1[0-2])$/.test(event.target.value)) { const matching = drafts.filter((draft) => (draft.cycle.proposalPeriods?.performance || draft.cycle.period) === rewardMonthLabel(event.target.value)); setMeritPeriod(matching.length === 1 ? (matching[0].cycle.proposalPeriods?.merit || matching[0].cycle.period) : `Q${Math.ceil(Number(event.target.value.slice(5)) / 3)} ${event.target.value.slice(0, 4)}`); } }} /></label>
+          <label>Merit period<input required maxLength={100} value={meritPeriod} onChange={(event) => setMeritPeriod(event.target.value)} /></label>
+        </div>
+        <button className="button primary" disabled={pending || !draftId || !monthLabel || !meritPeriod.trim()}>Open {monthLabel || "selected period"}</button>
+        <button type="button" className="button" onClick={() => setEditingPeriod(false)}>Cancel</button>
+      </form>}
+      </div>
+      <details className="reward-secondary-tools"><summary>Manage saved drafts</summary>
+        <button className="button" onClick={() => download("grape-current-draft.json", JSON.stringify(cycle, null, 2))}><Download size={15} /> Download current draft</button>
+        {drafts.filter((draft) => draft.id !== draftId).map((draft) => <div className="reward-local-draft" key={draft.id}><span>{draft.cycle.period || "Untitled period"} · {new Date(draft.updatedAt).toLocaleString()}</span><button className="text-button" onClick={() => { if (!window.confirm("Remove this local copy? Shared Arweave checkpoints are unaffected.")) return; try { const kept = readLocalDrafts(localStorage.getItem(storage)).filter((item) => item.id !== draft.id); localStorage.setItem(storage, JSON.stringify(kept)); setDrafts(kept); } catch { setMessage("Could not remove local draft."); } }}>Remove local copy</button></div>)}
+      </details>
+      {open && <div className="reward-share-panel">
+        <p>Share an exact signed copy of the sheet, notes, edits and proposal links. Each checkpoint is immutable; collaborators continue in separate drafts and share a new revision.</p>
+        <button className="button primary" disabled={pending || !account || !draftId} onClick={() => void prepareShare()}>{pending ? "Working…" : "Create share link"}</button>
+        {prepared && <div>
+          <p>Revision {prepared.version.manifest.revision} · {cycle.period || "Untitled period"} · {(prepared.quote.bytes / 1024).toFixed(1)} KiB · {BigInt(prepared.quote.winc) === 0n ? "Quoted upload: free" : `Quoted upload: ${prepared.quote.winc} winc (Turbo credits)`}</p>
+          <label className="rewards-check"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />Store this encrypted checkpoint permanently. Anyone with the full link can read it; the link cannot be revoked. Uploads may require Turbo credits. This is not a public proposal description.</label>
+          <button className="button primary" disabled={pending || !consent || prepared.basis !== basis || !!result} onClick={() => void publish()}>Publish encrypted checkpoint</button>
+          <button className="button" onClick={() => download("grape-checkpoint-recovery.json", JSON.stringify(prepared, null, 2))}>Download checkpoint recovery</button>
+        </div>}
+        {result && <div className="reward-share-result"><p>{result.period} · revision {result.revision} · {new Date(result.createdAt).toLocaleString()}{basis !== publishedBasis ? " · The working sheet has newer changes—create another checkpoint to share them." : ""}</p><label>Share link<input readOnly value={result.url} onFocus={(event) => event.currentTarget.select()} /></label><button className="button primary" onClick={() => void navigator.clipboard.writeText(result.url).then(() => setMessage("Checkpoint link copied."), () => setMessage("Select the link and copy it manually."))}><Copy size={16} /> Copy link</button></div>}
+        <form onSubmit={(event) => { event.preventDefault(); setIncoming(linkInput); setLoadAttempt((value) => value + 1); }}><label>Open a checkpoint link<input type="text" value={linkInput} onChange={(event) => setLinkInput(event.target.value)} placeholder="Paste the full shared link" required /></label><button className="button" disabled={pending}>Load checkpoint</button></form>
+        {incoming && !loaded && <button className="button" disabled={pending} onClick={() => setLoadAttempt((value) => value + 1)}>Retry checkpoint load</button>}
+        {loaded && <div className="reward-checkpoint-preview">
+          <h3>Verified checkpoint · revision {loaded.version.manifest.revision}</h3>
+          <p>{loaded.cycle.period} · Merit: {loaded.cycle.proposalPeriods?.merit || loaded.cycle.period} · {loaded.cycle.members.length} members · {loaded.cycle.contributions.length} contribution rows</p>
+          <p>Signed by <code>{loaded.version.manifest.author}</code> · Author-declared time: {new Date(loaded.version.manifest.createdAt).toLocaleString()}</p>
+          {Object.entries(loaded.cycle.proposalRecords ?? {}).map(([program, record]) => record && <p key={program}>{program}: <a href={`https://www.governance.so/proposal/By2sVGZXwfQq6rAiAM3rNPJ9iQfb5e2QhnF4YjJ4Bip/${record.address}`} target="_blank" rel="noopener noreferrer">Open recorded proposal ↗</a> · {record.status} at recording (verify live status in governance.so)</p>)}
+          {loaded.version.manifest.parent && <p>Continues revision {loaded.version.manifest.parent.revision} · parent hash <code>{loaded.version.manifest.parent.hash}</code>. Other revisions with this same parent are parallel branches.</p>}
+          {loaded.cycle.forkedFrom && <p>Started from another period/cycle: <code>{loaded.cycle.forkedFrom.cycleId}</code> revision {loaded.cycle.forkedFrom.revision}.</p>}
+          <p>Cycle <code>{loaded.version.manifest.cycleId}</code> · SHA-256 <code>{loaded.version.hash}</code></p>
+          {loaded.version.manifest.calculationVersion !== CALCULATION_VERSION && <p role="alert">This checkpoint uses another calculation release. It remains verifiable, but review recalculated figures before proposing.</p>}
+          <p>{differences.length} changed fields compared with this working draft. Opening preserves the current draft and resets proposal confirmation for review.</p>
+          <details><summary>Compare changes</summary><div className="reward-share-diff">{differences.map((change) => <div key={change.path}><strong>{change.path}</strong><pre>{change.before} → {change.after}</pre></div>)}</div></details>
+          <button className="button primary" disabled={pending} onClick={() => openDraft(loaded.cycle, loaded.version.manifest.resumeStep ?? "review")}>Continue {loaded.cycle.proposalPeriods?.performance || loaded.cycle.period || "this period"} · revision {loaded.version.manifest.revision}</button>
+        </div>}
+        {recent.length > 0 && <details className="reward-secondary-tools"><summary>Recent shared checkpoints (this browser)</summary>{recent.map((entry) => <div className="reward-local-draft" key={entry.hash}><span>{entry.period} · r{entry.revision} · {new Date(entry.createdAt).toLocaleString()} · {entry.hash.slice(0, 10)}</span><button className="text-button" onClick={() => { setIncoming(entry.url); setLoadAttempt((value) => value + 1); }}>Open checkpoint</button><button className="text-button" onClick={() => void navigator.clipboard.writeText(entry.url).then(() => setMessage("Link copied."), () => setMessage("Clipboard unavailable; open the checkpoint to continue."))}>Copy link</button></div>)}</details>}
+        <details className="reward-secondary-tools"><summary>Pending share recovery</summary><p>If an upload was interrupted, download the retained package and key before checking its upload status. Do not retry an uncertain upload blindly.</p><button className="button" onClick={() => { const saved = localStorage.getItem(`${storage}:pending-share:${draftId}`); if (saved) download("grape-pending-checkpoint.json", saved); else setMessage("No pending share recovery package in this browser."); }}>Download pending share recovery</button></details>
+      </div>}
+      {message && <p role="status">{message}</p>}
+    </section>
+  );
+}

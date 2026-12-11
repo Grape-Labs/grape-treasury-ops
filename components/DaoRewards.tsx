@@ -33,6 +33,7 @@ import {
 } from "@/lib/grape-manager-import";
 import VineAttendance from "./VineAttendance";
 import RewardVersions from "./RewardVersions";
+import RewardWorkspace from "./RewardWorkspace";
 import RewardLevelReview from "./RewardLevelReview";
 import RewardTemplateSetup from "./RewardTemplateSetup";
 import RewardBatchTransfers from "./RewardBatchTransfers";
@@ -84,6 +85,7 @@ export default function DaoRewards({
   const [message, setMessage] = useState("");
   const [managerBackup, setManagerBackup] = useState<unknown>(null);
   const [step, setStep] = useState<RewardStep>(initialStep === "policy" ? "review" : initialStep);
+  const [periodEditRequest, setPeriodEditRequest] = useState(0);
   const [name, setName] = useState("");
   const [wallet, setWallet] = useState("");
   const workflowPanel = useRef<HTMLElement>(null);
@@ -178,7 +180,7 @@ export default function DaoRewards({
   );
   const result = calculateRewards(cycle),
     issues = proposalIssues(cycle);
-  const patch = (p: Partial<RewardCycle>) => update({ ...cycle, ...p }, Object.keys(p).every((key) => key === "proposalDocuments"));
+  const patch = (p: Partial<RewardCycle>) => update({ ...cycle, ...p }, Object.keys(p).every((key) => key === "proposalDocuments" || key === "proposalRecords"));
   const addCall = () =>
     patch({
       calls: [
@@ -301,6 +303,17 @@ export default function DaoRewards({
             hidden
             onChange={(e) => void importFile(e.target.files?.[0])}
           />
+      <header className="reward-active-period" aria-label="Active reward period">
+        <div><span className="eyebrow">Working on · {rewardProgram.label}</span>
+          <h2>{proposalPeriod(cycle, cycle.proposalProgram ?? "grip") || "Choose a reward period"}</h2>
+          <p>Performance: {cycle.proposalPeriods?.performance || cycle.period || "Not set"} · Merit: {cycle.proposalPeriods?.merit || cycle.period || "Not set"}</p>
+          <small>Edits save to this working draft{cycle.versionLineage ? ` · Continuing revision ${cycle.versionLineage.revision}` : ""}</small>
+        </div>
+        <button className="button" onClick={() => setPeriodEditRequest((request) => request + 1)}>Change period</button>
+      </header>
+      <RewardWorkspace cycle={cycle} step={step} editPeriodRequest={periodEditRequest}
+        onOpen={(next, position) => { update(next, true); goToStep(position); }}
+        onCheckpoint={(next) => update(next, true)} />
       <div className="rewards-toolbar">
         <div className="filter-tabs">
           {[
@@ -397,6 +410,7 @@ export default function DaoRewards({
         <>
           <RewardTemplateSetup
             cycle={cycle}
+            onEditPeriod={() => setPeriodEditRequest((request) => request + 1)}
             onChange={patch}
           />
           <section className="panel rewards-panel">
