@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { WalletProvider, useWallet } from "./WalletProvider";
 import WalletConnect from "./WalletConnect";
+import { captureIncomingCheckpoint } from "@/lib/incoming-checkpoint";
 import type { Membership } from "@/lib/membership";
 const Treasury = dynamic(() => import("./Treasury"), {
   ssr: false,
@@ -28,6 +29,11 @@ type Verified = {
   expires: number;
 };
 function Gate() {
+  useEffect(() => {
+    captureIncomingCheckpoint();
+    window.addEventListener("hashchange", captureIncomingCheckpoint);
+    return () => window.removeEventListener("hashchange", captureIncomingCheckpoint);
+  }, []);
   const { account, signMessage } = useWallet();
   const address = account?.address || "";
   const [verified, setVerified] = useState<Verified | null>(null);

@@ -1,3 +1,4 @@
+import { fetchGatewaySnapshot } from "./archive-gateway";
 import {
   isEncryptedRewardVersion,
   validateEncryptedRewardVersion,
@@ -23,11 +24,7 @@ export async function fetchRewardArchive(value: string) {
   const id = archiveId(value);
   for (const gateway of ["https://arweave.net", "https://turbo-gateway.com"]) {
     try {
-      const response = await fetch(`${gateway}/${id}`, {
-        redirect: "error",
-        cache: "no-store",
-        signal: AbortSignal.timeout(12000),
-      });
+      const response = await fetchGatewaySnapshot(gateway, id);
       if (!response.ok) continue;
       const bytes = await boundedBytes(
         response.body,

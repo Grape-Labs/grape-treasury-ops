@@ -1,4 +1,5 @@
 "use client";
+import { captureIncomingCheckpoint } from "@/lib/incoming-checkpoint";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   LayoutDashboard,
@@ -90,9 +91,9 @@ export default function Treasury() {
   const [accounts, setAccounts] = useState<Account[]>(defaults);
   const [ready, setReady] = useState(false);
   const [readings, setReadings] = useState<Record<string, Reading>>({});
-  const [view, setView] = useState<View>(() => typeof window !== "undefined" && window.location.hash.startsWith("#checkpoint=") ? "rewards" : "overview");
+  const [view, setView] = useState<View>(() => !!captureIncomingCheckpoint() ? "rewards" : "overview");
   useEffect(() => {
-    const shared = () => { if (window.location.hash.startsWith("#checkpoint=")) setView("rewards"); };
+    const shared = () => { if (captureIncomingCheckpoint()) setView("rewards"); };
     window.addEventListener("hashchange", shared);
     return () => window.removeEventListener("hashchange", shared);
   }, []);

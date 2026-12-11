@@ -518,15 +518,23 @@ test("gateway returns encrypted bytes without receiving a recovery key or decryp
     await createRewardVersion(cycle, author, "draft", sign),
   );
   const original = global.fetch;
+  let gatewayReads = 0;
   global.fetch = (async (input, init) => {
-    assert.equal(String(input), `https://arweave.net/${"e".repeat(43)}`);
+    gatewayReads++;
     assert.equal(init?.body, undefined);
+    assert.equal(init?.redirect, "manual");
+    if (gatewayReads === 1) {
+      assert.equal(String(input), `https://arweave.net/${"e".repeat(43)}`);
+      return new Response(null, { status: 302, headers: { location: `https://item.arweave.net/${"e".repeat(43)}` } });
+    }
+    assert.equal(String(input), `https://item.arweave.net/${"e".repeat(43)}`);
     return Response.json(envelope);
   }) as typeof fetch;
   try {
     const result = await fetchRewardArchive("e".repeat(43));
     assert.deepEqual(result.envelope, envelope);
     assert.equal(result.version, undefined);
+    assert.equal(gatewayReads, 2);
   } finally {
     global.fetch = original;
   }

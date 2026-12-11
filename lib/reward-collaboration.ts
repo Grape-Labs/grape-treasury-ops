@@ -54,17 +54,37 @@ export function retainWorkingDraft(drafts: LocalRewardDraft[], id: string, cycle
   return { drafts: [entry, ...drafts.filter((draft) => draft.id !== nextId)], id: nextId, conflict, periodChanged };
 }
 
-export async function fetchSharedCheckpoint(link: SharedCheckpoint, request: typeof fetch = fetch) {
+export type CheckpointVerificationStage = "Archive retrieval" | "Decryption & author signature" | "Shared-link hash" | "Worksheet restoration";
+export async function fetchSharedCheckpoint(link: SharedCheckpoint, request: typeof fetch = fetch, onVerified?: (stage: CheckpointVerificationStage) => void) {
   const { decryptRewardVersion } = await import("./reward-encryption");
   const { restoreRewardVersion } = await import("./reward-versions");
+  let stage: CheckpointVerificationStage = "Archive retrieval";
+  try {
   const response = await request("/api/rewards/versions", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ id: link.id }),
   });
   const data = await response.json();
-  if (!response.ok) throw Error(data.error ?? "Checkpoint could not be loaded.");
+  if (!response.ok) throw Error(response.status === 401 || response.status === 403 ? "Verify your wallet session, then retry." : "The encrypted file could not be retrieved. Retry shortly or check the archive ID.");
   if (!data.envelope) throw Error("This share link must reference an encrypted checkpoint.");
+  onVerified?.(stage);
+  stage = "Decryption & author signature";
   const version = await decryptRewardVersion(data.envelope, link.key);
+  onVerified?.(stage);
+  stage = "Shared-link hash";
   if (version.hash !== link.hash) throw Error("Checkpoint hash differs from the shared link.");
-  return { version, cycle: await restoreRewardVersion(version, link.id), id: link.id };
+  onVerified?.(stage);
+  stage = "Worksheet restoration";
+  const cycle = await restoreRewardVersion(version, link.id);
+  onVerified?.(stage);
+  return { version, cycle, id: link.id };
+  } catch {
+    const reasons = {
+      "Archive retrieval": "The file could not be retrieved. Verify your wallet session and retry; the archive may still be propagating.",
+      "Decryption & author signature": "The key, encrypted contents, file hashes or author signature could not be verified. Check the original full link.",
+      "Shared-link hash": "The file does not match the hash in this link. Check the original full link.",
+      "Worksheet restoration": "The verified file could not be restored as a worksheet. Keep the original file for recovery.",
+    };
+    throw Error(`${stage} failed. ${reasons[stage]} Your current draft has not changed.`);
+  }
 }

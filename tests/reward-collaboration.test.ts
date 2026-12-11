@@ -39,13 +39,24 @@ test("encrypted full checkpoints preserve worksheet edits, notes and proposal re
     assert.ok(!JSON.stringify(init).includes(link.key));
     return Response.json({ id: link.id, envelope: encrypted.envelope });
   }) as typeof fetch;
-  const loaded = await fetchSharedCheckpoint(parseCheckpointLink(url), fetcher);
+  const stages: string[] = [];
+  const before = JSON.stringify(cycle);
+  const loaded = await fetchSharedCheckpoint(parseCheckpointLink(url), fetcher, (stage) => stages.push(stage));
+  assert.deepEqual(stages, ["Archive retrieval", "Decryption & author signature", "Shared-link hash", "Worksheet restoration"]);
+  assert.equal(JSON.stringify(cycle), before);
   assert.equal(requests, 1);
   assert.equal(loaded.version.manifest.resumeStep, "proposal");
   assert.deepEqual(workingCycle(loaded.cycle), { ...workingCycle(cycle), policyConfirmed: false });
   assert.equal(loaded.cycle.versionLineage?.arweaveId, link.id);
-  await assert.rejects(fetchSharedCheckpoint({ ...link, hash: "0".repeat(64) }, fetcher), /hash differs/);
-  await assert.rejects(fetchSharedCheckpoint({ ...link, key: `grape-recovery-v1.${"A".repeat(43)}` }, fetcher));
+  const failedStages: string[] = [];
+  await assert.rejects(fetchSharedCheckpoint({ ...link, hash: "0".repeat(64) }, fetcher, (stage) => failedStages.push(stage)), /Shared-link hash failed/);
+  assert.deepEqual(failedStages, ["Archive retrieval", "Decryption & author signature"]);
+  await assert.rejects(fetchSharedCheckpoint({ ...link, key: `grape-recovery-v1.${"A".repeat(43)}` }, fetcher), /Decryption & author signature failed/);
+  await assert.rejects(fetchSharedCheckpoint(link, (async () => { throw Error(`transport ${link.key}`); }) as typeof fetch), (error: Error) => {
+    assert.match(error.message, /Archive retrieval failed/);
+    assert.ok(!error.message.includes(link.key));
+    return true;
+  });
   const damaged = structuredClone(version); damaged.files["cycle.json"] += " ";
   await assert.rejects(verifyRewardVersion(damaged), /integrity/);
 });
