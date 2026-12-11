@@ -1,9 +1,9 @@
 "use client";
-import { captureIncomingCheckpoint } from "@/lib/incoming-checkpoint";
+import { captureIncomingCheckpoint, clearIncomingCheckpoint } from "@/lib/incoming-checkpoint";
 import { useEffect, useRef, useState } from "react";
-import { Share2, Copy, Download, FolderOpen, Plus, ChevronDown } from "lucide-react";
+import { Share2, Copy, Download, FolderOpen, Plus, ChevronDown, Save, X } from "lucide-react";
 import { useWallet } from "./WalletProvider";
-import { freshCycle, type RewardCycle, type RewardStep } from "@/lib/rewards";
+import { freshCycle, parseCycle, type RewardCycle, type RewardStep } from "@/lib/rewards";
 import { createRewardVersion, restoreRewardVersion, compareVersionCycles, CALCULATION_VERSION, type RewardVersion } from "@/lib/reward-versions";
 import { encryptRewardVersion, type EncryptedRewardVersion } from "@/lib/reward-encryption";
 import { encryptedArchiveQuote, publishEncryptedArchive, archiveErrorMessage, type EncryptedArchiveQuote } from "@/lib/reward-archive-upload";
@@ -27,6 +27,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
   const [draftId, setDraftId] = useState("");
   const [recent, setRecent] = useState<SharedEntry[]>([]);
   const [open, setOpen] = useState(() => !!captureIncomingCheckpoint()), [pending, setPending] = useState(false);
+  const [fileAction, setFileAction] = useState<"load" | "save" | "share">("load");
   const [message, setMessage] = useState("");
   const [prepared, setPrepared] = useState<Prepared | null>(null);
   const [paymentRequired, setPaymentRequired] = useState(false);
@@ -34,7 +35,8 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
   const [result, setResult] = useState<SharedEntry | null>(null);
   const [publishedBasis, setPublishedBasis] = useState("");
   const [linkInput, setLinkInput] = useState("");
-  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [loadAttempt, setLoadAttempt] = useState(() => captureIncomingCheckpoint() ? 1 : 0);
+  const resumeLink = useRef(captureIncomingCheckpoint());
   const [verifiedStages, setVerifiedStages] = useState<CheckpointVerificationStage[]>([]);
   const [verificationError, setVerificationError] = useState("");
   const sharedStorage = `${CHECKPOINT_STORAGE}:${account?.address}`;
@@ -100,14 +102,14 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
   useEffect(() => { setPrepared(null); setConsent(false); }, [basis]);
 
   useEffect(() => {
-    const receive = () => { const link = captureIncomingCheckpoint(); if (link) { setIncoming(link); setOpen(true); } };
+    const receive = () => { const link = captureIncomingCheckpoint(); if (link) { resumeLink.current = link; setIncoming(link); setLoadAttempt((value) => value + 1); setFileAction("load"); setOpen(true); } };
     window.addEventListener("hashchange", receive);
     return () => window.removeEventListener("hashchange", receive);
   }, []);
   useEffect(() => {
     if (!incoming || !loadAttempt) return;
     let cancelled = false;
-    setOpen(true); setPending(true); setLoaded(null); setMessage(""); setVerifiedStages([]); setVerificationError("");
+    setOpen(true); setFileAction("load"); setPending(true); setLoaded(null); setMessage(""); setVerifiedStages([]); setVerificationError("");
     // Remove the bearer key from the address bar/history before any API request.
     if (hasCheckpointLink(window.location.hash)) history.replaceState(null, "", window.location.pathname + window.location.search);
     (async () => {
@@ -120,6 +122,21 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
     })();
     return () => { cancelled = true; };
   }, [incoming, loadAttempt]);
+
+  useEffect(() => {
+    if (!loaded || !draftId || !resumeLink.current || resumeLink.current !== incoming) return;
+    // A directly opened handoff link is the user's request to continue it.
+    // Persist the receiving device's draft before creating a separate copy.
+    const link = resumeLink.current;
+    resumeLink.current = "";
+    if (openDraft(loaded.cycle, loaded.version.manifest.resumeStep ?? "review")) {
+      clearIncomingCheckpoint(link);
+      setOpen(false);
+      setMessage(`Shared worksheet verified and opened for ${loaded.cycle.proposalPeriods?.performance || loaded.cycle.period}. Your previous local draft is preserved in Working draft.`);
+    }
+    // Only the verified handoff and local-draft readiness trigger continuation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, draftId, incoming]);
 
   function openDraft(next: RewardCycle, position: RewardStep, id = crypto.randomUUID()) {
     try {
@@ -201,9 +218,8 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
           <ChevronDown size={16} aria-hidden="true" />
           </span>
         </label>
-        <div className="reward-workspace-actions">
-          <button className="button primary" disabled={pending || !draftId} onClick={newCycle}><Plus size={16} /> New cycle</button>
-          <button className="button" aria-expanded={open} onClick={() => setOpen(!open)}><Share2 size={16} /> Share {cycle.proposalPeriods?.performance || cycle.period || "checkpoint"}</button>
+        <div className="reward-workspace-actions" role="group" aria-label="File actions">
+          {(["load", "save", "share"] as const).map((action) => <button key={action} className="button" disabled={pending} aria-expanded={open && fileAction === action} aria-controls="reward-file-panel" onClick={() => { setOpen(!open || fileAction !== action); setFileAction(action); }}>{action === "load" ? <FolderOpen size={16} /> : action === "save" ? <Save size={16} /> : <Share2 size={16} />}{action === "load" ? "Load" : action === "save" ? "Save" : "Share"}</button>)}
         </div>
       </div>
       {step === "template" && !periodChosen && shouldShowPeriodHints(cycle, linkedWork || !!incoming) && <RewardPeriodHints onChoose={(hint) => {
@@ -243,10 +259,18 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
       </form>}
       </div>
       <details className="reward-secondary-tools"><summary>Manage saved drafts</summary>
-        <button className="button" onClick={() => download("grape-current-draft.json", JSON.stringify(cycle, null, 2))}><Download size={15} /> Download current draft</button>
+        <button className="button" disabled={pending || !draftId} onClick={newCycle}><Plus size={16} /> New cycle</button>
         {drafts.filter((draft) => draft.id !== draftId).map((draft) => <div className="reward-local-draft" key={draft.id}><span>{draft.cycle.period || "Untitled period"} · {new Date(draft.updatedAt).toLocaleString()}</span><button className="text-button" onClick={() => { if (!window.confirm("Remove this local copy? Shared Arweave checkpoints are unaffected.")) return; try { const kept = readLocalDrafts(localStorage.getItem(storage)).filter((item) => item.id !== draft.id); localStorage.setItem(storage, JSON.stringify(kept)); setDrafts(kept); } catch { setMessage("Could not remove local draft."); } }}>Remove local copy</button></div>)}
       </details>
-      {open && <div className="reward-share-panel">
+      {open && <div id="reward-file-panel" className="reward-share-panel">
+        <div className="rewards-section-title"><h3>{fileAction === "load" ? "Load a shared worksheet" : fileAction === "save" ? "Save working draft" : `Share ${cycle.proposalPeriods?.performance || cycle.period || "checkpoint"}`}</h3><button className="text-button" aria-label="Close file panel" onClick={() => setOpen(false)}><X size={18} /></button></div>
+        {fileAction === "save" && <div>
+          <p>Edits save automatically in this browser. Download a JSON backup for a separate file, or use Share to create an encrypted Arweave checkpoint.</p>
+          <button className="button primary" disabled={pending || !draftId} onClick={() => { try { const saved = persist(); if (!saved.conflict && !saved.periodChanged) setMessage("Working draft saved in this browser."); } catch { setMessage("Could not save locally. Download a backup to preserve your draft."); } }}><Save size={16} /> Save draft locally</button>
+          <button className="button" onClick={() => download("grape-current-draft.json", JSON.stringify(cycle, null, 2))}><Download size={16} /> Download JSON backup</button>
+        </div>}
+        {fileAction === "share" && <>
+
         <p>Share an exact signed copy of the sheet, notes, edits and proposal links. Each checkpoint is immutable; collaborators continue in separate drafts and share a new revision.</p>
         <button className="button primary" disabled={pending || !account || !draftId} onClick={() => void prepareShare()}>{pending ? "Working…" : "Create share link"}</button>
         {prepared && <div>
@@ -260,6 +284,19 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
         </div>}
         {result && <div className="reward-share-result"><p>{result.period} · revision {result.revision} · {new Date(result.createdAt).toLocaleString()}{basis !== publishedBasis ? " · The working sheet has newer changes—create another checkpoint to share them." : ""}</p><label>Share link<input readOnly value={result.url} onFocus={(event) => event.currentTarget.select()} /></label><button className="button primary" onClick={() => void navigator.clipboard.writeText(result.url).then(() => setMessage("Checkpoint link copied."), () => setMessage("Select the link and copy it manually."))}><Copy size={16} /> Copy link</button></div>}
         {result && <button className="button" disabled={pending} onClick={() => { setIncoming(result.url); setLoadAttempt((value) => value + 1); }}>Verify uploaded checkpoint</button>}
+        </>}
+        {fileAction === "load" && <>
+        <details className="reward-secondary-tools"><summary>Load a JSON backup</summary><p>Open the backup as a separate working draft. Your current draft is preserved.</p><label>Choose backup file<input type="file" accept=".json,application/json" disabled={pending} onChange={async (event) => {
+          const file = event.target.files?.[0]; event.target.value = "";
+          if (!file) return;
+          setPending(true);
+          try {
+            if (file.size > 6_000_000) throw Error("Backup exceeds the 6 MB limit.");
+            const restored = parseCycle(JSON.parse(await file.text()));
+            openDraft(restored, "review");
+          } catch { setMessage("This backup could not be opened. Choose a valid worksheet JSON backup; your current draft is preserved."); }
+          finally { setPending(false); }
+        }} /></label></details>
         <form onSubmit={(event) => { event.preventDefault(); setIncoming(linkInput); setLoadAttempt((value) => value + 1); }}><label>Verify a checkpoint link<input type="text" value={linkInput} onChange={(event) => setLinkInput(event.target.value)} placeholder="Paste the full shared link" required /></label><button className="button" disabled={pending}>{pending ? "Verifying…" : "Verify checkpoint"}</button></form>
         {incoming && !loaded && !linkInput && <button className="button" disabled={pending} onClick={() => setLoadAttempt((value) => value + 1)}>{pending ? "Verifying…" : loadAttempt ? "Retry verification" : "Verify shared checkpoint"}</button>}
         {(verifiedStages.length > 0 || verificationError) && <div className="reward-checkpoint-preview" role="status">
@@ -288,6 +325,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
           <button className="button primary" disabled={pending} onClick={() => openDraft(loaded.cycle, loaded.version.manifest.resumeStep ?? "review")}>Open as new working draft · {loaded.cycle.proposalPeriods?.performance || loaded.cycle.period || "this period"}</button>
         </div>}
         {recent.length > 0 && <details className="reward-secondary-tools"><summary>Recent shared checkpoints (this browser)</summary>{recent.map((entry) => <div className="reward-local-draft" key={entry.hash}><span>{entry.period} · r{entry.revision} · {new Date(entry.createdAt).toLocaleString()} · {entry.hash.slice(0, 10)}</span><button className="text-button" onClick={() => { setIncoming(entry.url); setLoadAttempt((value) => value + 1); }}>Verify checkpoint</button><button className="text-button" onClick={() => void navigator.clipboard.writeText(entry.url).then(() => setMessage("Link copied."), () => setMessage("Clipboard unavailable; open the checkpoint to continue."))}>Copy link</button></div>)}</details>}
+        </>}
         <details className="reward-secondary-tools"><summary>Pending share recovery</summary><p>If an upload was interrupted, download the retained package and key before checking its upload status. Do not retry an uncertain upload blindly.</p><button className="button" onClick={() => { const saved = localStorage.getItem(`${storage}:pending-share:${draftId}`); if (saved) download("grape-pending-checkpoint.json", saved); else setMessage("No pending share recovery package in this browser."); }}>Download pending share recovery</button></details>
       </div>}
       {message && <p role="status">{message}</p>}

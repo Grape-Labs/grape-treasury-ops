@@ -7,3 +7,6 @@ export function captureIncomingCheckpoint() {
   }
   return incoming;
 }
+export function clearIncomingCheckpoint(link: string) {
+  if (incoming === link) incoming = "";
+}

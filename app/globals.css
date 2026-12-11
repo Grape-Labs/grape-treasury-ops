@@ -3656,3 +3656,7 @@ select.form-input,
 .proposal-numbered-step > .panel { margin: 20px 0; }
 .proposal-numbered-step > .rewards-check { margin-top: 24px; padding: 18px; border: 1px solid var(--line); border-radius: 8px; }
 .proposal-numbered-step .reward-gist-section { margin: 24px 0; }
+
+.reward-workspace-actions { margin-left: auto; }
+.reward-workspace-actions .button[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.reward-share-panel > .rewards-section-title h3 { margin: 0; }
