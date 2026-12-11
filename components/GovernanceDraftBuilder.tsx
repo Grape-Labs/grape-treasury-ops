@@ -303,7 +303,7 @@ export default function GovernanceDraftBuilder({
     ...(!account ? ["Connect your wallet to prepare the on-chain draft."] : []),
     ...(!ready ? ["Complete the reward proposal review."] : []),
     ...(history.pending ? ["Wait for the latest Grape proposal check."] : history.error || !history.check ? ["Refresh the recent-proposal check before preparing."] : blocked ? ["An existing proposal already covers this program and period. Open it above instead of creating a duplicate."] : possible.length > 0 && !reviewedMatches ? ["Review the possible duplicate proposals above and confirm they cover different rewards."] : []),
-    ...(!worksheet ? ["Save the current proposal worksheet above before preparing. Save snapshot & Gist does this automatically."] : []),
+    ...(!worksheet ? ["First save the current worksheet to Arweave using Proposal worksheet above. Preparation will verify the archived file before building instructions."] : []),
     ...(!url.trim()
       ? [
           "Add the proposal description link: upload the prepared text to Gist above, or paste its published URL.",

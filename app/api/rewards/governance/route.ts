@@ -17,6 +17,7 @@ import {
   AuthError,
 } from "@/lib/server/auth";
 import { boundedBytes } from "@/lib/server/reward-workbook";
+import { requireSavedProposalSnapshot } from "@/lib/server/proposal-snapshots";
 import { parseCycle } from "@/lib/rewards";
 import { canonical, sha256 } from "@/lib/reward-versions";
 import {
@@ -70,6 +71,9 @@ export async function POST(request: NextRequest) {
     }
     if (body.action === "prepare") {
       const cycle = parseCycle(body.cycle);
+      stage = "Verifying saved Arweave worksheet";
+      await requireSavedProposalSnapshot(cycle, cycle.proposalProgram ?? "grip", origin);
+      stage = "Preparing proposal";
       if (typeof body.descriptionUrl !== "string")
         throw new AuthError(
           "Enter the reviewed public proposal document URL.",

@@ -6,7 +6,7 @@ import { canonical, workingCycle } from "../lib/reward-versions";
 import { proposalAllocation, streamProposal, proposalEditBasis, proposalTextIsStale } from "../lib/reward-proposals";
 import { createProposalSnapshot, verifyProposalSnapshot, proposalSnapshotBasis, currentProposalSnapshot, type ProposalSnapshotRef } from "../lib/proposal-snapshot";
 import { quoteProposalSnapshot, uploadProposalSnapshot } from "../lib/proposal-snapshot-upload";
-import { fetchProposalSnapshot } from "../lib/server/proposal-snapshots";
+import { fetchProposalSnapshot, requireSavedProposalSnapshot } from "../lib/server/proposal-snapshots";
 import { startRewardMonth } from "../lib/reward-period";
 import { inputFingerprint } from "../lib/reward-source";
 import { archiveCostLabel } from "../lib/reward-archive-upload";
@@ -139,6 +139,25 @@ test("public worksheet retrieval follows trusted gateway redirects without authe
       await assert.rejects(fetchProposalSnapshot(ref.archiveId));
       assert.equal(requests.length, 2); // Only the two fixed gateway roots were contacted.
     }
+  } finally { global.fetch = original; }
+});
+test("preparation requires an available signed Arweave worksheet matching current rewards", async () => {
+  const { cycle, ref, snapshot } = await fixture();
+  const original = global.fetch;
+  let reads = 0;
+  try {
+    global.fetch = (async () => { reads++; return Response.json(snapshot); }) as typeof fetch;
+    await assert.rejects(requireSavedProposalSnapshot(cycle, "grip", "https://treasury.example"), /Save the current worksheet/);
+    assert.equal(reads, 0);
+    cycle.proposalSnapshots = { grip: ref };
+    assert.deepEqual(await requireSavedProposalSnapshot(cycle, "grip", "https://treasury.example"), snapshot);
+    cycle.proposalSnapshots.grip = { ...ref, hash: "0".repeat(64) };
+    await assert.rejects(requireSavedProposalSnapshot(cycle, "grip", "https://treasury.example"), /does not match/);
+    cycle.proposalSnapshots.grip = ref;
+    global.fetch = (async () => new Response(null, { status: 404 })) as typeof fetch;
+    await assert.rejects(requireSavedProposalSnapshot(cycle, "grip", "https://treasury.example"), /could not be retrieved/);
+    cycle.performance.grape += 1;
+    await assert.rejects(requireSavedProposalSnapshot(cycle, "grip", "https://treasury.example"), /Save the current worksheet/);
   } finally { global.fetch = original; }
 });
 test("public worksheet upload checks allowance and approved price and uploads only the signed public projection", async () => {

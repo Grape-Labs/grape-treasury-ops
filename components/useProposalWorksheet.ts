@@ -62,7 +62,6 @@ export function useProposalWorksheet(cycle: RewardCycle, program: RewardTemplate
       }
       if (!unchanged(basis, wallet)) throw Error("The worksheet changed. Save its current figures before publishing the proposal.");
       if (restored?.basis === basis) { remember(restored, storage); return restored; }
-      if (streamProposalIssues(cycle, program).length) throw Error("Complete reward review before saving the proposal worksheet.");
       let prepared = preparedRef.current;
       if (!prepared || prepared.basis !== basis || prepared.snapshot.author !== wallet) {
         setMessage("Approve the public worksheet signature in your wallet…");
@@ -72,6 +71,8 @@ export function useProposalWorksheet(cycle: RewardCycle, program: RewardTemplate
         preparedRef.current = prepared; setPrepared(prepared);
         throw Error("Review the cost for this file below, then select Save again to approve the upload. No upload has been made. Free eligibility is an estimate; service and network quotas may still reject it.");
       }
+      const reviewIssues = streamProposalIssues(cycle, program);
+      if (reviewIssues.length) throw Error(`Before saving: ${reviewIssues.join(" ")}`);
       if (!unchanged(basis, wallet)) throw Error("The worksheet changed. Save its current figures before publishing the proposal.");
       sessionStorage.setItem(`${storage}:pending`, JSON.stringify(prepared));
       setMessage("Saving the signed public worksheet to Arweave…");
