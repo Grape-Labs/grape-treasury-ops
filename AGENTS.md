@@ -17,6 +17,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## DAO calls & rewards
 
+- On ordinary Setup entry, offer calendar-aware hints for the previous completed Performance month and last completed Merit quarter, using the latest 10 verified governance proposal titles. Link existing drafts/active proposals; suggest older catch-up gaps only with a visible completed predecessor and label missing titles as uncertain. Never fetch instructions for hints, refresh balances, change a period automatically, or treat a draft/vote as paid rewards. Suppress hints for shared/direct program links, imported/checkpoint work, and after an explicit period choice. Open existing local periods or separate preserved drafts on user selection.
+
 - Keep JSON backup / Grape Manager import clearly visible in Step 1 alongside Excel / Google Sheet import; do not hide importing under Draft tools.
 - Keep the main workflow to three steps: Setup → Review rewards → Proposal & batches. Attendance and call notes are optional, not required stages.
 - Require wallet validation and distinct wallets only for members with positive payable rewards in the selected proposal's track and tokens, using the same rounding as the exported recipient batches. Zero-reward wallets must not block proposal readiness or export.

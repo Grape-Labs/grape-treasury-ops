@@ -9,6 +9,8 @@ import { encryptedArchiveQuote, publishEncryptedArchive, archiveErrorMessage, ty
 import { CHECKPOINT_STORAGE, WORKSPACE_STORAGE, fetchSharedCheckpoint, checkpointLink, parseCheckpointLink, hasCheckpointLink, checkpointBasis, draftFingerprint, readLocalDrafts, retainWorkingDraft, type LocalRewardDraft } from "@/lib/reward-collaboration";
 import { rewardMonthValue, rewardMonthLabel, startRewardMonth } from "@/lib/reward-period";
 import { download } from "@/lib/treasury";
+import RewardPeriodHints from "./RewardPeriodHints";
+import { shouldShowPeriodHints } from "@/lib/reward-period-hints";
 
 type Prepared = { version: RewardVersion; envelope: EncryptedRewardVersion; recoveryKey: string; basis: string; quote: EncryptedArchiveQuote };
 type SharedEntry = { url: string; period: string; revision: number; cycleId: string; hash: string; createdAt: string };
@@ -33,10 +35,12 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
   const [loadAttempt, setLoadAttempt] = useState(0);
   const sharedStorage = `${CHECKPOINT_STORAGE}:${account?.address}`;
   const [incoming, setIncoming] = useState(() => hasCheckpointLink(window.location.hash) ? window.location.href : "");
+  const [linkedWork] = useState(() => /checkpoint=|reward.*(?:grip|guba|merit)|performance|merit/i.test(window.location.hash));
   const [loaded, setLoaded] = useState<{ version: RewardVersion; cycle: RewardCycle; id: string } | null>(null);
   const [month, setMonth] = useState(() => rewardMonthValue(cycle.proposalPeriods?.performance || cycle.period));
   const [meritPeriod, setMeritPeriod] = useState(cycle.proposalPeriods?.merit || cycle.period);
   const [editingPeriod, setEditingPeriod] = useState(false);
+  const [periodChosen, setPeriodChosen] = useState(false);
   const periodEditor = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!editPeriodRequest) return;
@@ -123,6 +127,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
       expected.current = draftFingerprint(next);
       setDrafts(saved.drafts); setDraftId(saved.id); setLoaded(null); setPrepared(null); setConsent(false); setResult(null);
       onOpen(next, position);
+      setPeriodChosen(true);
       setEditingPeriod(false);
       setMessage(`Working on ${next.proposalPeriods?.performance || next.period || "the selected period"}. Other saved drafts are unchanged.`);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Draft could not be opened safely."); }
@@ -176,6 +181,16 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
         </label>
         <button className="button" aria-expanded={open} onClick={() => setOpen(!open)}><Share2 size={16} /> Share {cycle.proposalPeriods?.performance || cycle.period || "checkpoint"}</button>
       </div>
+      {step === "template" && !periodChosen && shouldShowPeriodHints(cycle, linkedWork || !!incoming) && <RewardPeriodHints onChoose={(hint) => {
+        const track = hint.program === "grip" || hint.program === "guba" ? "performance" : "merit";
+        const saved = drafts.filter((draft) => (draft.cycle.proposalPeriods?.[track] || draft.cycle.period) === hint.period && (draft.cycle.proposalProgram ?? "grip") === hint.program);
+        if (saved.length > 1) { setMessage(`Several ${hint.period} drafts exist. Choose the revision in Working draft.`); return; }
+        if (saved[0]) { openDraft(saved[0].cycle, saved[0].step, saved[0].id); return; }
+        const next = startRewardMonth(cycle, track === "performance" ? hint.month : rewardMonthValue(cycle.proposalPeriods?.performance || cycle.period) || hint.month);
+        next.proposalProgram = hint.program;
+        next.proposalPeriods = { performance: next.proposalPeriods!.performance, merit: track === "merit" ? hint.period : cycle.proposalPeriods?.merit || next.proposalPeriods!.merit };
+        openDraft(next, "template");
+      }} />}
       <div ref={periodEditor} tabIndex={-1} className="reward-period-editor">
       {editingPeriod && <form onSubmit={(event) => {
         event.preventDefault();
