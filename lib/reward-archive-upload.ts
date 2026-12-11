@@ -182,7 +182,12 @@ export function archiveErrorMessage(error: unknown) {
   // Avoid exposing SDK endpoint URLs and raw payment challenges to the user.
   return "Checkpoint upload did not complete. Your draft and recovery package are preserved. Check the upload service before retrying an uncertain upload.";
 }
-export type EncryptedArchiveQuote = { bytes: number; winc: string; listPriceWinc?: string; freeEligible?: boolean; balanceWinc?: string; canUpload?: boolean };
+export type EncryptedArchiveQuote = { bytes: number; winc: string; estimatedUsd?: number; listPriceWinc?: string; freeEligible?: boolean; balanceWinc?: string; canUpload?: boolean };
+export function archiveCostLabel(quote: EncryptedArchiveQuote) {
+  if (BigInt(quote.winc) === 0n) return "Estimated upload cost: $0 (free)";
+  const usd = quote.estimatedUsd;
+  return `Estimated upload cost: ${typeof usd === "number" && Number.isFinite(usd) && usd > 0 ? `${usd < 0.000001 ? "less than $0.000001" : `$${usd.toFixed(6)}`} USD · ` : ""}${BigInt(quote.winc).toLocaleString()} winc (Turbo credits)`;
+}
 export async function encryptedUploadQuote(client: Awaited<ReturnType<typeof archiveClient>>, bytes: number): Promise<EncryptedArchiveQuote> {
   const [cost, info, quota, balance] = await Promise.all([
     client.getUploadCost(bytes),

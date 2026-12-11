@@ -5,7 +5,17 @@ const tags = () => [{ name: "App-Name", value: VERSION_APP }, { name: "Entity-Ty
 export async function quoteProposalSnapshot(snapshot: ProposalSnapshot, wallet: string, sign: (bytes: Uint8Array) => Promise<Uint8Array>): Promise<EncryptedArchiveQuote> {
   await verifyProposalSnapshot(snapshot);
   const client = await archiveClient(wallet, sign);
-  return encryptedUploadQuote(client, client.getDataItemSize({ data: canonical(snapshot), tags: tags() }));
+  const quote = await encryptedUploadQuote(client, client.getDataItemSize({ data: canonical(snapshot), tags: tags() }));
+  if (quote.winc === "0") return { ...quote, estimatedUsd: 0 };
+  try {
+    const response = await fetch("https://payment.ardrive.io/v1/rates", { signal: AbortSignal.timeout(5000), cache: "no-store", redirect: "error" });
+    if (response.ok) {
+      const rates = await response.json();
+      const units = Number(rates.winc), usd = rates.fiat?.usd;
+      if (Number.isFinite(units) && units > 0 && typeof usd === "number" && Number.isFinite(usd) && usd > 0) return { ...quote, estimatedUsd: Number(quote.winc) / units * usd };
+    }
+  } catch { /* The exact credit quote remains usable without a fiat conversion. */ }
+  return quote;
 }
 export async function uploadProposalSnapshot(snapshot: ProposalSnapshot, wallet: string, sign: (bytes: Uint8Array) => Promise<Uint8Array>, approvedWinc: string) {
   await verifyProposalSnapshot(snapshot);

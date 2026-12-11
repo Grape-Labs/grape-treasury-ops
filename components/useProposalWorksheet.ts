@@ -6,7 +6,7 @@ import { streamProposalIssues, type RewardTemplate } from "@/lib/reward-proposal
 import { canonical, sha256 } from "@/lib/reward-versions";
 import { currentProposalSnapshot, createProposalSnapshot, proposalSnapshotBasis, validProposalSnapshotRef, verifyProposalSnapshot, type ProposalSnapshot, type ProposalSnapshotRef } from "@/lib/proposal-snapshot";
 import { quoteProposalSnapshot, uploadProposalSnapshot } from "@/lib/proposal-snapshot-upload";
-import { archiveErrorMessage, type EncryptedArchiveQuote } from "@/lib/reward-archive-upload";
+import { archiveCostLabel, archiveErrorMessage, type EncryptedArchiveQuote } from "@/lib/reward-archive-upload";
 
 type Prepared = { snapshot: ProposalSnapshot; basis: string; quote: EncryptedArchiveQuote };
 export function useProposalWorksheet(cycle: RewardCycle, program: RewardTemplate, onSaved: (ref: ProposalSnapshotRef) => void) {
@@ -70,7 +70,7 @@ export function useProposalWorksheet(cycle: RewardCycle, program: RewardTemplate
         const quote = await quoteProposalSnapshot(snapshot, wallet, signMessage);
         prepared = { snapshot, basis, quote };
         preparedRef.current = prepared; setPrepared(prepared);
-        if (BigInt(quote.winc) > 0n) throw Error("Review the worksheet upload estimate, then save again to approve that amount. No upload has been made.");
+        throw Error("Review the cost for this file below, then select Save again to approve the upload. No upload has been made. Free eligibility is an estimate; service and network quotas may still reject it.");
       }
       if (!unchanged(basis, wallet)) throw Error("The worksheet changed. Save its current figures before publishing the proposal.");
       sessionStorage.setItem(`${storage}:pending`, JSON.stringify(prepared));
@@ -109,7 +109,7 @@ export function useProposalWorksheet(cycle: RewardCycle, program: RewardTemplate
   }
   const visible = prepared?.basis === proposalSnapshotBasis(cycle, program) && prepared.snapshot.author === account?.address ? prepared : null;
   return { ensure, save, recheck, pending, message, prepared: visible, current: currentProposalSnapshot(cycle, program),
-    estimate: visible ? BigInt(visible.quote.winc) === 0n ? "Worksheet upload estimate: free" : `Worksheet upload estimate: ${BigInt(visible.quote.winc).toLocaleString()} winc (Turbo credits)` : "",
+    estimate: visible ? archiveCostLabel(visible.quote) : "",
     recovery: () => canonical({ prepared: preparedRef.current, receipt: savedRef.current }),
   };
 }

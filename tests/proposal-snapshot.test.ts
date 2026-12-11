@@ -9,6 +9,14 @@ import { quoteProposalSnapshot, uploadProposalSnapshot } from "../lib/proposal-s
 import { fetchProposalSnapshot } from "../lib/server/proposal-snapshots";
 import { startRewardMonth } from "../lib/reward-period";
 import { inputFingerprint } from "../lib/reward-source";
+import { archiveCostLabel } from "../lib/reward-archive-upload";
+
+test("upload cost labels show free, fractional dollar estimates and credit-only fallback", () => {
+  assert.match(archiveCostLabel({ bytes: 100, winc: "0" }), /\$0 \(free\)/);
+  assert.match(archiveCostLabel({ bytes: 100, winc: "1000", estimatedUsd: 0.00002 }), /\$0.000020 USD/);
+  assert.match(archiveCostLabel({ bytes: 100, winc: "1000" }), /1,000 winc/);
+  assert.ok(!archiveCostLabel({ bytes: 100, winc: "1000" }).includes("$0"));
+});
 
 async function fixture() {
   const keys = await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"]);
@@ -100,7 +108,7 @@ test("imported worksheet snapshots retain saved rounded payouts and identify the
 test("public worksheet retrieval needs no wallet or key and rejects encrypted/private archive formats", async () => {
   const { snapshot, ref } = await fixture(); const original = global.fetch;
   let requests = 0;
-  global.fetch = (async (input, init) => { requests++; assert.ok(String(input).endsWith(`/${ref.archiveId}`)); assert.equal(init?.redirect, "error"); assert.equal(init?.headers, undefined); return Response.json(snapshot); }) as typeof fetch;
+  global.fetch = (async (input, init) => { requests++; assert.ok(String(input).endsWith(`/${ref.archiveId}`)); assert.equal(init?.redirect, "manual"); assert.equal(init?.headers, undefined); return Response.json(snapshot); }) as typeof fetch;
   try {
     assert.deepEqual(await fetchProposalSnapshot(ref.archiveId), snapshot);
     assert.equal(requests, 1);
@@ -108,6 +116,29 @@ test("public worksheet retrieval needs no wallet or key and rejects encrypted/pr
     assert.equal(requests, 1);
     global.fetch = (async () => Response.json({ format: "grape-encrypted-reward-version", ciphertext: "private" })) as typeof fetch;
     await assert.rejects(fetchProposalSnapshot(ref.archiveId), /could not be verified/);
+  } finally { global.fetch = original; }
+});
+test("public worksheet retrieval follows trusted gateway redirects without authentication", async () => {
+  const { snapshot, ref } = await fixture();
+  const original = global.fetch;
+  const requests: string[] = [];
+  try {
+    global.fetch = (async (input, init) => {
+      const url = String(input); requests.push(url);
+      assert.equal(init?.redirect, "manual");
+      assert.equal(init?.headers, undefined);
+      return requests.length === 1
+        ? new Response(null, { status: 302, headers: { location: `https://item.turbo-gateway.com/${ref.archiveId}` } })
+        : Response.json(snapshot);
+    }) as typeof fetch;
+    assert.deepEqual(await fetchProposalSnapshot(ref.archiveId), snapshot);
+    assert.equal(requests.length, 2);
+    for (const location of [`https://evil.example/${ref.archiveId}`, `http://item.turbo-gateway.com/${ref.archiveId}`, `https://item.turbo-gateway.com/other`, `https://turbo-gateway.com.evil.example/${ref.archiveId}`]) {
+      requests.length = 0;
+      global.fetch = (async (input) => { requests.push(String(input)); return new Response(null, { status: 302, headers: { location } }); }) as typeof fetch;
+      await assert.rejects(fetchProposalSnapshot(ref.archiveId));
+      assert.equal(requests.length, 2); // Only the two fixed gateway roots were contacted.
+    }
   } finally { global.fetch = original; }
 });
 test("public worksheet upload checks allowance and approved price and uploads only the signed public projection", async () => {
