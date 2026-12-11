@@ -548,3 +548,45 @@ test("frozen versions and restored drafts retain the exact edited proposal text"
   assert.equal(streamProposal(restored, "grip"), text);
   assert.equal((await verifyRewardVersion(version)).hash, version.hash);
 });
+
+test("encrypted upload quotes apply live free allowances, check credits and reject unfunded uploads before signing", async () => {
+  const { encryptRewardVersion } = await import("../lib/reward-encryption");
+  const { encryptedArchiveQuote, publishEncryptedArchive, archiveErrorMessage } = await import("../lib/reward-archive-upload");
+  const { cycle, author, sign } = await fixture();
+  const encrypted = await encryptRewardVersion(await createRewardVersion(cycle, author, "draft", sign), { compress: true });
+  const { TurboUpload } = await import("@ardrive/turbo-upload/web");
+  const original = TurboUpload.production;
+  let remaining: number | null = 100000, balance = "0", uploads = 0, rejectPayment = false, size = 5000, quotaUnavailable = false;
+  TurboUpload.production = (() => ({
+    getDataItemSize: () => size,
+    getUploadCost: async () => ({ winc: "123" }),
+    getInfo: async () => ({ freeTier: { maxItemBytes: 10000 } }),
+    getFreeQuota: async () => { if (quotaUnavailable) throw Error("Unavailable"); return { bytesRemaining: remaining }; },
+    getBalance: async () => ({ effectiveBalance: balance }),
+    upload: async () => { uploads++; if (rejectPayment) throw Object.assign(new Error("x402Version:1 raw payment challenge"), { status: 402 }); return { id: "f".repeat(43) }; },
+  })) as unknown as typeof TurboUpload.production;
+  try {
+    const free = await encryptedArchiveQuote(encrypted.envelope, author, sign);
+    assert.equal(free.freeEligible, true); assert.equal(free.winc, "0"); assert.equal(free.listPriceWinc, "123");
+    remaining = null;
+    assert.equal((await encryptedArchiveQuote(encrypted.envelope, author, sign)).freeEligible, true);
+    quotaUnavailable = true;
+    assert.equal((await encryptedArchiveQuote(encrypted.envelope, author, sign)).freeEligible, undefined);
+    size = 20000;
+    assert.equal((await encryptedArchiveQuote(encrypted.envelope, author, sign)).canUpload, false);
+    size = 5000; quotaUnavailable = false;
+    remaining = 0;
+    const paid = await encryptedArchiveQuote(encrypted.envelope, author, sign);
+    assert.equal(paid.canUpload, false); assert.equal(paid.winc, "123");
+    await assert.rejects(publishEncryptedArchive(encrypted.envelope, author, sign), /payment required/);
+    assert.equal(uploads, 0);
+    balance = "123";
+    assert.equal((await encryptedArchiveQuote(encrypted.envelope, author, sign)).canUpload, true);
+    await assert.rejects(publishEncryptedArchive(encrypted.envelope, author, sign, "0"), /estimate increased/);
+    assert.equal(uploads, 0);
+    rejectPayment = true;
+    try { await publishEncryptedArchive(encrypted.envelope, author, sign); assert.fail("must reject"); }
+    catch (error) { const message = archiveErrorMessage(error); assert.match(message, /Turbo credits/); assert.ok(!message.includes("x402Version")); }
+    assert.equal(uploads, 1);
+  } finally { TurboUpload.production = original; }
+});

@@ -8,7 +8,8 @@ export const ENCRYPTED_VERSION_FORMAT = "grape-encrypted-reward-version";
 export const MAX_ENCRYPTED_VERSION_BYTES = 3 * 1024 * 1024;
 export type EncryptedRewardVersion = {
   format: typeof ENCRYPTED_VERSION_FORMAT;
-  schema: 1;
+  schema: 1 | 2;
+  compression?: "gzip";
   algorithm: "AES-256-GCM";
   iv: string;
   ciphertext: string;
@@ -45,10 +46,11 @@ export function validateEncryptedRewardVersion(
   const e = value as EncryptedRewardVersion;
   if (
     !isEncryptedRewardVersion(e) ||
-    e.schema !== 1 ||
+    ![1, 2].includes(e.schema) ||
+    (e.schema === 2 && e.compression !== "gzip") ||
     e.algorithm !== "AES-256-GCM" ||
     Object.keys(e).sort().join(",") !==
-      "algorithm,ciphertext,format,iv,schema" ||
+      (e.schema === 2 ? "algorithm,ciphertext,compression,format,iv,schema" : "algorithm,ciphertext,format,iv,schema") ||
     typeof e.iv !== "string" ||
     e.iv.length !== 16 ||
     typeof e.ciphertext !== "string" ||
@@ -67,8 +69,28 @@ function recoveryBytes(value: string) {
   if (bytes.length !== 32) throw Error("Invalid recovery key.");
   return bytes;
 }
+const compressedAad = encoder.encode(`${ENCRYPTED_VERSION_FORMAT}:2:AES-256-GCM:gzip`);
+async function boundedStream(stream: ReadableStream<Uint8Array>, limit: number) {
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.length;
+      if (length > limit) { await reader.cancel(); throw Error("Decompressed version exceeds the size limit."); }
+      chunks.push(value);
+    }
+    const result = new Uint8Array(length);
+    let offset = 0;
+    for (const chunk of chunks) { result.set(chunk, offset); offset += chunk.length; }
+    return result;
+  } finally { reader.releaseLock(); for (const chunk of chunks) chunk.fill(0); }
+}
 export async function encryptRewardVersion(
   version: RewardVersion,
+  options?: { compress: true },
 ): Promise<{ envelope: EncryptedRewardVersion; recoveryKey: string }> {
   await verifyRewardVersion(version);
   const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -80,15 +102,23 @@ export async function encryptRewardVersion(
     false,
     ["encrypt"],
   );
-  const cipher = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv, additionalData: aad, tagLength: 128 },
-    key,
-    encoder.encode(canonical(version)),
-  );
+  const original = encoder.encode(canonical(version));
+  const compressed = options?.compress
+    ? await boundedStream(new Blob([original]).stream().pipeThrough(new CompressionStream("gzip")), MAX_VERSION_BYTES)
+    : original;
+  let cipher: ArrayBuffer;
+  try {
+    cipher = await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv, additionalData: options?.compress ? compressedAad : aad, tagLength: 128 },
+      key,
+      Uint8Array.from(compressed),
+    );
+  } finally { original.fill(0); compressed.fill(0); }
   const result: { envelope: EncryptedRewardVersion; recoveryKey: string } = {
     envelope: {
       format: ENCRYPTED_VERSION_FORMAT,
-      schema: 1 as const,
+      schema: options?.compress ? 2 : 1,
+      ...(options?.compress ? { compression: "gzip" as const } : {}),
       algorithm: "AES-256-GCM" as const,
       iv: encode(iv),
       ciphertext: encode(new Uint8Array(cipher)),
@@ -117,7 +147,7 @@ export async function decryptRewardVersion(
       {
         name: "AES-GCM",
         iv: decode(envelope.iv),
-        additionalData: aad,
+        additionalData: envelope.schema === 2 ? compressedAad : aad,
         tagLength: 128,
       },
       key,
@@ -132,12 +162,15 @@ export async function decryptRewardVersion(
   }
   if (plaintext.byteLength > MAX_VERSION_BYTES)
     throw Error("Decrypted version exceeds the size limit.");
-  const decoded = new Uint8Array(plaintext);
+  const plaintextBytes = new Uint8Array(plaintext);
+  let decoded = plaintextBytes;
   try {
+    if (envelope.schema === 2) decoded = await boundedStream(new Blob([plaintextBytes]).stream().pipeThrough(new DecompressionStream("gzip")), MAX_VERSION_BYTES);
     return await verifyRewardVersion(
       JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(decoded)),
     );
   } finally {
     decoded.fill(0);
+    plaintextBytes.fill(0);
   }
 }

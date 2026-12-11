@@ -5,12 +5,12 @@ import { useWallet } from "./WalletProvider";
 import { type RewardCycle, type RewardStep } from "@/lib/rewards";
 import { createRewardVersion, restoreRewardVersion, compareVersionCycles, CALCULATION_VERSION, type RewardVersion } from "@/lib/reward-versions";
 import { encryptRewardVersion, type EncryptedRewardVersion } from "@/lib/reward-encryption";
-import { encryptedArchiveQuote, publishEncryptedArchive } from "@/lib/reward-archive-upload";
+import { encryptedArchiveQuote, publishEncryptedArchive, archiveErrorMessage, type EncryptedArchiveQuote } from "@/lib/reward-archive-upload";
 import { CHECKPOINT_STORAGE, WORKSPACE_STORAGE, fetchSharedCheckpoint, checkpointLink, parseCheckpointLink, hasCheckpointLink, checkpointBasis, draftFingerprint, readLocalDrafts, retainWorkingDraft, type LocalRewardDraft } from "@/lib/reward-collaboration";
 import { rewardMonthValue, rewardMonthLabel, startRewardMonth } from "@/lib/reward-period";
 import { download } from "@/lib/treasury";
 
-type Prepared = { version: RewardVersion; envelope: EncryptedRewardVersion; recoveryKey: string; basis: string; quote: { bytes: number; winc: string } };
+type Prepared = { version: RewardVersion; envelope: EncryptedRewardVersion; recoveryKey: string; basis: string; quote: EncryptedArchiveQuote };
 type SharedEntry = { url: string; period: string; revision: number; cycleId: string; hash: string; createdAt: string };
 export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, editPeriodRequest = 0 }: {
   cycle: RewardCycle; step: RewardStep; editPeriodRequest?: number;
@@ -25,6 +25,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
   const [open, setOpen] = useState(false), [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [prepared, setPrepared] = useState<Prepared | null>(null);
+  const [paymentRequired, setPaymentRequired] = useState(false);
   const [consent, setConsent] = useState(false);
   const [result, setResult] = useState<SharedEntry | null>(null);
   const [publishedBasis, setPublishedBasis] = useState("");
@@ -128,11 +129,11 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
   }
   async function prepareShare() {
     if (!account) return;
-    setPending(true); setMessage(""); setResult(null); setConsent(false);
+    setPending(true); setMessage(""); setResult(null); setConsent(false); setPaymentRequired(false);
     try {
       persist();
       const version = await createRewardVersion(cycle, account.address, "draft", signMessage, new Date().toISOString(), { working: true, step });
-      const encrypted = await encryptRewardVersion(version);
+      const encrypted = await encryptRewardVersion(version, { compress: true });
       const quote = await encryptedArchiveQuote(encrypted.envelope, account.address, signMessage);
       setPrepared({ version, ...encrypted, basis, quote });
       setMessage("Checkpoint signed and encrypted locally. Review the upload quote before sharing.");
@@ -140,12 +141,12 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
     finally { setPending(false); }
   }
   async function publish() {
-    if (!prepared || !account || !consent || prepared.basis !== basis) return;
+    if (!prepared || !account || !consent || prepared.basis !== basis || prepared.quote.canUpload === false || paymentRequired) return;
     setPending(true); setMessage("");
     try {
       // Keep a recoverable encrypted package/key before a possibly ambiguous upload.
       localStorage.setItem(`${storage}:pending-share:${draftId}`, JSON.stringify(prepared));
-      const id = await publishEncryptedArchive(prepared.envelope, account.address, signMessage);
+      const id = await publishEncryptedArchive(prepared.envelope, account.address, signMessage, prepared.quote.winc);
       const url = checkpointLink(window.location.origin + window.location.pathname, { id, key: prepared.recoveryKey, hash: prepared.version.hash });
       const manifest = prepared.version.manifest;
       const entry: SharedEntry = { url, period: cycle.period || "Untitled period", revision: manifest.revision, cycleId: manifest.cycleId, hash: prepared.version.hash, createdAt: manifest.createdAt };
@@ -159,7 +160,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
       if (unchanged) onCheckpoint({ ...current.current.cycle, forkedFrom: JSON.parse(prepared.version.files["cycle.json"]).forkedFrom, versionLineage: { cycleId: manifest.cycleId, revision: manifest.revision, hash: prepared.version.hash, arweaveId: id, periodKey: manifest.periodKey } });
       setConsent(false);
       setMessage(`Upload accepted. Copy the full link; gateway availability and permanent settlement can still be pending.${unchanged ? "" : " You edited the sheet while uploading; those newer edits are preserved and are not in this checkpoint."}${persisted ? "" : " Link could not be saved locally—copy it now."}`);
-    } catch (error) { setConsent(false); setMessage(`${error instanceof Error ? error.message : "Upload failed."} No successful upload is assumed. The encrypted package and key remain in Pending share recovery; check the upload service before retrying to avoid duplicate charges.`); }
+    } catch (error) { setConsent(false); setPaymentRequired((error as { status?: number; code?: string })?.status === 402 || (error as { code?: string })?.code === "ARCHIVE_PAYMENT_REQUIRED"); setMessage(archiveErrorMessage(error)); }
     finally { setPending(false); }
   }
   const monthLabel = /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? rewardMonthLabel(month) : "";
@@ -209,9 +210,12 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
         <p>Share an exact signed copy of the sheet, notes, edits and proposal links. Each checkpoint is immutable; collaborators continue in separate drafts and share a new revision.</p>
         <button className="button primary" disabled={pending || !account || !draftId} onClick={() => void prepareShare()}>{pending ? "Working…" : "Create share link"}</button>
         {prepared && <div>
-          <p>Revision {prepared.version.manifest.revision} · {cycle.period || "Untitled period"} · {(prepared.quote.bytes / 1024).toFixed(1)} KiB · {BigInt(prepared.quote.winc) === 0n ? "Quoted upload: free" : `Quoted upload: ${prepared.quote.winc} winc (Turbo credits)`}</p>
+          <p>Revision {prepared.version.manifest.revision} · {cycle.period || "Untitled period"} · {(prepared.quote.bytes / 1024).toFixed(1)} KiB {prepared.envelope.schema === 2 ? "(compressed & encrypted)" : ""} · {prepared.quote.freeEligible || BigInt(prepared.quote.winc) === 0n ? "Estimated upload: free" : prepared.quote.freeEligible === undefined ? "Free upload allowance not verified" : "Paid upload — Turbo credits required"}</p>
+          {!prepared.quote.freeEligible && <details><summary>Upload credit details</summary><p>Quoted price: {BigInt(prepared.quote.winc).toLocaleString()} winc. Available: {prepared.quote.balanceWinc === undefined ? "Could not check" : `${BigInt(prepared.quote.balanceWinc).toLocaleString()} winc`}. {prepared.quote.freeEligible === undefined ? "Free allowance could not be verified; the service determines eligibility." : "This item exceeds the current free size or remaining allowance."}</p></details>}
+          {(prepared.quote.canUpload === false || paymentRequired) && <p role="alert">Upload payment is required. Add credits to <code>{account?.address}</code>, then recheck below. Local edits and the prepared checkpoint are preserved.</p>}
+          <div className="rewards-actions">{(!prepared.quote.freeEligible || paymentRequired) && <a className="button" href="https://console.ar.io/topup" target="_blank" rel="noopener noreferrer">Manage Turbo credits ↗</a>}<button className="button" disabled={pending} onClick={async () => { if (!account) return; setPending(true); try { const quote = await encryptedArchiveQuote(prepared.envelope, account.address, signMessage); setPrepared({ ...prepared, quote }); setPaymentRequired(false); setConsent(false); setMessage("Upload quote refreshed. Review it before publishing."); } catch { setMessage("Could not recheck upload price and allowance. Your checkpoint is unchanged."); } finally { setPending(false); } }}>Recheck price & allowance</button></div>
           <label className="rewards-check"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />Store this encrypted checkpoint permanently. Anyone with the full link can read it; the link cannot be revoked. Uploads may require Turbo credits. This is not a public proposal description.</label>
-          <button className="button primary" disabled={pending || !consent || prepared.basis !== basis || !!result} onClick={() => void publish()}>Publish encrypted checkpoint</button>
+          <button className="button primary" disabled={pending || !consent || prepared.basis !== basis || !!result || prepared.quote.canUpload === false || paymentRequired} onClick={() => void publish()}>Publish encrypted checkpoint</button>
           <button className="button" onClick={() => download("grape-checkpoint-recovery.json", JSON.stringify(prepared, null, 2))}>Download checkpoint recovery</button>
         </div>}
         {result && <div className="reward-share-result"><p>{result.period} · revision {result.revision} · {new Date(result.createdAt).toLocaleString()}{basis !== publishedBasis ? " · The working sheet has newer changes—create another checkpoint to share them." : ""}</p><label>Share link<input readOnly value={result.url} onFocus={(event) => event.currentTarget.select()} /></label><button className="button primary" onClick={() => void navigator.clipboard.writeText(result.url).then(() => setMessage("Checkpoint link copied."), () => setMessage("Select the link and copy it manually."))}><Copy size={16} /> Copy link</button></div>}

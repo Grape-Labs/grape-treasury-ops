@@ -141,22 +141,64 @@ export async function encryptedArchiveQuote(
     data: canonical(value),
     tags: encryptedVersionTags(),
   });
-  const cost = await client.getUploadCost(bytes);
-  return { bytes, winc: cost.winc };
+  return encryptedUploadQuote(client, bytes);
 }
 export async function publishEncryptedArchive(
   envelope: unknown,
   publicKey: string,
   signMessage: (message: Uint8Array) => Promise<Uint8Array>,
+  approvedWinc?: string,
 ) {
   const { validateEncryptedRewardVersion } =
     await import("./reward-encryption");
   const value = validateEncryptedRewardVersion(envelope);
   const client = await archiveClient(publicKey, signMessage);
+  const quote = await encryptedUploadQuote(client, client.getDataItemSize({ data: canonical(value), tags: encryptedVersionTags() }));
+  if (approvedWinc !== undefined && (!/^\d+$/.test(approvedWinc) || BigInt(quote.winc) > BigInt(approvedWinc))) throw new ArchiveQuoteChanged();
+  if (quote.canUpload === false) throw new ArchivePaymentRequired();
   // Only ciphertext is uploaded. Never create a plaintext proposal document.
-  const result = await client.upload({
-    data: canonical(value),
-    tags: encryptedVersionTags(),
-  });
-  return result.id;
+  try {
+    const result = await client.upload({ data: canonical(value), tags: encryptedVersionTags() });
+    return result.id;
+  } catch (error) {
+    if ((error as { status?: number })?.status === 402) throw new ArchivePaymentRequired();
+    throw error;
+  }
+}
+
+export class ArchivePaymentRequired extends Error {
+  readonly code = "ARCHIVE_PAYMENT_REQUIRED";
+  constructor() { super("Upload payment required. Add Turbo credits for the connected Solana wallet, then recheck the quote. Your checkpoint is preserved. No Base/USDC payment was authorized."); }
+}
+export class ArchiveQuoteChanged extends Error {
+  readonly code = "ARCHIVE_QUOTE_CHANGED";
+  constructor() { super("The upload estimate increased. Recheck the price and allowance before publishing. Your checkpoint is preserved."); }
+}
+export function archiveErrorMessage(error: unknown) {
+  const status = (error as { status?: number })?.status;
+  if ((error as { code?: string })?.code === "ARCHIVE_QUOTE_CHANGED") return new ArchiveQuoteChanged().message;
+  if (status === 402 || (error as { code?: string })?.code === "ARCHIVE_PAYMENT_REQUIRED") return new ArchivePaymentRequired().message;
+  if (status === 413) return "The upload service rejected the checkpoint size. Your local draft and recovery package are preserved.";
+  // Avoid exposing SDK endpoint URLs and raw payment challenges to the user.
+  return "Checkpoint upload did not complete. Your draft and recovery package are preserved. Check the upload service before retrying an uncertain upload.";
+}
+export type EncryptedArchiveQuote = { bytes: number; winc: string; listPriceWinc?: string; freeEligible?: boolean; balanceWinc?: string; canUpload?: boolean };
+async function encryptedUploadQuote(client: Awaited<ReturnType<typeof archiveClient>>, bytes: number): Promise<EncryptedArchiveQuote> {
+  const [cost, info, quota, balance] = await Promise.all([
+    client.getUploadCost(bytes),
+    client.getInfo?.().catch(() => undefined),
+    client.getFreeQuota?.().catch(() => undefined),
+    client.getBalance?.().catch(() => undefined),
+  ]);
+  const limit = info?.freeTier?.maxItemBytes ?? info?.freeUploadLimitBytes;
+  const remaining = quota?.bytesRemaining;
+  const withinSize = typeof limit === "number" && Number.isFinite(limit) && limit >= 0 ? bytes <= limit : undefined;
+  const withinQuota = quota && (remaining === null ? true : typeof remaining === "number" && Number.isFinite(remaining) && remaining >= 0 ? remaining >= bytes : undefined);
+  const freeEligible = withinSize === false || withinQuota === false ? false : withinSize === true && withinQuota === true ? true : undefined;
+  const available = balance?.effectiveBalance ?? balance?.winc;
+  const balanceWinc = typeof available === "string" && /^\d+$/.test(available) ? available : undefined;
+  const winc = freeEligible ? "0" : cost.winc;
+  const canUpload = freeEligible || BigInt(winc) === 0n ? true
+    : freeEligible === false && balanceWinc !== undefined ? BigInt(balanceWinc) >= BigInt(winc) : undefined;
+  return { bytes, winc, listPriceWinc: cost.winc, freeEligible, balanceWinc, canUpload };
 }

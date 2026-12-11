@@ -138,3 +138,32 @@ test("historical handoffs keep November explicitly, without using today's month"
   assert.equal(resumed.proposalPeriods?.performance, "November 2026");
   assert.equal(resumed.proposalPeriods?.merit, "Q4 2026");
 });
+
+test("compressed checkpoints preserve the exact signed snapshot, reduce large repetitive sheets and retain legacy recovery", async () => {
+  const { cycle, author, sign } = await fixture();
+  cycle.calls = Array.from({ length: 10 }, (_, index) => ({ ...cycle.calls[0], id: `call-${index}`, notes: "Detailed DAO work review. ".repeat(600) }));
+  const version = await createRewardVersion(cycle, author, "draft", sign, undefined, { working: true, step: "review" });
+  const { decryptRewardVersion } = await import("../lib/reward-encryption");
+  const compressed = await encryptRewardVersion(version, { compress: true });
+  const legacy = await encryptRewardVersion(version);
+  assert.equal(compressed.envelope.schema, 2);
+  assert.equal(compressed.envelope.compression, "gzip");
+  assert.ok(JSON.stringify(legacy.envelope).length > 105 * 1024);
+  assert.ok(JSON.stringify(compressed.envelope).length < 105 * 1024);
+  assert.ok(JSON.stringify(compressed.envelope).length < JSON.stringify(legacy.envelope).length / 2);
+  assert.deepEqual(await decryptRewardVersion(compressed.envelope, compressed.recoveryKey), version);
+  assert.deepEqual(await decryptRewardVersion(legacy.envelope, legacy.recoveryKey), version);
+  await assert.rejects(decryptRewardVersion({ ...compressed.envelope, compression: "zip" }, compressed.recoveryKey));
+});
+
+test("compressed checkpoint recovery bounds expanded data before JSON parsing", async () => {
+  const { cycle, author, sign } = await fixture();
+  const { gzipSync } = await import("node:zlib");
+  const { decryptRewardVersion } = await import("../lib/reward-encryption");
+  const { MAX_VERSION_BYTES } = await import("../lib/reward-versions");
+  const version = await createRewardVersion(cycle, author, "draft", sign);
+  const encrypted = await encryptRewardVersion(version, { compress: true });
+  const key = await crypto.subtle.importKey("raw", Buffer.from(encrypted.recoveryKey.split(".")[1], "base64url"), "AES-GCM", false, ["encrypt"]);
+  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv: Buffer.from(encrypted.envelope.iv, "base64url"), additionalData: new TextEncoder().encode("grape-encrypted-reward-version:2:AES-256-GCM:gzip") }, key, gzipSync(Buffer.alloc(MAX_VERSION_BYTES + 1)));
+  await assert.rejects(decryptRewardVersion({ ...encrypted.envelope, ciphertext: Buffer.from(ciphertext).toString("base64url") }, encrypted.recoveryKey), /exceeds the size limit/);
+});
