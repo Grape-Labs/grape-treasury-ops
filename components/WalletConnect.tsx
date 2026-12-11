@@ -31,6 +31,7 @@ export default function WalletConnect({
   useDialogFocus(open);
   useEffect(() => {
     if (!open) return;
+    window.dispatchEvent(new Event("grape:detect-wallets"));
     const escape = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
@@ -128,14 +129,16 @@ export default function WalletConnect({
               ))
             ) : (
               <div className="empty-wallet">
-                <p>No compatible wallet detected.</p>
+                <p>No wallet is ready yet.</p>
                 <p className="muted">
                   {mobileUrl
                     ? "Open this site in your wallet’s browser to connect. If you are already there, unlock your wallet and reload the page."
                     : "Install or enable a Solana wallet, then reload this page."}
                 </p>
+                <button className="button" onClick={() => window.dispatchEvent(new Event("grape:detect-wallets"))}>Detect wallets again</button>
+                <a className="text-button" href="https://github.com/Grape-Labs/grape-wallet-extension" target="_blank" rel="noopener noreferrer">Get Grape Wallet <ExternalLink size={14} /></a>
                 <a
-                  className="button"
+                  className="text-button"
                   href={mobileUrl || "https://phantom.com/"}
                   target={mobileUrl ? "_self" : "_blank"}
                   rel="noreferrer"

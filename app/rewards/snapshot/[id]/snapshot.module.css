@@ -1,0 +1,17 @@
+.page { max-width: 1160px; margin: 0 auto; padding: 32px 28px 64px; color: var(--text); }
+.header { display: flex; justify-content: space-between; gap: 20px; align-items: center; padding-bottom: 30px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+.brand { display: flex; align-items: center; gap: 12px; color: var(--text); text-decoration: none; font-size: 20px; font-weight: 650; }
+.heading { padding: 44px 0 24px; }
+.heading h1 { margin: 12px 0 16px; font-size: clamp(32px, 6vw, 56px); color: var(--accent); }
+.heading p, .panel p, .footer p { color: var(--muted); line-height: 1.65; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 26px; margin: 20px 0; }
+.panel h2 { margin: 0 0 16px; font-size: 22px; }
+.panel summary { color: var(--accent); cursor: pointer; font-size: 18px; font-weight: 600; }
+.panel code { overflow-wrap: anywhere; }
+.table { overflow-x: auto; margin-top: 20px; }
+.table table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.table th, .table td { text-align: left; padding: 14px 16px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.table th { color: var(--muted); font-weight: 600; }
+.wallet { font-family: ui-monospace, monospace; font-size: 13px; }
+.footer { padding-top: 20px; }
+@media (max-width: 640px) { .page { padding: 24px 16px; } .header { align-items: flex-start; flex-direction: column; } .panel { padding: 18px; } }

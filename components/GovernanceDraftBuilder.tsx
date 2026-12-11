@@ -17,6 +17,9 @@ import { restorePreparedDraft } from "@/lib/prepared-draft";
 import { MAX_DRAFT_SIGN_BATCH } from "@/lib/governance-draft";
 import type { GovernanceDraftPlan } from "@/lib/governance-draft";
 import { download } from "@/lib/treasury";
+import { currentProposalSnapshot } from "@/lib/proposal-snapshot";
+import { assessProposalConflicts, proposalConflictTarget } from "@/lib/governance-conflicts";
+import type { ProposalHistoryState } from "./useRecentProposalCheck";
 const LAST = "grape-treasury-ops:last-governance-draft";
 const fromBase64 = (value: string) =>
   Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
@@ -31,25 +34,28 @@ export default function GovernanceDraftBuilder({
   publishedDocument,
   onDocumentChange,
   onProposalRecord,
+  history,
 }: {
   cycle: RewardCycle;
   ready: boolean;
   publishedDocument?: { url: string; text?: string; previewText?: string };
   onDocumentChange?: (url: string) => void;
   onProposalRecord?: (address: string, status: "draft" | "unverified") => void;
+  history: ProposalHistoryState;
 }) {
   const { account, signTransactions } = useWallet();
   const [url, setUrl] = useState(publishedDocument?.url ?? ""),
     [governance, setGovernance] = useState(""),
     [source, setSource] = useState("treasury");
   const program = cycle.proposalProgram ?? "grip";
+  const worksheet = currentProposalSnapshot(cycle, program);
   const title = streamProposalTitle(cycle, program);
   const proposalText = streamProposal(cycle, program);
   const staleDocument =
     !!publishedDocument &&
     url === publishedDocument.url &&
-    publishedDocument.text !== undefined &&
-    publishedDocument.text !== proposalText;
+    ((publishedDocument.text !== undefined && publishedDocument.text !== proposalText) ||
+      (publishedDocument.previewText !== undefined && !!worksheet && !publishedDocument.previewText.includes(worksheet.url)));
   const [open, setOpen] = useState(true);
   useEffect(() => {
     if (publishedDocument?.url) {
@@ -72,6 +78,15 @@ export default function GovernanceDraftBuilder({
   } | null>(null);
   const [sourceError, setSourceError] = useState("");
   const [lookupAttempt, setLookupAttempt] = useState(0);
+  const [reviewedMatches, setReviewedMatches] = useState(false);
+  const target = proposalConflictTarget(cycle);
+  const matches = history.check ? assessProposalConflicts(history.check, target) : [];
+  const possible = matches.filter((match) => match.severity === "review");
+  const blocked = matches.some((match) => match.severity === "blocking");
+  const conflictBasis = JSON.stringify([target, matches.map((match) => [match.id, match.severity])]);
+  useEffect(() => setReviewedMatches(false), [conflictBasis]);
+  const alreadyStarted = !!prepared && (progress > 0 || history.check?.proposals.some((proposal) => proposal.id === prepared.plan.proposal) || cycle.proposalRecords?.[program]?.address === prepared.plan.proposal);
+  const conflictNotReady = history.pending || !!history.error || !history.check || blocked || (possible.length > 0 && !reviewedMatches);
   useEffect(() => {
     const controller = new AbortController();
     setSourceInfo(null);
@@ -152,6 +167,7 @@ export default function GovernanceDraftBuilder({
       body: JSON.stringify(body),
     });
     const data = await response.json();
+    if (data.recentProposals) history.accept(data.recentProposals);
     if (!response.ok)
       throw Error([
         data.error ?? "Unable to prepare governance draft.",
@@ -160,7 +176,7 @@ export default function GovernanceDraftBuilder({
     return data;
   }
   async function prepare() {
-    if (staleDocument) return;
+    if (staleDocument || !worksheet || conflictNotReady) return;
     const attempt = generation.current;
     setPending(true);
     setMessage("");
@@ -171,6 +187,7 @@ export default function GovernanceDraftBuilder({
         descriptionUrl: url,
         governance,
         source,
+        reviewedConflicts: reviewedMatches ? possible.map((match) => match.id) : [],
       });
       if (!active.current || attempt !== generation.current) return;
       setPrepared(data);
@@ -197,7 +214,7 @@ export default function GovernanceDraftBuilder({
     }
   }
   async function create() {
-    if (!prepared || !consent || !prepared.plan.canCreate || !account) return;
+    if (!prepared || !consent || !prepared.plan.canCreate || !account || (!alreadyStarted && conflictNotReady)) return;
     const attempt = generation.current;
     setPending(true);
     setMessage("");
@@ -250,6 +267,7 @@ export default function GovernanceDraftBuilder({
               action: "send",
               ticket: step.ticket,
               transaction: toBase64(signed[offset]),
+              ...(step.index === 0 ? { plan: prepared.plan } : {}),
             });
             signatures.push(sent.signature);
             persist();
@@ -284,6 +302,8 @@ export default function GovernanceDraftBuilder({
   const prepareBlockers = [
     ...(!account ? ["Connect your wallet to prepare the on-chain draft."] : []),
     ...(!ready ? ["Complete the reward proposal review."] : []),
+    ...(history.pending ? ["Wait for the latest Grape proposal check."] : history.error || !history.check ? ["Refresh the recent-proposal check before preparing."] : blocked ? ["An existing proposal already covers this program and period. Open it above instead of creating a duplicate."] : possible.length > 0 && !reviewedMatches ? ["Review the possible duplicate proposals above and confirm they cover different rewards."] : []),
+    ...(!worksheet ? ["Save the current proposal worksheet above before preparing. Save snapshot & Gist does this automatically."] : []),
     ...(!url.trim()
       ? [
           "Add the proposal description link: upload the prepared text to Gist above, or paste its published URL.",
@@ -524,6 +544,7 @@ export default function GovernanceDraftBuilder({
             )}
           </section>
         </div>
+        {possible.length > 0 && <label className="rewards-check"><input type="checkbox" checked={reviewedMatches} onChange={(event) => setReviewedMatches(event.target.checked)} />I reviewed the possible matches above and confirmed this proposal covers different rewards.</label>}
         {prepareBlockers.length > 0 && (
           <div
             id={`prepare-blockers-${program}`}
@@ -678,6 +699,7 @@ export default function GovernanceDraftBuilder({
                 pending ||
                 !consent ||
                 !prepared.plan.canCreate ||
+                (!alreadyStarted && conflictNotReady) ||
                 progress === prepared.plan.batches.length
               }
               onClick={() => void create()}

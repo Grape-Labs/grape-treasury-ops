@@ -183,7 +183,7 @@ export function archiveErrorMessage(error: unknown) {
   return "Checkpoint upload did not complete. Your draft and recovery package are preserved. Check the upload service before retrying an uncertain upload.";
 }
 export type EncryptedArchiveQuote = { bytes: number; winc: string; listPriceWinc?: string; freeEligible?: boolean; balanceWinc?: string; canUpload?: boolean };
-async function encryptedUploadQuote(client: Awaited<ReturnType<typeof archiveClient>>, bytes: number): Promise<EncryptedArchiveQuote> {
+export async function encryptedUploadQuote(client: Awaited<ReturnType<typeof archiveClient>>, bytes: number): Promise<EncryptedArchiveQuote> {
   const [cost, info, quota, balance] = await Promise.all([
     client.getUploadCost(bytes),
     client.getInfo?.().catch(() => undefined),

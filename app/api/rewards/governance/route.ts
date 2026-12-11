@@ -3,6 +3,10 @@ import { governanceFetch, governanceFailure } from "@/lib/server/governance-rpc"
 import { GUIDE_PROGRAMS, type GuideProgram } from "@/lib/proposal-guides";
 import { NextRequest } from "next/server";
 import { Connection } from "@solana/web3.js";
+import { GOVERNANCE_PROGRAM } from "@/lib/membership";
+import { validAddress } from "@/lib/treasury";
+import { proposalConflictTarget, assessProposalConflicts } from "@/lib/governance-conflicts";
+import { recentGrapeProposals, assertNoRecentProposalConflict, guardNewProposal } from "@/lib/server/governance-conflicts";
 import {
   assertOrigin,
   requireMembership,
@@ -37,6 +41,7 @@ export async function POST(request: NextRequest) {
     );
     const stages: Record<string, string> = {
       source: "Resolving treasury", prepare: "Preparing proposal", build: "Building transaction",
+      recent: "Checking recent Grape proposals",
       buildBatch: "Building transaction", send: "Submitting transaction", verify: "Verifying proposal",
     };
     stage = stages[body.action] ?? "Reading proposal request";
@@ -45,6 +50,7 @@ export async function POST(request: NextRequest) {
       disableRetryOnRateLimit: true,
       fetch: governanceFetch,
     });
+    if (body.action === "recent") return privateResponse(await recentGrapeProposals(connection, body.refresh === true));
     if (body.action === "source") {
       if (
         !GUIDE_PROGRAMS.includes(body.program as GuideProgram) ||
@@ -79,13 +85,19 @@ export async function POST(request: NextRequest) {
           source: body.source === "governance" ? "governance" : "treasury",
         },
       );
+      if (body.reviewedConflicts !== undefined && (!Array.isArray(body.reviewedConflicts) || body.reviewedConflicts.length > 10 || body.reviewedConflicts.some((id: unknown) => typeof id !== "string" || !validAddress(id)))) throw new AuthError("Review the matching recent proposals before preparing.", 400);
+      stage = "Checking recent Grape proposals";
+      const target = proposalConflictTarget(cycle);
+      const recentProposals = await assertNoRecentProposalConflict(connection, target, body.reviewedConflicts ?? []);
+      plan.conflictTarget = target;
+      plan.reviewedConflicts = assessProposalConflicts(recentProposals, target).filter((match) => match.severity === "review" && body.reviewedConflicts?.includes(match.id)).map((match) => match.id);
       const ticket = signDraftTicket({
         wallet: member.wallet,
         origin,
         expires: Date.now() + 30 * 60 * 1000,
         planHash: await sha256(canonical(plan)),
       });
-      return privateResponse({ plan, ticket });
+      return privateResponse({ plan, ticket, recentProposals });
     }
     if (
       body.action === "build" ||
@@ -106,6 +118,11 @@ export async function POST(request: NextRequest) {
         return privateResponse({
           verified: await verifyCompletedDraft(connection, body.plan),
         });
+      if (body.index === 0) {
+        stage = "Checking recent Grape proposals";
+        await guardNewProposal(connection, body.plan);
+        stage = "Building transaction";
+      }
       if (body.action === "buildBatch") {
         const batch = await buildDraftSigningBatch(
           connection,
@@ -125,6 +142,8 @@ export async function POST(request: NextRequest) {
                     messageHash: step.messageHash,
                     blockhash: step.blockhash,
                     lastValidBlockHeight: step.lastValidBlockHeight,
+                    planHash: ticket.planHash,
+                    index: step.index,
                   }),
                 }
               : {}),
@@ -143,6 +162,8 @@ export async function POST(request: NextRequest) {
                 messageHash: step.messageHash,
                 blockhash: step.blockhash,
                 lastValidBlockHeight: step.lastValidBlockHeight,
+                planHash: ticket.planHash,
+                index: body.index,
               }),
             }
           : {}),
@@ -156,7 +177,14 @@ export async function POST(request: NextRequest) {
       )
         throw new AuthError("Invalid signed transaction.", 400);
       const bytes = Buffer.from(body.transaction, "base64");
-      await validateSignedDraftTransaction(bytes, ticket, member.wallet);
+      const signed = await validateSignedDraftTransaction(bytes, ticket, member.wallet);
+      const createsProposal = signed.message.compiledInstructions.some((ix) => signed.message.staticAccountKeys[ix.programIdIndex]?.toBase58() === GOVERNANCE_PROGRAM && ix.data[0] === 6);
+      if (createsProposal) {
+        if (ticket.index !== 0 || !ticket.planHash || !body.plan || ticket.planHash !== await sha256(canonical(body.plan)) || body.plan.proposer !== member.wallet) throw new AuthError("Prepare this proposal again so its duplicate check is bound to the creation transaction.", 409);
+        stage = "Checking recent Grape proposals";
+        await guardNewProposal(connection, body.plan, true);
+        stage = "Submitting transaction";
+      }
       const signature = await submitSignedDraft(connection, bytes);
       try {
         const result = await connection.confirmTransaction(

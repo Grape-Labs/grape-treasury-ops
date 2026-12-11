@@ -3627,3 +3627,13 @@ select.form-input,
 .reward-period-editor form { margin-top: 18px; padding: 18px; border: 1px solid #b4ef7955; border-radius: 12px; }
 .reward-period-editor .button { margin: 14px 8px 0 0; }
 @media (max-width: 600px) { .reward-active-period { top: 0; padding: 12px 14px; gap: 8px; } .reward-period-editor { scroll-margin-top: 200px; } }
+.proposal-worksheet-save { border: 1px solid var(--line); border-radius: 14px; padding: 24px; margin: 24px 0; }
+.proposal-worksheet-save h3 { margin-top: 0; }
+.recent-proposal-check { border: 1px solid var(--line); border-radius: 14px; padding: 22px; margin: 24px 0; }
+.recent-proposal-check h3 { margin: 0; }
+.recent-proposal-check details { margin-top: 16px; }
+.recent-proposal-check summary { color: var(--accent); cursor: pointer; }
+.recent-proposal-table { overflow-x: auto; margin: 16px 0; }
+.recent-proposal-table table { width: 100%; border-collapse: collapse; }
+.recent-proposal-table th, .recent-proposal-table td { text-align: left; padding: 12px; border-bottom: 1px solid var(--line); min-width: 100px; }
+.recent-proposal-table td:first-child { min-width: 260px; }

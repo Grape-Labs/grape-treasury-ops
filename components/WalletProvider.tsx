@@ -1,6 +1,9 @@
 "use client";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { getWallets } from "@wallet-standard/app";
+import { WalletReadyState } from "@solana/wallet-adapter-base";
+import { GrapeWalletAdapter } from "@/lib/wallet-adapters/grape";
+import { standardWalletFromGrapeAdapter } from "@/lib/wallet-adapters/standard-bridge";
 import { discoverInjectedWallets, type InjectedProvider, type WalletWindow } from "@/lib/injected-wallet";
 import type {
   Wallet as StandardWallet,
@@ -25,6 +28,8 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const activeAddress = useRef<string | null>(null);
   useEffect(() => {
     const registry = getWallets();
+    const grapeAdapter = new GrapeWalletAdapter();
+    const grapeWallet = standardWalletFromGrapeAdapter(grapeAdapter);
     const cache = new Map<InjectedProvider, StandardWallet>();
     const update = () =>
       setWallets(
@@ -34,20 +39,23 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
             (w) =>
               w.chains.includes("solana:mainnet") &&
               w.features["standard:connect"],
-          ), cache),
+          ), cache, grapeAdapter.readyState === WalletReadyState.Installed ? grapeWallet : undefined),
       );
     update();
     const a = registry.on("register", update);
     const b = registry.on("unregister", update);
     const timer = window.setInterval(update, 1000);
     window.addEventListener("focus", update);
+    window.addEventListener("grape:detect-wallets", update);
     document.addEventListener("visibilitychange", update);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener("focus", update);
+      window.removeEventListener("grape:detect-wallets", update);
       document.removeEventListener("visibilitychange", update);
       a();
       b();
+      grapeAdapter.dispose();
     };
   }, []);
   useEffect(() => {

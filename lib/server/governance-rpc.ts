@@ -1,5 +1,7 @@
 import { SendTransactionError, SolanaJSONRPCError } from "@solana/web3.js";
 import { AuthError, privateResponse } from "./auth";
+import { ProposalConflictError } from "./governance-conflicts";
+import { boundedBytes } from "./reward-workbook";
 
 // Read-only RPC retries are safe; never silently repeat a send or ask for another signature.
 export const governanceFetch: typeof fetch = async (input, init) => {
@@ -11,7 +13,10 @@ export const governanceFetch: typeof fetch = async (input, init) => {
       const response = await fetch(input, { ...init, signal: init?.signal
         ? AbortSignal.any([init.signal, AbortSignal.timeout(10_000)])
         : AbortSignal.timeout(10_000) });
-      if (!retryable || attempt >= 2 || ![429, 502, 503, 504].includes(response.status)) return response;
+      if (!retryable || attempt >= 2 || ![429, 502, 503, 504].includes(response.status)) {
+        if (method === "getProgramAccounts" && response.ok) return new Response(await boundedBytes(response.body, 16 * 1024 * 1024), { status: response.status, headers: { "Content-Type": "application/json" } });
+        return response;
+      }
       await response.body?.cancel();
     } catch (error) {
       if (!retryable || attempt >= 2 || init?.signal?.aborted) throw error;
@@ -21,6 +26,7 @@ export const governanceFetch: typeof fetch = async (input, init) => {
 };
 
 export function governanceFailure(error: unknown, stage: string) {
+  if (error instanceof ProposalConflictError) return privateResponse({ error: error.message, stage, recentProposals: error.check }, error.status);
   if (error instanceof AuthError) return privateResponse({ error: error.message, stage }, error.status);
   const detail = error instanceof Error ? error.message : "";
   let reason = "The governance RPC request failed. Retry this prepared draft; confirmed steps are retained.";

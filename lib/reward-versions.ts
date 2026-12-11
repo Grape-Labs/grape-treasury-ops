@@ -107,7 +107,7 @@ export async function rewardPeriodKey(cycle: RewardCycle) {
 // Checkpoints contain the app's worksheet data, never browser sessions, RPC
 // settings, recovery keys or arbitrary unknown top-level fields from imports.
 export function workingCycle(cycle: RewardCycle): RewardCycle {
-  const keys: (keyof RewardCycle)[] = ["version", "calculationProfile", "sheetImport", "title", "period", "proposalPeriods", "proposalProgram", "proposalTextEdits", "proposalDocuments", "proposalRecords", "proposalGistGuides", "proposalGuides", "months", "performance", "merit", "performanceGrapeCap", "performanceUsdcCap", "performanceSolCap", "meritGrapeCap", "meritUsdcCap", "categories", "members", "calls", "contributions", "policyConfirmed", "forkedFrom"];
+  const keys: (keyof RewardCycle)[] = ["version", "calculationProfile", "sheetImport", "title", "period", "proposalPeriods", "proposalProgram", "proposalTextEdits", "proposalDocuments", "proposalRecords", "proposalSnapshots", "proposalGistGuides", "proposalGuides", "months", "performance", "merit", "performanceGrapeCap", "performanceUsdcCap", "performanceSolCap", "meritGrapeCap", "meritUsdcCap", "categories", "members", "calls", "contributions", "policyConfirmed", "forkedFrom"];
   return parseCycle(JSON.parse(JSON.stringify(Object.fromEntries(keys.filter((key) => cycle[key] !== undefined).map((key) => [key, cycle[key]])))));
 }
 export async function createRewardVersion(

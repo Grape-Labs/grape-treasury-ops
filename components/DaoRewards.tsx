@@ -81,6 +81,7 @@ export default function DaoRewards({
   initialStep?: RewardStep;
 }) {
   const [cycle, setCycle] = useState<RewardCycle>(freshCycle);
+  const currentCycle = useRef(cycle); currentCycle.current = cycle;
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState("");
   const [managerBackup, setManagerBackup] = useState<unknown>(null);
@@ -150,6 +151,7 @@ export default function DaoRewards({
   }, []);
   function update(next: RewardCycle, preservePolicy = false) {
     next = { ...migrateImportedEvidence(next), policyConfirmed: preservePolicy ? next.policyConfirmed : false };
+    currentCycle.current = next;
     setCycle(next);
     try {
       localStorage.setItem(STORAGE, JSON.stringify(next));
@@ -180,7 +182,7 @@ export default function DaoRewards({
   );
   const result = calculateRewards(cycle),
     issues = proposalIssues(cycle);
-  const patch = (p: Partial<RewardCycle>) => update({ ...cycle, ...p }, Object.keys(p).every((key) => key === "proposalDocuments" || key === "proposalRecords"));
+  const patch = (p: Partial<RewardCycle>) => update({ ...currentCycle.current, ...p }, Object.keys(p).every((key) => key === "proposalDocuments" || key === "proposalRecords" || key === "proposalSnapshots"));
   const addCall = () =>
     patch({
       calls: [

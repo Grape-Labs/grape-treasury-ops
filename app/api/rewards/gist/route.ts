@@ -5,11 +5,15 @@ import {
   privateResponse,
   authFailure,
   AuthError,
+  requestOrigin,
 } from "@/lib/server/auth";
 import { githubSession, createProposalGist } from "@/lib/server/github";
 import { boundedBytes } from "@/lib/server/reward-workbook";
 import { parseCycle } from "@/lib/rewards";
 import { GUIDE_PROGRAMS } from "@/lib/proposal-guides";
+import { currentProposalSnapshot, proposalSnapshotBasis } from "@/lib/proposal-snapshot";
+import { canonical } from "@/lib/reward-versions";
+import { fetchProposalSnapshot } from "@/lib/server/proposal-snapshots";
 import {
   streamProposal,
   streamProposalTitle,
@@ -47,6 +51,14 @@ export async function POST(request: NextRequest) {
         },
         400,
       );
+    const ref = currentProposalSnapshot(cycle, program);
+    if (!ref || new URL(ref.url).origin !== requestOrigin(request))
+      throw new AuthError("Save the current proposal worksheet before publishing its Gist.", 400);
+    let snapshot;
+    try { snapshot = await fetchProposalSnapshot(ref.archiveId); }
+    catch { throw new AuthError("The worksheet was saved but is not yet available from the archive gateways. Retry Save snapshot & Gist shortly; the saved worksheet will be reused.", 503); }
+    if (snapshot.hash !== ref.hash || snapshot.revision !== ref.revision || snapshot.author !== ref.author || snapshot.createdAt !== ref.createdAt || snapshot.data.period !== ref.period || canonical(snapshot.data) !== proposalSnapshotBasis(cycle, program))
+      throw new AuthError("The saved worksheet does not match these rewards. Save a new snapshot before publishing the Gist.", 400);
     const title = streamProposalTitle(cycle, program),
       text = streamProposal(cycle, program);
     if (Buffer.byteLength(text) > 1000000)
@@ -58,7 +70,7 @@ export async function POST(request: NextRequest) {
       `${program}-proposal.md`,
       isPublic,
     );
-    return privateResponse({ url });
+    return privateResponse({ url, text });
   } catch (error) {
     return authFailure(error);
   }

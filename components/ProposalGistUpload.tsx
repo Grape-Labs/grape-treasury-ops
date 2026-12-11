@@ -4,6 +4,7 @@ import { Github, Copy, ExternalLink, Upload } from "lucide-react";
 import PersonalGistPicker from "./PersonalGistPicker";
 import type { RewardCycle } from "@/lib/rewards";
 import {streamProposalIssues,type RewardTemplate} from "@/lib/reward-proposals";
+import { proposalSnapshotBasis, type ProposalSnapshotRef } from "@/lib/proposal-snapshot";
 export default function ProposalGistUpload({
   cycle,
   program,
@@ -12,6 +13,9 @@ export default function ProposalGistUpload({
   onPublished,
   onReview,
   document,
+  ensureWorksheet,
+  worksheetPending,
+  worksheetEstimate,
 }: {
   cycle: RewardCycle;
   program: RewardTemplate;
@@ -20,7 +24,13 @@ export default function ProposalGistUpload({
   onReview?:()=>void;
   document?: { url: string; text?: string; previewText?: string };
   onPublished: (document: { url: string; text?: string; previewText?: string }) => void;
+  ensureWorksheet: () => Promise<ProposalSnapshotRef>;
+  worksheetPending: boolean;
+  worksheetEstimate: string;
 }) {
+  const latest = useRef(cycle); latest.current = cycle;
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const reviewIssues=streamProposalIssues(cycle,program);
   const [account, setAccount] = useState<{
     configured: boolean;
@@ -185,19 +195,28 @@ export default function ProposalGistUpload({
     setPending(true);
     setMessage("");
     try {
+      const basis = JSON.stringify([proposalSnapshotBasis(cycle, program), cycle.proposalTextEdits?.[program]]);
+      const snapshot = await ensureWorksheet();
+      if (!mounted.current || basis !== JSON.stringify([proposalSnapshotBasis(latest.current, program), latest.current.proposalTextEdits?.[program]])) throw Error("The proposal changed while saving. Review the current text and save again.");
+      const next = { ...latest.current, proposalSnapshots: { ...latest.current.proposalSnapshots, [program]: snapshot } };
       const response = await fetch("/api/rewards/gist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cycle, program, public: isPublic }),
+        body: JSON.stringify({ cycle: next, program, public: isPublic }),
       });
       const data = await response.json();
       if (!response.ok) {
         const details = Array.isArray(data.issues) ? data.issues.join(" ") : "";
         throw Error(details || data.error || "Gist upload failed.");
       }
-      onPublished({ url: data.url, text });
+      try { sessionStorage.setItem(`grape:published-proposal-gist:${snapshot.hash}`, JSON.stringify({ url: data.url, text: data.text, worksheetHash: snapshot.hash })); } catch {}
+      if (!mounted.current || basis !== JSON.stringify([proposalSnapshotBasis(latest.current, program), latest.current.proposalTextEdits?.[program]])) {
+        if (mounted.current) setMessage(`Gist saved for the earlier worksheet: ${data.url}. Your newer draft is unchanged.`);
+        return;
+      }
+      onPublished({ url: data.url, text: data.text });
       setMessage(
-        "Gist created. Its link has been added to the proposal draft preview below.",
+        "Snapshot and Gist saved. The Gist includes the worksheet link, and its URL is set as the proposal description.",
       );
     } catch (error) {
       setMessage(
@@ -264,8 +283,9 @@ export default function ProposalGistUpload({
           {mode === "save" && (
             <>
               <label>Visibility<select value={isPublic ? "public" : "unlisted"} disabled={pending} onChange={(event) => setPublic(event.target.value === "public")}><option value="unlisted">Unlisted</option><option value="public">Public</option></select></label>
-              <label className="rewards-check"><input type="checkbox" checked={disclosureAccepted} onChange={(event) => setDisclosureAccepted(event.target.checked)} />I understand this publishes unencrypted proposal text, recipient wallets and amounts. Anyone with access to the Gist can read it.</label>
-              <button className="button primary" disabled={pending || !ready || !disclosureAccepted || document?.text === text} onClick={() => void upload()}><Upload size={16} />{pending ? "Saving…" : document?.text === text ? "Saved" : "Save Gist"}</button>
+              <label className="rewards-check"><input type="checkbox" checked={disclosureAccepted} onChange={(event) => setDisclosureAccepted(event.target.checked)} />Publish this proposal and a permanent worksheet with public wallets, amounts, scores and budgets. The worksheet excludes member names, Discord IDs and private notes. Any text I added to the proposal is published as written.</label>
+              {worksheetEstimate && <p>{worksheetEstimate}</p>}
+              <button className="button primary" disabled={pending || worksheetPending || !ready || !disclosureAccepted || document?.text === text} onClick={() => void upload()}><Upload size={16} />{pending || worksheetPending ? "Saving…" : document?.text === text ? "Saved" : "Save snapshot & Gist"}</button>
               {!ready && <p role="status">{reviewIssues.join(" ")} {onReview && <button className="text-button" onClick={onReview}>Review rewards</button>}</p>}
               {document?.text !== undefined && document.text !== text && <p role="status">Proposal changed. Save a new Gist to publish the current text.</p>}
             </>

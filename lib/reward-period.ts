@@ -36,6 +36,7 @@ export function startRewardMonth(
     proposalTextEdits: undefined,
     proposalDocuments: undefined,
     proposalRecords: undefined,
+    proposalSnapshots: undefined,
     proposalGistGuides: undefined,
     versionLineage: undefined,
     forkedFrom: cycle.versionLineage ?? cycle.forkedFrom,

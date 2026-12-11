@@ -12,7 +12,6 @@ import BN from "bn.js";
 import {
   getGovernance,
   getProposal,
-  getGovernanceProgramVersion,
   getRealm,
   tryGetRealmConfig,
   getTokenOwnerRecordAddress,
@@ -288,26 +287,40 @@ export async function prepareGovernanceDraft(
     template = REWARD_TEMPLATES[program];
   const precedent = new PublicKey(template.precedent.split("/").at(-1)!);
   const previous = await getProposal(connection, precedent);
+  if (!previous.owner.equals(GOV))
+    throw new AuthError(
+      "The reference proposal is not owned by the Grape governance program.",
+      400,
+    );
   const governance = input.governance
     ? new PublicKey(input.governance)
     : previous.account.governance;
-  const [g, realm, config, version] = await Promise.all([
+  const [g, realm, config] = await Promise.all([
     getGovernance(connection, governance),
     getRealm(connection, REALM),
     tryGetRealmConfig(connection, GOV, REALM),
-    getGovernanceProgramVersion(connection, GOV),
   ]);
-  if (
-    !g.owner.equals(GOV) ||
-    !g.account.realm.equals(REALM) ||
-    !realm.owner.equals(GOV) ||
-    !realm.account.communityMint.equals(GRAPE) ||
-    version !== 3
-  )
+  if (!g.owner.equals(GOV))
     throw new AuthError(
-      "Only the verified Grape realm’s v3 governance accounts are supported.",
+      "The selected governance account is not owned by the Grape governance program. Choose the default proposal source in Advanced governance source settings.",
       400,
     );
+  if (!g.account.realm.equals(REALM))
+    throw new AuthError(
+      "The selected governance account belongs to another DAO. Choose a Grape DAO governance account in Advanced governance source settings.",
+      400,
+    );
+  if (!realm.owner.equals(GOV) || !realm.account.communityMint.equals(GRAPE))
+    throw new AuthError(
+      "The Grape DAO configuration could not be verified. No proposal was prepared. Ask the administrator to check the governance program and GRAPE mint configuration.",
+      400,
+    );
+  // Match governance.so: createProposalInstructionsV0 ->
+  // getGrapeGovernanceProgramVersion returns 3 (GOVERNANCE_REFERENCE_COMMIT).
+  // Apply this ABI only after verifying the fixed Grape program, realm and mint.
+  // The SDK detector swallows probe failures and defaults to V1; its fallback
+  // must not masquerade as an unsupported governance account here.
+  const version = 3;
   const native = await getNativeTreasuryAddress(GOV, governance),
     treasury = input.source === "governance" ? governance : native;
   const record = await getTokenOwnerRecordAddress(GOV, REALM, GRAPE, payer);

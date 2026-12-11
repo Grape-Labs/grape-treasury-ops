@@ -1,4 +1,5 @@
 import type { Amounts } from "./rewards";
+import type { ProposalConflictTarget } from "./governance-conflicts";
 export const GOVERNANCE_REFERENCE_COMMIT =
   "f671ed0d9e2a4a81f11847e807db7469e13a5c16";
 export type DraftInstruction = {
@@ -38,6 +39,8 @@ export type GovernanceDraftPlan = {
   canCreate: boolean;
   blockers: string[];
   referenceCommit: string;
+  conflictTarget?: ProposalConflictTarget;
+  reviewedConflicts?: string[];
 };
 export function atomicRewardAmount(value: string, decimals: number): bigint {
   const match = /^(\d+)(?:\.(\d+))?$/.exec(value);

@@ -26,6 +26,9 @@ import {
 import GovernanceDraftBuilder from "./GovernanceDraftBuilder";
 import ProposalGistUpload from "./ProposalGistUpload";
 import { download } from "@/lib/treasury";
+import { useProposalWorksheet } from "./useProposalWorksheet";
+import { useRecentProposalCheck } from "./useRecentProposalCheck";
+import RecentGrapeProposals from "./RecentGrapeProposals";
 
 export default function RewardBatchTransfers({
   cycle,
@@ -37,6 +40,8 @@ export default function RewardBatchTransfers({
   onStep: (step: RewardStep) => void;
 }) {
   const templateKey = cycle.proposalProgram ?? "grip";
+  const history = useRecentProposalCheck();
+  const worksheet = useProposalWorksheet(cycle, templateKey, (ref) => onChange({ proposalSnapshots: { ...cycle.proposalSnapshots, [templateKey]: ref } }));
   const [combinedToken, setCombinedToken] = useState<keyof Amounts>("grape");
   const [status, setStatus] = useState("");
   const template = REWARD_TEMPLATES[templateKey];
@@ -162,6 +167,7 @@ export default function RewardBatchTransfers({
         Review the proposal and instructions first, then approve draft creation
         with your wallet.
       </p>
+      <RecentGrapeProposals cycle={cycle} history={history} />
       {policyNotes.length > 0 && (
         <div className="rewards-issues">
           <strong>Policy differences to review</strong>
@@ -302,6 +308,15 @@ export default function RewardBatchTransfers({
           </pre>
         </section>
       </div>
+      <section className="proposal-worksheet-save" aria-label="Proposal worksheet snapshot">
+        <h3>Proposal worksheet</h3>
+        <p>Save a permanent review copy for this proposal. Its link replaces the Excel reference in your Gist. Recipient wallets, amounts, scoring levels and budgets are public; member names, Discord IDs and work notes are excluded.</p>
+        {worksheet.current ? <p><a href={worksheet.current.url} target="_blank" rel="noopener noreferrer">Open {worksheet.current.period} worksheet · revision {worksheet.current.revision} ↗</a></p> : <button className="button" disabled={worksheet.pending || !!templateIssues.length} onClick={() => void worksheet.save()}>{worksheet.pending ? "Saving worksheet…" : "Save worksheet snapshot"}</button>}
+        {!worksheet.current && cycle.proposalSnapshots?.[templateKey] && <p role="status">Reward inputs changed. Save a new snapshot so the proposal links to the current worksheet.</p>}
+        {worksheet.estimate && !worksheet.current && <p>{worksheet.estimate} · {(worksheet.prepared!.quote.bytes / 1024).toFixed(1)} KiB <button className="text-button" disabled={worksheet.pending} onClick={() => void worksheet.recheck()}>Recheck estimate</button>{worksheet.prepared!.quote.winc !== "0" && <a href="https://console.ar.io/topup" target="_blank" rel="noopener noreferrer"> · Manage Turbo credits ↗</a>}</p>}
+        {worksheet.message && <p role="status">{worksheet.message}</p>}
+        {worksheet.prepared && <details><summary>Upload recovery</summary><button className="button" onClick={() => download("grape-public-worksheet-recovery.json", worksheet.recovery())}>Download prepared worksheet</button></details>}
+      </section>
       <details key={`gist-${templateKey}`} className="rewards-guide-source reward-gist-section">
             <summary>GitHub Gist <span className="reward-gist-optional">Optional personal copy</span></summary>
           <ProposalGistUpload
@@ -312,6 +327,9 @@ export default function RewardBatchTransfers({
             ready={!templateIssues.length}
             onReview={()=>onStep("review")}
             document={cycle.proposalDocuments?.[templateKey]}
+            ensureWorksheet={worksheet.ensure}
+            worksheetPending={worksheet.pending}
+            worksheetEstimate={worksheet.estimate}
             onPublished={(document) => onChange({ proposalDocuments: { ...cycle.proposalDocuments, [templateKey]: document } })}
           />
           </details>
@@ -376,6 +394,7 @@ export default function RewardBatchTransfers({
         key={templateKey}
         cycle={cycle}
         ready={!templateIssues.length}
+        history={history}
         publishedDocument={cycle.proposalDocuments?.[templateKey]}
         onProposalRecord={(address, status) => onChange({ proposalRecords: { ...cycle.proposalRecords, [templateKey]: { address, status, recordedAt: new Date().toISOString() } } })}
         onDocumentChange={(url) => {

@@ -7,6 +7,7 @@ import {
 import { parseProposalGuideUrl, type ProposalGuide } from "./proposal-guides";
 import { rewardRuleDescription } from "./reward-scoring";
 import { importedSnapshotActive, rewardFormulaProfile } from "./reward-source";
+import { currentProposalSnapshot } from "./proposal-snapshot";
 
 const REALM = "By2sVGZXwfQq6rAiAM3rNPJ9iQfb5e2QhnF4YjJ4Bip";
 const proposal = (id: string) =>
@@ -358,9 +359,12 @@ export function publicProposalText(text: string): string {
   return output.join("\n");
 }
 export function streamProposal(c: RewardCycle, key: RewardTemplate): string {
-  return publicProposalText(
+  let text = publicProposalText(
     c.proposalTextEdits?.[key]?.text ?? generatedStreamProposal(c, key),
   );
+  if (c.proposalSnapshots?.[key]) text = text.replace(/\n*## Worksheet snapshot\s*\n[\s\S]*?(?=\n## |$)/g, (section) => /Worksheet SHA-256: [a-f0-9]{64}/.test(section) ? "" : section);
+  const snapshot = currentProposalSnapshot(c, key);
+  return snapshot ? `${text.trimEnd()}\n\n## Worksheet snapshot\n[Open the ${clean(snapshot.period)} proposal worksheet](${snapshot.url})\n\nRevision ${snapshot.revision}. This signed, permanent review copy records the reward inputs and recipient amounts behind this proposal. Member names, Discord IDs and work notes are excluded.\nWorksheet SHA-256: ${snapshot.hash}\n` : text;
 }
 export function streamProposalIssues(c: RewardCycle, key: RewardTemplate) {
   const issues = streamCalculationIssues(c, key);

@@ -255,6 +255,7 @@ test("draft preview shows title and Gist description and links back to the exist
           cycle,
           ready: false,
           publishedDocument: document,
+          history: { check: { checkedAt: new Date().toISOString(), proposals: [] }, pending: false, error: "", refresh: async () => {}, accept: () => {} },
         }),
       }),
     );

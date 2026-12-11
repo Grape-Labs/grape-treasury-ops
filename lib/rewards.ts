@@ -1,4 +1,5 @@
 import { validateGistGuide, type PersonalGistGuide } from "./github-gists";
+import { validProposalSnapshotRef, type ProposalSnapshotRef } from "./proposal-snapshot";
 import { validLineage, type VersionLineage } from "./version-lineage";
 import { proposalEvidence } from "./reward-evidence";
 import {
@@ -60,6 +61,7 @@ export type RewardCycle = {
     Record<GuideProgram, { text: string; basis: string }>
   >;
   proposalRecords?: Partial<Record<GuideProgram, { address: string; status: "draft" | "unverified"; recordedAt: string }>>;
+  proposalSnapshots?: Partial<Record<GuideProgram, ProposalSnapshotRef>>;
   proposalDocuments?: Partial<Record<GuideProgram, { url: string; text?: string; previewText?: string }>>;
   proposalGistGuides?: Partial<Record<GuideProgram, PersonalGistGuide>>;
   proposalGuides?: Partial<Record<GuideProgram, ProposalGuide>>;
@@ -471,6 +473,11 @@ export function parseCycle(input: unknown): RewardCycle {
     for (const [program, record] of Object.entries(c.proposalRecords)) {
       if (!GUIDE_PROGRAMS.includes(program as GuideProgram) || !record || !validAddress(record.address) || !["draft", "unverified"].includes(record.status) || typeof record.recordedAt !== "string" || !Number.isFinite(Date.parse(record.recordedAt))) throw Error("Invalid recorded proposal.");
     }
+  }
+  if (c.proposalSnapshots !== undefined) {
+    if (!c.proposalSnapshots || typeof c.proposalSnapshots !== "object" || Array.isArray(c.proposalSnapshots)) throw Error("Invalid proposal worksheet snapshots.");
+    for (const [program, ref] of Object.entries(c.proposalSnapshots))
+      if (!GUIDE_PROGRAMS.includes(program as GuideProgram) || !validProposalSnapshotRef(ref)) throw Error("Invalid proposal worksheet snapshot.");
   }
   if (c.proposalDocuments !== undefined) {
     if (!c.proposalDocuments || typeof c.proposalDocuments !== "object" || Array.isArray(c.proposalDocuments))

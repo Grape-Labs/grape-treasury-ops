@@ -115,7 +115,10 @@ export function decodeGuideProposal(account: ChainAccount) {
     r.skip(2);
     transactionCounts.push(b.readUInt16LE(start));
   }
+  const draftOffset = r.offset;
   r.skip(8); // draft_at
+  const draftAt = b.readBigInt64LE(draftOffset);
+  if (draftAt < 0n || draftAt > 8640000000000n) throw new ProposalGuideError("Invalid proposal creation time.");
   for (let i = 0; i < 6; i++) r.option(() => r.skip(8));
   r.enum(2);
   r.option(() => r.skip(8));
@@ -135,6 +138,7 @@ export function decodeGuideProposal(account: ChainAccount) {
     descriptionUrl,
     transactionCounts,
     legacy: type === 5,
+    createdAt: draftAt > 0n ? new Date(Number(draftAt) * 1000).toISOString() : null,
   };
 }
 export function assertGuideGovernance(account: ChainAccount | null) {
