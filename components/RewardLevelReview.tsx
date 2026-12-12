@@ -1,9 +1,9 @@
 "use client";
-import { useMemo, useState } from "react";
-import { Plus, Trash2, RotateCcw } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { Plus, Trash2, RotateCcw, ArrowLeft, ArrowRight } from "lucide-react";
 import {
   calculateRewards,
-  type Contribution,
+  type Amounts,
   type RewardCycle,
   type Track,
 } from "@/lib/rewards";
@@ -13,7 +13,6 @@ import {
   scoringRowHasAward,
 } from "@/lib/reward-scoring";
 import {
-  importedSnapshotActive,
   rewardFormulaProfile,
 } from "@/lib/reward-source";
 import { download } from "@/lib/treasury";
@@ -22,11 +21,13 @@ const format = (n: number) =>
 export default function RewardLevelReview({
   cycle,
   track,
+  tokens,
   onChange,
   onManageMembers,
 }: {
   cycle: RewardCycle;
   track: Track;
+  tokens: readonly (keyof Amounts)[];
   onChange: (cycle: RewardCycle) => void;
   onManageMembers: () => void;
 }) {
@@ -83,70 +84,52 @@ export default function RewardLevelReview({
       setError(e instanceof Error ? e.message : "Unable to update row.");
     }
   }
-  const selectedMember =
-    newMember || memberFilter || cycle.members[0]?.id || "";
   const markable = visible.filter((r) => !r.reviewed);
+  const memberSelect = useRef<HTMLSelectElement>(null);
+  const [worksheetOpen, setWorksheetOpen] = useState(false);
+  const [activeMemberId, setActiveMemberId] = useState("");
+  const trackTasks = new Map(categories.map((task) => [task.id, task]));
+  const trackRows = cycle.contributions.filter((row) => trackTasks.has(row.category));
+  const membersWithTasks = new Set(trackRows.map((row) => row.member));
+  const recipients = new Set(result.members.filter((member) =>
+    tokens.some((token) => Number(member[track][token].toFixed(token === "sol" ? 9 : 6)) > 0),
+  ).map((member) => member.id));
+  const pendingRows = trackRows.filter((row) => !row.reviewed && recipients.has(row.member) &&
+    tokens.some((token) => (awardById.get(row.id)?.[token] ?? 0) > 0));
+  const [firstMemberId] = useState(() => pendingRows[0]?.member ?? trackRows[0]?.member);
+  const activeMember = cycle.members.find((member) => member.id === activeMemberId)
+    ?? cycle.members.find((member) => member.id === firstMemberId)
+    ?? cycle.members.find((member) => membersWithTasks.has(member.id))
+    ?? cycle.members[0];
+  const callRows = trackRows.filter((row) => row.member === activeMember?.id);
+  const roster = cycle.members.filter((member) => membersWithTasks.has(member.id));
+  const memberIndex = roster.findIndex((member) => member.id === activeMember?.id);
+  const memberPending = pendingRows.filter((row) => row.member === activeMember?.id);
+  const selectedMember = newMember || memberFilter || activeMember?.id || "";
+  const nextMember = roster[memberIndex + 1] ?? roster.find((member) =>
+    member.id !== activeMember?.id && pendingRows.some((row) => row.member === member.id),
+  );
+  function navigateMember(id: string) {
+    setActiveMemberId(id);
+    memberSelect.current?.focus({ preventScroll: true });
+    memberSelect.current?.scrollIntoView({ block: "center" });
+  }
+  function finishMember() {
+    if (memberPending.length) {
+      const rowIds = new Set(memberPending.map((row) => row.id));
+      save({
+        ...cycle,
+        policyConfirmed: false,
+        contributions: cycle.contributions.map((row) => rowIds.has(row.id) ? { ...row, reviewed: true } : row),
+      });
+    }
+    if (nextMember) navigateMember(nextMember.id);
+  }
   return (
     <section className="panel rewards-panel rewards-level-review">
       <div className="rewards-section-title">
-        <div>
-          <h2>Review {track === "merit" ? "Merit" : "Performance"} contribution levels</h2>
-          <p>Check the levels below, then mark the reward rows reviewed.</p>
-        </div>
-        <button className="button" onClick={onManageMembers}>
-          Manage members
-        </button>
-      </div>
-      <div className="rewards-section-title">
-        <h3>Members · {cycle.members.length} loaded</h3>
-        <button
-          className="button"
-          onClick={() => {
-            setMemberFilter("");
-            setNewMember("");
-          }}
-        >
-          Show all members
-        </button>
-      </div>
-      {!cycle.members.length && (
-        <p className="rewards-empty">
-          Import your workbook to load members and their existing task levels.
-          They will appear here automatically.
-        </p>
-      )}
-      <div className="rewards-member-roster" aria-label="Members to review">
-        {cycle.members.filter((member) => showZeroAwards || Object.values(result.members.find((m) => m.id === member.id)![track]).some((amount) => amount > 0)).map((member) => {
-          const rows = cycle.contributions.filter(
-            (row) =>
-              row.member === member.id &&
-              categories.some((cat) => cat.id === row.category),
-          );
-          const amounts = result.members.find((m) => m.id === member.id)![
-            track
-          ];
-          return (
-            <button
-              key={member.id}
-              className={`rewards-member-choice ${memberFilter === member.id ? "selected" : ""}`}
-              aria-pressed={memberFilter === member.id}
-              onClick={() => {
-                setMemberFilter(member.id);
-                setNewMember(member.id);
-              }}
-            >
-              <strong>{member.name}</strong>
-              <small>
-                {rows.length} tasks ·{" "}
-                {rows.filter((row) => !row.reviewed && Object.values(awardById.get(row.id) ?? {}).some((amount) => amount > 0)).length} pending
-              </small>
-              <span>
-                {format(amounts.grape)} GRAPE · {format(amounts.usdc)} USDC
-                {track === "performance" ? ` · ${format(amounts.sol)} SOL` : ""}
-              </span>
-            </button>
-          );
-        })}
+        <h2>{track === "merit" ? "Merit" : "Performance"} level review</h2>
+        <button className="button" onClick={onManageMembers}>Manage members</button>
       </div>
       {!editing ? (
         <div className="rewards-issues">
@@ -181,6 +164,48 @@ export default function RewardLevelReview({
           shared rewards and member totals.
         </p>
       )}
+      {activeMember && <>
+        <div className="call-member-bar">
+          <label>Member to review
+            <select ref={memberSelect} value={activeMember.id} onChange={(event) => setActiveMemberId(event.target.value)}>
+              {cycle.members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
+            </select>
+          </label>
+          <span>{pendingRows.length} {pendingRows.length === 1 ? "task" : "tasks"} left to review for this proposal</span>
+        </div>
+        <div className="call-task-list">
+          {callRows.map((row) => {
+            const task = trackTasks.get(row.category)!;
+            const guidance = task.levelGuidance?.[row.level as 0 | 33 | 66 | 100];
+            return <div key={row.id} className="call-task">
+              <div><strong>{task.name}</strong>
+                {row.evidence && <p>{row.evidence}</p>}
+                {guidance && <small>{guidance}</small>}
+                {row.reviewed && <small>Reviewed</small>}
+              </div>
+              <div className="call-levels" role="group" aria-label={`Contribution level for ${task.name}`}>
+                {REWARD_LEVELS.map((level, index) => <button key={level.value} type="button"
+                  className="button" disabled={!editing} aria-pressed={row.level === level.value}
+                  title={level.label} onClick={() => { if (row.level !== level.value) edit(row.id, { level: level.value }); }}>
+                  Level {index}
+                </button>)}
+              </div>
+            </div>;
+          })}
+          {!callRows.length && <p>This member has no {track} tasks. Add one in the full worksheet below.</p>}
+        </div>
+        <div className="rewards-actions call-review-actions">
+          <button className="button" disabled={memberIndex < 1} onClick={() => navigateMember(roster[memberIndex - 1].id)}>
+            <ArrowLeft size={16}/> Previous member
+          </button>
+          <button className="button primary" disabled={!memberPending.length && !nextMember} onClick={finishMember}>
+            {memberPending.length ? (nextMember ? "Mark reviewed & next member" : "Mark member reviewed") : "Next member"} <ArrowRight size={16}/>
+          </button>
+        </div>
+      </>}
+      <details className="reward-secondary-tools" onToggle={(event) => setWorksheetOpen(event.currentTarget.open)}>
+        <summary>Full worksheet · edit assignments, notes and individual reviews</summary>
+      {worksheetOpen && <>
       <div className="rewards-totals">
         {(["grape", "usdc", "sol"] as const).map((token) => (
           <div key={token}>
@@ -424,7 +449,7 @@ export default function RewardLevelReview({
                     <select
                       className={`rewards-level-select level-${row.level}`}
                       disabled={!editing}
-                      aria-label={`${label} ${cat.name} performance level`}
+                      aria-label={`${label} ${cat.name} contribution level`}
                       value={row.level}
                       onChange={(e) =>
                         edit(row.id, { level: Number(e.target.value) })
@@ -526,6 +551,14 @@ export default function RewardLevelReview({
             : "No tasks match these filters. Choose another member or task, or add a scoring row."}
         </p>
       )}
+      <small>
+        Row amounts are calculated task rewards before member caps. Totals above
+        include caps across all rows. In imported-payout mode, task amounts are
+        hidden because the original workbook’s final member payouts are
+        authoritative.
+      </small>
+      </>}
+      </details>
       <details className="rewards-task-guidance">
         <summary>Level 0–3 reference and scoring guidance</summary>
         <div className="rewards-level-key">
@@ -599,12 +632,7 @@ export default function RewardLevelReview({
             </label>
           ))}
       </details>
-      <small>
-        Row amounts are calculated task rewards before member caps. Totals above
-        include caps across all rows. In imported-payout mode, task amounts are
-        hidden because the original workbook’s final member payouts are
-        authoritative.
-      </small>
+
     </section>
   );
 }

@@ -3682,3 +3682,22 @@ select.form-input,
 .reward-start-option span { color: var(--muted); font-size: 13px; }
 .reward-start-option[aria-pressed="true"] { border-color: var(--accent); }
 @media (max-width: 600px) { .reward-start-options { grid-template-columns: minmax(0, 1fr); } }
+
+.call-member-bar, .call-task {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+.call-member-bar { margin: 20px 0 12px; }
+.call-member-bar label { flex: 1 1 220px; max-width: 420px; }
+.call-member-bar span, .call-task small { color: var(--muted); font-size: 13px; }
+.call-task { padding: 16px 0; border-top: 1px solid var(--line); }
+.call-task > div:first-child { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.call-task small { display: block; margin-top: 4px; }
+.call-task p { white-space: pre-wrap; margin: 4px 0; }
+.call-levels { display: flex; flex-wrap: wrap; gap: 4px; }
+.call-levels .button { padding-inline: 10px; min-height: 44px; }
+.call-levels .button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: #25321e; }
+.call-review-actions { justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 16px; }

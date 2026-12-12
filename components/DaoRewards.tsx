@@ -55,18 +55,18 @@ const WORKFLOW: {
     title: "Choose program & period",
     description:
       "Choose the rewards program and confirm its month or quarter. Import a backup here if you already have your worksheets.",
-    next: "Continue to reward review",
+    next: "Start member level review",
   },
   {
     id: "review",
-    title: "Review rewards & budget",
+    title: "Assign member levels",
     description:
-      "Review members receiving rewards, confirm their wallets and check the budget below. Zero rewards need no review.",
+      "Work through each member’s tasks during the call. Check recipient wallets and the budget before moving on to the proposal.",
     next: "Continue to proposal",
   },
   {
     id: "proposal",
-    title: "Prepare proposal",
+    title: "Prepare the proposal draft",
     description:
       "Confirm the allocation, then copy the proposal and recipient batches or prepare an on-chain draft. Publishing a personal Gist is optional.",
     next: "Review proposal text",
@@ -458,9 +458,22 @@ export default function DaoRewards({
           )}
         </>
       )}
-      {(step === "call" || step === "review") && (
+      {step === "review" && (
         <>
           {!cycle.members.length && sheetImporter}
+          <RewardLevelReview
+            key={proposalProgram}
+            track={rewardProgram.track}
+            tokens={rewardProgram.tokens}
+            cycle={cycle}
+            onChange={update}
+            onManageMembers={() => goToStep("call")}
+          />
+        </>
+      )}
+      {(step === "call" || step === "review") && (
+        <>
+          {step === "call" && !cycle.members.length && sheetImporter}
           <details className="panel rewards-panel" open={step === "call" || reviewIssues.some((issue) => issue.toLowerCase().includes("wallet"))}>
             <summary>Recipient wallets · {proposalReview.recipients.length} receiving rewards</summary>
             <p>
@@ -657,18 +670,6 @@ export default function DaoRewards({
             </p>
           )}
           </details>
-        </>
-      )}
-      {step === "review" && (
-        <>
-          {!cycle.members.length && sheetImporter}
-          <RewardLevelReview
-            key={proposalProgram}
-            track={rewardProgram.track}
-            cycle={cycle}
-            onChange={update}
-            onManageMembers={() => goToStep("call")}
-          />
         </>
       )}
       {step === "review" && (
