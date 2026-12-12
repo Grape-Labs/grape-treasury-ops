@@ -371,3 +371,29 @@ test("legacy edited assessments and call attendance are removed from every progr
   assert.ok(published.includes("[My reference](https://example.com/current)"));
   assert.equal(c.proposalTextEdits.grip?.text, text);
 });
+
+test("Performance Gists use October’s pool and wallet tables with current, public-only data", () => {
+  const c = fixture();
+  c.members[0].name = "PRIVATE-DISCORD-NAME";
+  c.members[0].id = "PRIVATE-MEMBER-ID";
+  c.contributions[0].member = c.members[0].id;
+  c.contributions[0].evidence = "PRIVATE-CALL-NOTES";
+  c.sheetImport!.allocations[0].member = c.members[0].id;
+  c.sheetImport!.fingerprint = inputFingerprint(c);
+  for (const key of ["grip", "guba"] as const) {
+    const text = streamProposal(c, key);
+    assert.doesNotMatch(text, /PRIVATE-|docs\.google\.com|94\.90%/);
+    assert.match(text, /Productivity \(final rewards ÷ total pool\)/);
+    assert.match(text, /saved payouts/);
+    if (key === "grip") {
+      assert.match(text, /Final rewards \| 123\.456789\nTotal pool \| 10,000/);
+      assert.match(text, /Productivity \(final rewards ÷ total pool\) \| 1\.23%/);
+    } else {
+      assert.match(text, /Description \| USDC \| SOL/);
+      assert.match(text, /Productivity \(final rewards ÷ total pool\) \| 1\.23% \| 1\.23%/);
+    }
+  }
+  c.members[0].wallet = "PRIVATE-INVALID-ADDRESS";
+  c.sheetImport!.fingerprint = inputFingerprint(c);
+  assert.doesNotMatch(streamProposal(c, "grip"), /PRIVATE-/);
+});

@@ -7,6 +7,7 @@ import {
 import { parseProposalGuideUrl, type ProposalGuide } from "./proposal-guides";
 import { rewardRuleDescription } from "./reward-scoring";
 import { importedSnapshotActive, rewardFormulaProfile } from "./reward-source";
+import { validAddress } from "./treasury";
 import { currentProposalSnapshot } from "./proposal-snapshot";
 
 const REALM = "By2sVGZXwfQq6rAiAM3rNPJ9iQfb5e2QhnF4YjJ4Bip";
@@ -209,12 +210,86 @@ export function proposalAllocation(c: RewardCycle, key: RewardTemplate) {
     c[t.track][token] * (t.track === "merit" ? c.months : 1);
   return { selectedTokens, recipients, total, budget };
 }
+function performanceProposal(c: RewardCycle, key: "grip" | "guba") {
+  const template = REWARD_TEMPLATES[key];
+  const { selectedTokens, recipients, total, budget } = proposalAllocation(c, key);
+  const period = clean(proposalPeriod(c, key));
+  const formatted = (amount: number, token: keyof Amounts) =>
+    Number(tokenAmount(amount, token)).toLocaleString("en-US", { maximumFractionDigits: tokenDecimals(token) });
+  const distribution = selectedTokens.map((token) => `${formatted(total(token), token)} ${token.toUpperCase()}`).join(" and ");
+  const productivity = (token: keyof Amounts) => budget(token) > 0
+    ? `${(100 * total(token) / budget(token)).toFixed(2)}%` : "N/A";
+  const caps = { grape: c.performanceGrapeCap, usdc: c.performanceUsdcCap, sol: c.performanceSolCap };
+  const imported = importedSnapshotActive(c);
+  const guide = c.proposalGistGuides?.[key];
+  const recipientColumns = key === "grip" ? "Final Rewards (GRAPE)" : "Final Rewards (USDC) | SOL Incentive (SOL)";
+  return [
+    `# ${streamProposalTitle(c, key)}`,
+    ...(streamCalculationIssues(c, key).length ? ["", "**DRAFT — worksheet review pending.**"] : []),
+    "",
+    "## Summary",
+    "",
+    `Approve **${distribution}** for **${recipients.length} Graperator wallets** for work performed during **${period}**.`,
+    "",
+    selectedTokens.map((token) => `The proposed ${token.toUpperCase()} distribution uses **${productivity(token)}** of the **${formatted(budget(token), token)} ${token.toUpperCase()}** pool.`).join(" "),
+    "",
+    "## Abstract",
+    "",
+    "Graperators carry out DAO-approved work for the Grape community. The DAO reviews task allocations, contribution levels and reward limits for the period.",
+    "",
+    "### Methodology",
+    "",
+    "- **Performance levels:** Levels 0, 1, 2 and 3 carry scores of 0%, 33%, 66% and 100%, respectively.",
+    imported
+      ? `- **Reward calculation:** The final allocations use the saved payouts in the reviewed ${c.sheetImport!.profile} workbook.`
+      : `- **Reward calculation:** ${rewardRuleDescription(c, "performance")}`,
+    `- **Per-member limits:** ${selectedTokens.map((token) => caps[token] == null ? `No configured ${token.toUpperCase()} cap` : `${formatted(caps[token]!, token)} ${token.toUpperCase()}`).join("; ")}. Each limit applies across all tasks for the period.`,
+    "- **Task allocations and caps:** The review worksheet lists each task’s pool weight and its single- and shared-contributor caps.",
+    key === "grip" ? "- **Distribution:** GRAPE is deposited as governance voting power for each recipient." : "- **Distribution:** The treasury distributes the listed USDC reward and native SOL incentive to each recipient.",
+    "- **Unused funds:** The balance of each pool remains undistributed by this proposal.",
+    "",
+    "## Specifications",
+    "",
+    "### Reward pools, proposed distributions, and productivity",
+    "",
+    `Description | ${selectedTokens.map((token) => token.toUpperCase()).join(" | ")}`,
+    `--- | ${selectedTokens.map(() => "---:").join(" | ")}`,
+    ...([["Final rewards", total], ["Total pool", budget], ["Undistributed", (token: keyof Amounts) => budget(token) - total(token)]] as const).map(
+      ([label, get]) => `${label} | ${selectedTokens.map((token) => formatted(get(token), token)).join(" | ")}`,
+    ),
+    `Productivity (final rewards ÷ total pool) | ${selectedTokens.map(productivity).join(" | ")}`,
+    "",
+    `### ${key === "grip" ? "Final GRAPE rewards" : "Final USDC rewards, SOL incentives"} and recipient wallets`,
+    "",
+    `Wallet Address | ${recipientColumns}`,
+    `--- | ${selectedTokens.map(() => "---:").join(" | ")}`,
+    ...recipients.map(({ member, amounts }) => `${validAddress(member.wallet) ? member.wallet : "Wallet pending validation"} | ${selectedTokens.map((token) => amounts[token]).join(" | ")}`),
+    "",
+    `**Total proposed distribution: ${distribution}.**`,
+    "",
+    "## Vote options",
+    "",
+    "**Approve (YES):** Authorize the listed wallet allocations.",
+    "",
+    "**Reject (NO):** Decline the proposed distribution.",
+    "",
+    "### Execution reconciliation",
+    "",
+    "Compare the recipient wallets and exact token amounts above with the proposal instructions before signing.",
+    "",
+    "## References",
+    "",
+    ...template.references.map(([label, url]) => `- [${label}](${url})`),
+    ...(guide ? [`- [Personal Gist guide](${guide.url})`] : []),
+  ].join("\n");
+}
+
 export function generatedStreamProposal(
   c: RewardCycle,
   key: RewardTemplate,
 ): string {
+  if (key === "grip" || key === "guba") return performanceProposal(c, key);
   const t = REWARD_TEMPLATES[key],
-    result = calculateRewards(c),
     issues = streamCalculationIssues(c, key);
   const { selectedTokens, recipients, total, budget } = proposalAllocation(
     c,
@@ -235,9 +310,7 @@ export function generatedStreamProposal(
     `Request approval to distribute ${describe(total)} to ${recipients.length} recipient wallets for ${clean(proposalPeriod(c, key))}. This proposal covers ${t.label} only.`,
     "",
     "## Abstract",
-    t.track === "performance"
-      ? "Graperators perform DAO-approved tasks supporting the DAO and its community. Tasks, allocations, scoring and changes to caps remain subject to DAO review and approval."
-      : "The Merit Rewards Program recognizes contributions to the DAO through category-based awards. Its objectives are to recognize member work, encourage high-quality contributions and make the allocation transparent.",
+    "The Merit Rewards Program recognizes contributions to the DAO through category-based awards. Its objectives are to recognize member work, encourage high-quality contributions and make the allocation transparent.",
     "",
     "## Methodology and applied policy",
     selectedTokens.includes("grape")
@@ -252,15 +325,7 @@ export function generatedStreamProposal(
           rewardRuleDescription(c, t.track),
           "All undistributed funds remain unallocated. Task criteria and DAO review notes are listed below.",
         ]),
-    ...(key === "grip"
-      ? [`Configured member cap: ${c.performanceGrapeCap ?? "none"} GRAPE.`]
-      : key === "guba"
-        ? [
-            `Configured member caps: ${c.performanceUsdcCap ?? "none"} USDC; ${c.performanceSolCap ?? "none"} SOL.`,
-          ]
-        : [
-            `Configured member cap: ${key === "grapeMerit" ? (c.meritGrapeCap ?? "none") : (c.meritUsdcCap ?? "none")} ${key === "grapeMerit" ? "GRAPE" : "USDC"}.`,
-          ]),
+    `Configured member cap: ${key === "grapeMerit" ? (c.meritGrapeCap ?? "none") : (c.meritUsdcCap ?? "none")} ${key === "grapeMerit" ? "GRAPE" : "USDC"}.`,
     ...notes.map((n) => `Policy review: ${n}`),
     "Attendance, raffles and proposal-voting participation rewards are a separate program and are not included here.",
     "",
@@ -277,16 +342,14 @@ export function generatedStreamProposal(
         ]
       : []),
     "",
-    `## ${t.track === "merit" ? "Merit category pool allocation" : "Task pool allocation and caps"}`,
-    `Category | ID | Pool weight | ${t.track === "performance" ? "Single cap | Shared cap" : "Period category pools"}`,
-    t.track === "performance"
-      ? "--- | --- | ---: | ---: | ---:"
-      : "--- | --- | ---: | ---",
+    "## Merit category pool allocation",
+    "Category | ID | Pool weight | Period category pools",
+    "--- | --- | ---: | ---",
     ...c.categories
       .filter((cat) => cat.track === t.track)
       .map(
         (cat) =>
-          `${clean(cat.name)} | ${clean(cat.id)} | ${(cat.ratio * 100).toFixed(6)}% | ${t.track === "performance" ? `${cat.singleCap * 100}% | ${cat.multiCap * 100}%` : describe((token) => budget(token) * (cat.tokenRatios?.[token] ?? cat.ratio))}`,
+          `${clean(cat.name)} | ${clean(cat.id)} | ${(cat.ratio * 100).toFixed(6)}% | ${describe((token) => budget(token) * (cat.tokenRatios?.[token] ?? cat.ratio))}`,
       ),
     "",
     "## Final rewards and recipient wallets",
