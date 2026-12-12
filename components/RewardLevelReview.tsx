@@ -17,6 +17,7 @@ import {
   rewardFormulaProfile,
 } from "@/lib/reward-source";
 import { tokenAmount } from "@/lib/reward-proposals";
+import RewardAnalytics from "./RewardAnalytics";
 import { download } from "@/lib/treasury";
 const format = (n: number) =>
   n.toLocaleString(undefined, { maximumFractionDigits: 9 });
@@ -86,7 +87,7 @@ export default function RewardLevelReview({
   }
   const markable = visible.filter((r) => !r.reviewed);
   const taskSelect = useRef<HTMLSelectElement>(null);
-  const [worksheetOpen, setWorksheetOpen] = useState(false);
+  const [view, setView] = useState<"Task review" | "Full worksheet" | "Analytics">("Task review");
   const trackTasks = new Map(categories.map((task) => [task.id, task]));
   const trackRows = cycle.contributions.filter((row) => trackTasks.has(row.category));
   const membersById = new Map(result.members.map((member) => [member.id, member]));
@@ -136,7 +137,16 @@ export default function RewardLevelReview({
         <h2>{track === "merit" ? "Merit" : "Performance"} level review</h2>
         <button className="button" onClick={onManageMembers}>Manage members</button>
       </div>
-      {!editing ? (
+      <div className="filter-tabs" role="group" aria-label="Review view">
+        {(["Task review", "Full worksheet", "Analytics"] as const).map((option) => (
+          <button key={option} type="button" className={view === option ? "selected" : ""} aria-pressed={view === option} onClick={() => setView(option)}>
+            {option}
+          </button>
+        ))}
+      </div>
+      {view === "Analytics" ? (
+        <RewardAnalytics rows={trackRows} members={result.members} track={track} tokens={tokens} payoutsAvailable={showMemberTotals} />
+      ) : !editing ? (
         <div className="rewards-issues">
           <strong>Imported levels · original member payouts preserved</strong>
           <p>
@@ -169,7 +179,7 @@ export default function RewardLevelReview({
           shared rewards and member totals.
         </p>
       )}
-      {task && <>
+      {view === "Task review" && task && <>
         <div className="call-member-bar">
           <label>Task {taskIndex + 1} of {categories.length}
             <select ref={taskSelect} value={task.id} onChange={(event) => setTaskId(event.target.value)}>
@@ -237,9 +247,7 @@ export default function RewardLevelReview({
           </button>
         </div>
       </>}
-      <details className="reward-secondary-tools" onToggle={(event) => setWorksheetOpen(event.currentTarget.open)}>
-        <summary>Full worksheet · edit assignments, notes and individual reviews</summary>
-      {worksheetOpen && <>
+      {view === "Full worksheet" && <>
       <div className="rewards-totals">
         {(["grape", "usdc", "sol"] as const).map((token) => (
           <div key={token}>
@@ -516,7 +524,7 @@ export default function RewardLevelReview({
         authoritative.
       </small>
       </>}
-      </details>
+      {view !== "Analytics" && <>
       <details className="rewards-task-guidance">
         <summary>Level 0–3 reference and scoring guidance</summary>
         <div className="rewards-level-key">
@@ -590,6 +598,7 @@ export default function RewardLevelReview({
             </label>
           ))}
       </details>
+      </>}
 
     </section>
   );
