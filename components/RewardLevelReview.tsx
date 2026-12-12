@@ -145,7 +145,23 @@ export default function RewardLevelReview({
         ))}
       </div>
       {view === "Analytics" ? (
-        <RewardAnalytics rows={trackRows} members={result.members} track={track} tokens={tokens} payoutsAvailable={showMemberTotals} />
+        <RewardAnalytics
+          rows={result.rows.filter((row) => trackTasks.has(row.category))}
+          categories={categories}
+          members={result.members}
+          track={track}
+          tokens={tokens}
+          payoutsAvailable={showMemberTotals}
+          calculated={editing}
+          pendingTaskCount={pendingTasks.size}
+          onReviewPending={() => {
+            const first = categories.find((category) => pendingTasks.has(category.id));
+            if (!first) return;
+            setTaskId(first.id);
+            setView("Task review");
+            requestAnimationFrame(() => taskSelect.current?.focus());
+          }}
+        />
       ) : !editing ? (
         <div className="rewards-issues">
           <strong>Imported levels · original member payouts preserved</strong>

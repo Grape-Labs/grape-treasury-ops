@@ -3702,3 +3702,9 @@ select.form-input,
 .call-levels .button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: #25321e; }
 .call-review-actions { justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 16px; }
 .call-reward-amounts b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+.analytics-member { background: transparent; border: 0; padding: 4px 0; color: var(--text); font: inherit; }
+.analytics-member span, .reward-analytics td small { color: var(--muted); }
+.analytics-breakdown { padding: 8px 12px; }
+.analytics-breakdown caption { text-align: left; padding-bottom: 8px; color: var(--muted); }
+.analytics-breakdown > strong { display: block; margin-top: 12px; }

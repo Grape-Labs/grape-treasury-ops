@@ -1,11 +1,22 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { tokenAmount } from "@/lib/reward-proposals";
-import type { Amounts, Contribution, Track, calculateRewards } from "@/lib/rewards";
+import type { Amounts, Category, Track, calculateRewards } from "@/lib/rewards";
 
 type Metric = "level3" | "tasks" | keyof Amounts;
 
-export default function RewardAnalytics({ rows, members, tokens, track, payoutsAvailable }: {
-  rows: Contribution[];
+function formatReward(amount: number, token: keyof Amounts, compact = false) {
+  const value = Number(tokenAmount(amount, token));
+  const digits = compact ? (token === "sol" ? 4 : 2) : (token === "sol" ? 9 : 6);
+  if (compact && value > 0 && value < 10 ** -digits) return `<${(10 ** -digits).toFixed(digits)}`;
+  return value.toLocaleString(undefined, { maximumFractionDigits: digits });
+}
+
+export default function RewardAnalytics({ rows, members, tokens, track, payoutsAvailable, categories, calculated, pendingTaskCount, onReviewPending }: {
+  rows: ReturnType<typeof calculateRewards>["rows"];
+  categories: Category[];
+  calculated: boolean;
+  pendingTaskCount: number;
+  onReviewPending: () => void;
   members: ReturnType<typeof calculateRewards>["members"];
   tokens: readonly (keyof Amounts)[];
   track: Track;
@@ -32,12 +43,20 @@ export default function RewardAnalytics({ rows, members, tokens, track, payoutsA
   }).filter((entry) => entry.score > 0)
     .sort((a, b) => b.score - a.score || a.member.name.localeCompare(b.member.name) || a.member.id.localeCompare(b.member.id));
   const shown = showAll ? ranked : ranked.filter((entry) => entry.score >= (ranked[4]?.score ?? 0));
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const expandedRows = rows.filter((row) => row.member === expanded);
+  const categoryNames = new Map(categories.map((category) => [category.id, category.name]));
+  const allocationTotal = metric === "tasks" || metric === "level3" ? 0 : ranked.reduce((sum, entry) => sum + entry.score, 0);
   let rank = 0;
   return <section className="reward-analytics">
     <div className="rewards-section-title">
       <div>
         <h3>Top contributors</h3>
-        <p>{memberTasks.size} contributing members · {new Set(rows.filter((row) => row.level > 0).map((row) => row.category)).size} tasks with contributions</p>
+        <p>{memberTasks.size} contributing members · {new Set(rows.filter((row) => row.level > 0).map((row) => row.category)).size} tasks with contributions
+          {pendingTaskCount === 0 ? " · 0 tasks pending review" : <> · <button className="text-button" onClick={onReviewPending}>
+            {pendingTaskCount} {pendingTaskCount === 1 ? "task needs" : "tasks need"} review
+          </button></>}
+        </p>
       </div>
       <label>Rank by
         <select value={metric} onChange={(event) => { setSortBy(event.target.value as Metric); setShowAll(false); }}>
@@ -49,14 +68,50 @@ export default function RewardAnalytics({ rows, members, tokens, track, payoutsA
     </div>
     {shown.length > 0 ? <div className="rewards-table-wrap">
       <table aria-label="Contributor rankings">
-        <thead><tr><th>Rank</th><th>Member</th><th>Level 3 tasks</th><th>Tasks at Level 1–3</th>
+        <thead><tr><th>Rank</th><th>Member</th><th>Level 3 / credited tasks</th>
           {payoutsAvailable && tokens.map((token) => <th key={token}>{token.toUpperCase()} reward</th>)}
         </tr></thead>
         <tbody>{shown.map((entry, index) => {
           if (!index || entry.score !== shown[index - 1].score) rank = index + 1;
-          return <tr key={entry.member.id}><td>{rank}</td><th scope="row">{entry.member.name}</th><td>{entry.level3}</td><td>{entry.tasks}</td>
-            {payoutsAvailable && tokens.map((token) => <td key={token}>{Number(tokenAmount(entry.amounts[token], token)).toLocaleString(undefined, { maximumFractionDigits: 9 })}</td>)}
-          </tr>;
+          const open = expanded === entry.member.id;
+          return <Fragment key={entry.member.id}>
+            <tr>
+              <td>{rank}</td>
+              <th scope="row"><button type="button" className="analytics-member" aria-expanded={open}
+                onClick={() => setExpanded(open ? null : entry.member.id)}>
+                <span aria-hidden="true">{open ? "▾" : "▸"}</span> {entry.member.name}
+              </button></th>
+              <td>{entry.level3} of {entry.tasks}</td>
+              {payoutsAvailable && tokens.map((token) => <td key={token}>
+                {formatReward(entry.amounts[token], token, true)}
+                {metric === token && allocationTotal > 0 && <small> · {(entry.score / allocationTotal).toLocaleString(undefined, { style: "percent", maximumFractionDigits: 1 })}</small>}
+              </td>)}
+            </tr>
+            {open && <tr><td colSpan={3 + (payoutsAvailable ? tokens.length : 0)}>
+              <div className="analytics-breakdown">
+                {expandedRows.length > 0 && <table aria-label={`Task shares before caps for ${entry.member.name}`}>
+                    <caption>{calculated ? "Task shares before member caps" : "Recorded contribution levels"}</caption>
+                    <thead><tr><th>Task</th><th>Level</th>{calculated && tokens.map((token) => <th key={token}>{token.toUpperCase()}</th>)}</tr></thead>
+                    <tbody>{expandedRows.map((row) => <tr key={row.id}>
+                      <th scope="row">{categoryNames.get(row.category)}</th>
+                      <td>{Math.round(row.level * 3 / 100)}</td>
+                      {calculated && tokens.map((token) => <td key={token}>{formatReward(row.amount[token], token)}</td>)}
+                    </tr>)}</tbody>
+                  </table>}
+                  {calculated && tokens.map((token) => {
+                    const beforeCap = expandedRows.reduce((sum, row) => sum + row.amount[token], 0);
+                    const reduction = beforeCap - entry.amounts[token];
+                    return Number(tokenAmount(reduction, token)) > 0 && <p key={token}>
+                      Member cap reduced {token.toUpperCase()} by {formatReward(reduction, token)}.
+                    </p>;
+                  })}
+                {!calculated && <p>The imported worksheet has no per-task payout breakdown.</p>}
+                {payoutsAvailable && <strong>{calculated ? "Proposal total" : "Saved payout"} · {tokens.map((token) =>
+                  `${formatReward(entry.amounts[token], token)} ${token.toUpperCase()}`
+                ).join(" · ")}</strong>}
+              </div>
+            </td></tr>}
+          </Fragment>;
         })}</tbody>
       </table>
     </div> : <p>{metric === "level3" ? "No Level 3 tasks yet. Choose another ranking to see other contributions." : metric === "tasks" ? "Assign a contribution level to see members here." : `No ${metric.toUpperCase()} rewards in this proposal yet.`}</p>}
