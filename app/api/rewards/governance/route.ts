@@ -17,7 +17,7 @@ import {
   AuthError,
 } from "@/lib/server/auth";
 import { boundedBytes } from "@/lib/server/reward-workbook";
-import { requireSavedProposalSnapshot, requireCurrentSnapshotDocument } from "@/lib/server/proposal-snapshots";
+import { requireSavedProposalSnapshot, requireCurrentSnapshotDocument, requireSavedPublicationForCreation } from "@/lib/server/proposal-snapshots";
 import { parseCycle } from "@/lib/rewards";
 import { canonical, sha256 } from "@/lib/reward-versions";
 import {
@@ -127,7 +127,11 @@ export async function POST(request: NextRequest) {
         });
       if (body.index === 0) {
         stage = "Checking recent Grape proposals";
-        await guardNewProposal(connection, body.plan);
+        const newProposal = await guardNewProposal(connection, body.plan);
+        if (newProposal) {
+          stage = "Verifying saved worksheet before signing";
+          await requireSavedPublicationForCreation(parseCycle(body.cycle), body.plan, origin);
+        }
         stage = "Building transaction";
       }
       if (body.action === "buildBatch") {
@@ -190,6 +194,8 @@ export async function POST(request: NextRequest) {
         if (ticket.index !== 0 || !ticket.planHash || !body.plan || ticket.planHash !== await sha256(canonical(body.plan)) || body.plan.proposer !== member.wallet) throw new AuthError("Prepare this proposal again so its duplicate check is bound to the creation transaction.", 409);
         stage = "Checking recent Grape proposals";
         await guardNewProposal(connection, body.plan, true);
+        stage = "Verifying saved worksheet before creation";
+        await requireSavedPublicationForCreation(parseCycle(body.cycle), body.plan, origin);
         stage = "Submitting transaction";
       }
       const signature = await submitSignedDraft(connection, bytes);

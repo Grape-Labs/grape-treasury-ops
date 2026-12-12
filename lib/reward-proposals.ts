@@ -213,7 +213,6 @@ export function generatedStreamProposal(
   c: RewardCycle,
   key: RewardTemplate,
 ): string {
-  const guide = selectedProposalGuide(c, key);
   const t = REWARD_TEMPLATES[key],
     result = calculateRewards(c),
     issues = streamCalculationIssues(c, key);
@@ -309,12 +308,6 @@ export function generatedStreamProposal(
           `- Personal Gist guide: [${clean(c.proposalGistGuides[key]!.title)}](${c.proposalGistGuides[key]!.url}). Reference only; current rewards use this cycle’s reviewed allocations.`,
         ]
       : []),
-    `- Selected proposal guide: [${clean(guide.title)}](${guide.url}). Status recorded: ${clean(guide.state)}; loaded/reviewed: ${clean(guide.loadedAt)}. Historical recipients and amounts are not imported.`,
-    ...(guide.url !== t.precedent
-      ? [
-          `- Base reward-program format: [${t.precedentLabel}](${t.precedent}). The selected guide does not override this draft’s calculation rules.`,
-        ]
-      : []),
     ...t.references
       .filter(([, url]) => url.startsWith("https://www.governance.so/"))
       .map(([label, url]) => `- [${label}](${url})`),
@@ -352,7 +345,7 @@ export function publicProposalText(text: string): string {
       continue;
     }
     if (/^\s*#{1,2}\s+/.test(line)) privateSection = false;
-    if (privateSection || /^\s*-\s*Selected guide source text:/i.test(line))
+    if (privateSection || /^\s*-\s*(Selected guide source text|Selected proposal guide|Base reward-program format):/i.test(line))
       continue;
     output.push(line);
   }

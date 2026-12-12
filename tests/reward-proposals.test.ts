@@ -93,7 +93,8 @@ test("four historical templates use separate scope, period, references and curre
       "Execution reconciliation",
     ])
       assert.ok(text.includes(section), `${key}: ${section}`);
-    assert.ok(text.includes(REWARD_TEMPLATES[key].precedent));
+    assert.ok(!text.includes("Selected proposal guide:"));
+    assert.ok(!text.includes(REWARD_TEMPLATES[key].precedent));
     assert.ok(!text.includes("4,458,837.11")); // prior payout amounts are not template inputs
   }
   assert.match(
@@ -179,7 +180,8 @@ test("public proposals omit private assessments while retaining governance refer
     const text = streamProposal(c, key);
     assert.ok(!text.includes("docs.google.com/spreadsheets"));
     assert.ok(!text.includes("LEVEL 2 (66%)"));
-    assert.ok(text.includes(REWARD_TEMPLATES[key].precedent));
+    assert.ok(!text.includes("Selected proposal guide:"));
+    assert.ok(!text.includes(REWARD_TEMPLATES[key].precedent));
   }
   const text = streamProposal(c, "grip");
   assert.ok(!text.includes("Contribution assessments"));
@@ -357,4 +359,15 @@ test("legacy edited assessments and call attendance are removed from every progr
     assert.equal(c.proposalTextEdits[key]!.text, original);
   }
   assert.equal(c.members[0].name, "Private Discord Identity");
+});
+
+ test("legacy edited proposal publications drop static guide citations without changing the saved draft", () => {
+  const c = fixture();
+  const text = "# Reviewed proposal\n\n## References\n- Selected proposal guide: [Old proposal](https://example.com/old). Status recorded: Completed.\n- Base reward-program format: [Old format](https://example.com/base).\n- [My reference](https://example.com/current)\n\n## Execution reconciliation\nCheck amounts.";
+  c.proposalTextEdits = { grip: { text, basis: "preserved" } };
+  const published = streamProposal(c, "grip");
+  assert.ok(!published.includes("Selected proposal guide"));
+  assert.ok(!published.includes("Base reward-program format"));
+  assert.ok(published.includes("[My reference](https://example.com/current)"));
+  assert.equal(c.proposalTextEdits.grip?.text, text);
 });

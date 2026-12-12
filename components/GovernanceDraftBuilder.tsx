@@ -164,7 +164,7 @@ export default function GovernanceDraftBuilder({
     const response = await fetch("/api/rewards/governance", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ ...(body as Record<string, unknown>), cycle }),
     });
     const data = await response.json();
     if (data.recentProposals) history.accept(data.recentProposals);
@@ -214,7 +214,7 @@ export default function GovernanceDraftBuilder({
     }
   }
   async function create() {
-    if (!prepared || !consent || !prepared.plan.canCreate || !account || (!alreadyStarted && conflictNotReady)) return;
+    if (!prepared || !consent || !prepared.plan.canCreate || !account || (!alreadyStarted && (conflictNotReady || !worksheet || staleDocument || !ready || prepared.plan.proposalText !== proposalText))) return;
     const attempt = generation.current;
     setPending(true);
     setMessage("");
@@ -699,7 +699,7 @@ export default function GovernanceDraftBuilder({
                 pending ||
                 !consent ||
                 !prepared.plan.canCreate ||
-                (!alreadyStarted && conflictNotReady) ||
+                (!alreadyStarted && (conflictNotReady || !worksheet || staleDocument || !ready || prepared.plan.proposalText !== proposalText)) ||
                 progress === prepared.plan.batches.length
               }
               onClick={() => void create()}

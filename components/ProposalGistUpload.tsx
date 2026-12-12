@@ -191,7 +191,7 @@ export default function ProposalGistUpload({
       setPending(false);
     }
   }
-  async function upload() {
+  async function upload(saveNew = false) {
     if (!disclosureAccepted) return;
     if (!savedWorksheet) { setMessage("Save the worksheet to Arweave first, then save the Gist so it includes the current snapshot link."); return; }
     setPending(true);
@@ -204,7 +204,7 @@ export default function ProposalGistUpload({
       const response = await fetch("/api/rewards/gist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cycle: next, program, public: isPublic }),
+        body: JSON.stringify({ cycle: next, program, public: isPublic, ...(!saveNew && document ? { updateUrl: document.url } : {}) }),
       });
       const data = await response.json();
       if (!response.ok) {
@@ -218,7 +218,7 @@ export default function ProposalGistUpload({
       }
       onPublished({ url: data.url, text: data.text });
       setMessage(
-        "Snapshot and Gist saved. The Gist includes the worksheet link, and its URL is set as the proposal description.",
+        !saveNew && document ? "Current Gist updated with the verified worksheet link. The proposal keeps the same description URL." : "New Gist saved with the verified worksheet link and applied to this proposal.",
       );
     } catch (error) {
       setMessage(
@@ -284,13 +284,15 @@ export default function ProposalGistUpload({
         <>
           {mode === "save" && (
             <>
-              <label>Visibility<select value={isPublic ? "public" : "unlisted"} disabled={pending} onChange={(event) => setPublic(event.target.value === "public")}><option value="unlisted">Unlisted</option><option value="public">Public</option></select></label>
+              {document && <p>Update replaces the proposal text in the current Gist and keeps its URL and visibility. Other files stay unchanged.</p>}
+              <label>New Gist visibility<select value={isPublic ? "public" : "unlisted"} disabled={pending} onChange={(event) => setPublic(event.target.value === "public")}><option value="unlisted">Unlisted</option><option value="public">Public</option></select></label>
               <label className="rewards-check"><input type="checkbox" checked={disclosureAccepted} onChange={(event) => setDisclosureAccepted(event.target.checked)} />Publish this proposal and a permanent worksheet with public wallets, amounts, scores and budgets. The worksheet excludes member names, Discord IDs and private notes. Any text I added to the proposal is published as written.</label>
               {!savedWorksheet && <p role="status">Save the Arweave worksheet above first. Then save the Gist with its verified snapshot link.</p>}
               {worksheetEstimate && <p>{worksheetEstimate}</p>}
-              <button className="button primary" disabled={pending || worksheetPending || !ready || !savedWorksheet || !disclosureAccepted || document?.text === text} onClick={() => void upload()}><Upload size={16} />{pending || worksheetPending ? "Saving…" : document?.text === text ? "Saved" : document ? "Save updated Gist" : "Save Gist"}</button>
+              <button className="button primary" disabled={pending || worksheetPending || !ready || !savedWorksheet || !disclosureAccepted} onClick={() => void upload()}><Upload size={16} />{pending || worksheetPending ? "Saving…" : document ? "Update current Gist" : "Save Gist"}</button>
+              {document && <button className="button" disabled={pending || worksheetPending || !ready || !savedWorksheet || !disclosureAccepted} onClick={() => void upload(true)}>Save new Gist instead</button>}
               {!ready && <p role="status">{reviewIssues.join(" ")} {onReview && <button className="text-button" onClick={onReview}>Review rewards</button>}</p>}
-              {document?.text !== undefined && document.text !== text && <p role="status">Proposal changed. Save a new Gist to publish the current text.</p>}
+              {document?.text !== undefined && document.text !== text && <p role="status">Proposal changed. Update the current Gist to publish the latest text and snapshot link.</p>}
             </>
           )}
           <div className="gist-connection"><small><Github size={14} /> {account.login}</small><button className="text-button" disabled={pending} onClick={() => void disconnect()}>Disconnect</button></div>

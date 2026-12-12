@@ -158,7 +158,10 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
     }
   }
   function newCycle() {
-    if (!openDraft(freshCycle(), "template")) return;
+    const blank = freshCycle();
+    const hasData = draftFingerprint(cycle) !== draftFingerprint(blank) || !!loaded;
+    if (hasData && !window.confirm("Start a new worksheet? This clears the current data from your active worksheet and starts blank. Your previous worksheet will remain saved under Working draft. Choose Cancel to keep working here.")) return;
+    if (!openDraft(blank, "template")) return;
     clearIncomingCheckpoint(incoming);
     resumeLink.current = "";
     setIncoming("");

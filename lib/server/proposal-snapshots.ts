@@ -7,6 +7,15 @@ import type { RewardCycle } from "../rewards";
 import type { RewardTemplate } from "../reward-proposals";
 import { AuthError } from "./auth";
 import { readGuideSource } from "./proposal-guides";
+import { streamProposal, streamProposalIssues } from "../reward-proposals";
+import type { GovernanceDraftPlan } from "../governance-draft";
+
+export async function requireSavedPublicationForCreation(cycle: RewardCycle, plan: GovernanceDraftPlan, origin: string) {
+  const program = cycle.proposalProgram ?? "grip";
+  if (program !== plan.program || streamProposalIssues(cycle, program).length || streamProposal(cycle, program) !== plan.proposalText) throw new AuthError("The worksheet changed after preparation. Save the current snapshot, update the Gist and prepare instructions again before creating the proposal.", 409);
+  await requireSavedProposalSnapshot(cycle, program, origin);
+  await requireCurrentSnapshotDocument(cycle, program, plan.descriptionUrl);
+}
 
 export async function requireCurrentSnapshotDocument(cycle: RewardCycle, program: RewardTemplate, descriptionUrl: string) {
   const ref = currentProposalSnapshot(cycle, program);

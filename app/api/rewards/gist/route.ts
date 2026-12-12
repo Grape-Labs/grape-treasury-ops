@@ -7,7 +7,7 @@ import {
   AuthError,
   requestOrigin,
 } from "@/lib/server/auth";
-import { githubSession, createProposalGist } from "@/lib/server/github";
+import { githubSession, createProposalGist, updateProposalGist } from "@/lib/server/github";
 import { boundedBytes } from "@/lib/server/reward-workbook";
 import { parseCycle } from "@/lib/rewards";
 import { GUIDE_PROGRAMS } from "@/lib/proposal-guides";
@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
     assertOrigin(request);
     const member = await requireMembership(request);
     const session = githubSession(request, member.wallet);
-    let cycle, program: RewardTemplate, isPublic: boolean;
+    let cycle, program: RewardTemplate, isPublic: boolean, updateUrl: string | undefined;
     try {
       const body = JSON.parse(
         (await boundedBytes(request.body, 2 * 1024 * 1024)).toString("utf8"),
@@ -39,6 +39,9 @@ export async function POST(request: NextRequest) {
       cycle = parseCycle(body.cycle);
       program = body.program;
       isPublic = body.public;
+      if (body.updateUrl !== undefined && typeof body.updateUrl !== "string") throw Error();
+      updateUrl = body.updateUrl;
+      if (updateUrl !== undefined && updateUrl !== cycle.proposalDocuments?.[program]?.url) throw Error();
     } catch {
       throw new AuthError("Invalid proposal upload.", 400);
     }
@@ -63,7 +66,7 @@ export async function POST(request: NextRequest) {
       text = streamProposal(cycle, program);
     if (Buffer.byteLength(text) > 1000000)
       throw new AuthError("Proposal text exceeds the Gist upload limit.", 400);
-    const url = await createProposalGist(
+    const url = updateUrl ? await updateProposalGist(session.token, session.login, updateUrl, title, text, `${program}-proposal.md`) : await createProposalGist(
       session.token,
       title,
       text,

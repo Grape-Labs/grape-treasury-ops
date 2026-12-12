@@ -6,7 +6,8 @@ import { canonical, workingCycle } from "../lib/reward-versions";
 import { proposalAllocation, streamProposal, proposalEditBasis, proposalTextIsStale } from "../lib/reward-proposals";
 import { createProposalSnapshot, verifyProposalSnapshot, proposalSnapshotBasis, currentProposalSnapshot, type ProposalSnapshotRef } from "../lib/proposal-snapshot";
 import { quoteProposalSnapshot, uploadProposalSnapshot } from "../lib/proposal-snapshot-upload";
-import { fetchProposalSnapshot, requireSavedProposalSnapshot, requireCurrentSnapshotDocument } from "../lib/server/proposal-snapshots";
+import { fetchProposalSnapshot, requireSavedProposalSnapshot, requireCurrentSnapshotDocument, requireSavedPublicationForCreation } from "../lib/server/proposal-snapshots";
+import type { GovernanceDraftPlan } from "../lib/governance-draft";
 import { startRewardMonth } from "../lib/reward-period";
 import { inputFingerprint } from "../lib/reward-source";
 import { archiveCostLabel } from "../lib/reward-archive-upload";
@@ -175,6 +176,28 @@ test("preparation reads the published Gist and requires the current snapshot in 
     await assert.rejects(requireCurrentSnapshotDocument(cycle, "grip", url), /Save or update/);
     published = streamProposal(cycle, "grip").replace(ref.hash, "0".repeat(64));
     await assert.rejects(requireCurrentSnapshotDocument(cycle, "grip", url), /Save or update/);
+  } finally { global.fetch = original; }
+});
+test("creation rejects edits after preparation and rechecks the published snapshot reference", async () => {
+  const { cycle, ref, snapshot } = await fixture();
+  cycle.proposalSnapshots = { grip: ref };
+  const plan = { program: "grip", proposalText: streamProposal(cycle, "grip"), descriptionUrl: `https://gist.github.com/member/${"a".repeat(32)}` } as GovernanceDraftPlan;
+  const original = global.fetch;
+  let published = plan.proposalText, reads = 0;
+  try {
+    global.fetch = (async (input) => {
+      reads++;
+      return String(input).includes("api.github.com")
+        ? Response.json({ files: { "proposal.md": { filename: "proposal.md", content: published } } })
+        : Response.json(snapshot);
+    }) as typeof fetch;
+    await requireSavedPublicationForCreation(cycle, plan, "https://treasury.example");
+    const priorReads = reads;
+    const changed = { ...cycle, performance: { ...cycle.performance, grape: cycle.performance.grape + 1 } };
+    await assert.rejects(requireSavedPublicationForCreation(changed, plan, "https://treasury.example"), /changed after preparation/);
+    assert.equal(reads, priorReads);
+    published = "# Gist changed after preparation";
+    await assert.rejects(requireSavedPublicationForCreation(cycle, plan, "https://treasury.example"), /Save or update/);
   } finally { global.fetch = original; }
 });
 test("public worksheet upload checks allowance and approved price and uploads only the signed public projection", async () => {

@@ -99,7 +99,7 @@ export function githubCookie(
     maxAge,
   });
 }
-export async function githubApi(path: string, token: string, body?: unknown) {
+export async function githubApi(path: string, token: string, body?: unknown, method?: "PATCH") {
   if (
     !/^\/(?:user|gists(?:\/[a-f0-9]{5,40}|\?per_page=30&page=\d{1,4})?)$/.test(
       path,
@@ -107,7 +107,7 @@ export async function githubApi(path: string, token: string, body?: unknown) {
   )
     throw new AuthError("Unsupported GitHub request.", 400);
   const response = await fetch(`https://api.github.com${path}`, {
-    method: body ? "POST" : "GET",
+    method: method ?? (body ? "POST" : "GET"),
     redirect: "error",
     cache: "no-store",
     signal: AbortSignal.timeout(15000),
@@ -129,6 +129,23 @@ export async function githubApi(path: string, token: string, body?: unknown) {
   return JSON.parse(
     (await boundedBytes(response.body, 2 * 1024 * 1024)).toString("utf8"),
   );
+}
+export async function updateProposalGist(token: string, login: string, url: string, title: string, text: string, filename: string) {
+  let id: string;
+  try {
+    const parsed = new URL(url);
+    const match = /^\/([A-Za-z0-9-]+)\/([a-f0-9]{5,40})\/?$/.exec(parsed.pathname);
+    if (parsed.protocol !== "https:" || parsed.hostname !== "gist.github.com" || parsed.port || parsed.username || parsed.password || parsed.search || parsed.hash || !match) throw Error();
+    id = match[2];
+  } catch { throw new AuthError("Choose a valid current Gist URL to update.", 400); }
+  const gist = await githubApi(`/gists/${id}`, token);
+  if (gist.owner?.login?.toLowerCase() !== login.toLowerCase()) throw new AuthError("This Gist belongs to another account. Connect its owner or save a new Gist.", 403);
+  if (gist.truncated) throw new AuthError("GitHub returned an incomplete file list. Save a new Gist instead.", 400);
+  const files = Object.keys(gist.files ?? {}).filter((name) => /\.(md|markdown|txt)$/i.test(name));
+  const target = files.includes(filename) ? filename : files.length === 1 ? files[0] : undefined;
+  if (!target) throw new AuthError("This Gist has multiple documents or no proposal text file. Save a new Gist to avoid changing the wrong file.", 400);
+  await githubApi(`/gists/${id}`, token, { description: title.slice(0, 256), files: { [target]: { content: text } } }, "PATCH");
+  return `https://gist.github.com/${gist.owner.login}/${id}`;
 }
 export async function createProposalGist(
   token: string,

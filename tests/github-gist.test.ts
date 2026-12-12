@@ -5,9 +5,35 @@ import {
   sealGithub,
   openGithub,
   createProposalGist,
+  updateProposalGist,
   githubCookie,
   GITHUB_SESSION,
 } from "../lib/server/github";
+
+test("Gist updates keep the URL and replace only the owned proposal file", async () => {
+  const original = global.fetch;
+  const calls: string[] = [];
+  let owner = "alice";
+  let files: Record<string, object> = { "grip-proposal.md": {}, "notes.txt": {} };
+  global.fetch = (async (_input, init) => {
+    calls.push(init?.method ?? "GET");
+    if (init?.method === "PATCH") {
+      assert.deepEqual(JSON.parse(String(init.body)), { description: "Updated title", files: { "grip-proposal.md": { content: "Current snapshot reference" } } });
+      return Response.json({ html_url: "https://gist.github.com/alice/abcdef123" });
+    }
+    return Response.json({ owner: { login: owner }, files });
+  }) as typeof fetch;
+  try {
+    const url = "https://gist.github.com/alice/abcdef123";
+    assert.equal(await updateProposalGist("token", "alice", url, "Updated title", "Current snapshot reference", "grip-proposal.md"), url);
+    assert.deepEqual(calls, ["GET", "PATCH"]);
+    calls.length = 0; owner = "bob";
+    await assert.rejects(updateProposalGist("token", "alice", url, "title", "text", "grip-proposal.md"), /another account/);
+    assert.deepEqual(calls, ["GET"]);
+    owner = "alice"; files = { "one.md": {}, "two.md": {} };
+    await assert.rejects(updateProposalGist("token", "alice", url, "title", "text", "grip-proposal.md"), /multiple documents/);
+  } finally { global.fetch = original; }
+});
 import { POST as connect, DELETE as disconnect } from "../app/api/github/route";
 import { GET as callback } from "../app/api/github/callback/route";
 import { POST as upload } from "../app/api/rewards/gist/route";
