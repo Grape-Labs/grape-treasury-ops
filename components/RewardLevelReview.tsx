@@ -13,8 +13,10 @@ import {
   scoringRowHasAward,
 } from "@/lib/reward-scoring";
 import {
+  importedSnapshotActive,
   rewardFormulaProfile,
 } from "@/lib/reward-source";
+import { tokenAmount } from "@/lib/reward-proposals";
 import { download } from "@/lib/treasury";
 const format = (n: number) =>
   n.toLocaleString(undefined, { maximumFractionDigits: 9 });
@@ -87,7 +89,13 @@ export default function RewardLevelReview({
   const [worksheetOpen, setWorksheetOpen] = useState(false);
   const trackTasks = new Map(categories.map((task) => [task.id, task]));
   const trackRows = cycle.contributions.filter((row) => trackTasks.has(row.category));
-  const memberNames = new Map(cycle.members.map((member) => [member.id, member.name]));
+  const membersById = new Map(result.members.map((member) => [member.id, member]));
+  const showMemberTotals = editing || importedSnapshotActive(cycle);
+  function rewardAmounts(amounts: Amounts) {
+    return tokens.map((token) =>
+      `${format(Number(tokenAmount(amounts[token], token)))} ${token.toUpperCase()}`,
+    ).join(" · ");
+  }
   const recipients = new Set(result.members.filter((member) =>
     tokens.some((token) => Number(member[track][token].toFixed(token === "sol" ? 9 : 6)) > 0),
   ).map((member) => member.id));
@@ -172,13 +180,20 @@ export default function RewardLevelReview({
         </div>
         <div className="call-task-list">
           {callRows.map((row) => {
-            const memberName = memberNames.get(row.member) ?? "Unknown member";
+            const member = membersById.get(row.member);
+            const memberName = member?.name ?? "Unknown member";
+            const taskAmount = awardById.get(row.id);
             const guidance = task.levelGuidance?.[row.level as 0 | 33 | 66 | 100];
             return <div key={row.id} className="call-task">
               <div><strong>{memberName}</strong>
                 {row.evidence && <p>{row.evidence}</p>}
                 {guidance && <small>{guidance}</small>}
                 {row.reviewed && <small>Reviewed</small>}
+              </div>
+              <div className="call-reward-amounts">
+                {editing && taskAmount && <small>Task share before caps · <b>{rewardAmounts(taskAmount)}</b></small>}
+                {member && showMemberTotals && <small>Member’s proposal total · <b>{rewardAmounts(member[track])}</b></small>}
+                {!showMemberTotals && <small>Reimport the worksheet to see saved payouts.</small>}
               </div>
               <div className="call-levels" role="group" aria-label={`${memberName} contribution level for ${task.name}`}>
                 {REWARD_LEVELS.map((level, index) => <button key={level.value} type="button"
