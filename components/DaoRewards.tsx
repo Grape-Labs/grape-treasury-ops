@@ -4,6 +4,7 @@ import {
   proposalAllocation,
   proposalPeriod,
   streamProposalIssues,
+  type RewardTemplate,
 } from "@/lib/reward-proposals";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -172,7 +173,8 @@ export default function DaoRewards({
       setMessage("Download a backup; browser storage is unavailable.");
     }
   }
-  const rewardProgram = REWARD_TEMPLATES[cycle.proposalProgram ?? "grip"];
+  const proposalProgram = cycle.proposalProgram ?? "grip";
+  const rewardProgram = REWARD_TEMPLATES[proposalProgram];
   const proposalReview = proposalAllocation(
     cycle,
     cycle.proposalProgram ?? "grip",
@@ -330,14 +332,32 @@ export default function DaoRewards({
         <button className="text-button" onClick={() => setSetupSource("blank")}>Or set up manually</button>
         {setupSource === "json" && <p>Select your JSON file. <button className="text-button" onClick={() => file.current?.click()}>Choose file</button></p>}
       </section>}
-      {hasCurrentDraft && <header className="reward-active-period" aria-label="Active reward period">
-        <div><span className="eyebrow">Working on · {rewardProgram.label}</span>
-          <h2>{proposalPeriod(cycle, cycle.proposalProgram ?? "grip") || "Choose a reward period"}</h2>
-          <p>Performance: {cycle.proposalPeriods?.performance || cycle.period || "Not set"} · Merit: {cycle.proposalPeriods?.merit || cycle.period || "Not set"}</p>
-          <small>Edits save to this working draft{cycle.versionLineage ? ` · Continuing revision ${cycle.versionLineage.revision}` : ""}</small>
-        </div>
-        <button className="button" onClick={() => { setPeriodEditRequest((request) => request + 1); }}>Change period</button>
-      </header>}
+      {(hasCurrentDraft || step !== "template" || setupSource === "blank" || setupSource === "proposal") && (
+        <header className="reward-active-period" aria-label="Proposal reward type and period">
+          <label className="reward-program-picker">
+            <strong>Proposal reward type</strong>
+            <select
+              value={proposalProgram}
+              onChange={(event) => patch({ proposalProgram: event.target.value as RewardTemplate })}
+            >
+              {(Object.keys(REWARD_TEMPLATES) as RewardTemplate[]).map((program) => {
+                const { label, tokens } = REWARD_TEMPLATES[program];
+                return (
+                  <option key={program} value={program}>
+                    {label} · {tokens.map((token) => token.toUpperCase()).join(" + ")}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
+          <div>
+            <h2>{proposalPeriod(cycle, proposalProgram) || "Choose a reward period"}</h2>
+            <p>Performance: {cycle.proposalPeriods?.performance || cycle.period || "Not set"} · Merit: {cycle.proposalPeriods?.merit || cycle.period || "Not set"}</p>
+            <small>Edits save to this working draft{cycle.versionLineage ? ` · Continuing revision ${cycle.versionLineage.revision}` : ""}</small>
+          </div>
+          <button className="button" onClick={() => { setPeriodEditRequest((request) => request + 1); }}>Change period</button>
+        </header>
+      )}
       {(hasCurrentDraft || step !== "template" || setupSource === "blank" || setupSource === "proposal") && <div className="rewards-toolbar">
         <div className="filter-tabs">
           {[
@@ -390,7 +410,7 @@ export default function DaoRewards({
             if (!workspace.current?.openImported(next)) return;
             setManagerBackup(null);
             setMessage(
-              "Performance and Merit worksheets imported together. Switch worksheets in Set levels; review scores, wallets, budgets and source totals before proposing.",
+              "Performance and Merit worksheets imported together. Choose the proposal reward type above, then review scores, wallets and budgets.",
             );
           }}
         />
@@ -400,7 +420,6 @@ export default function DaoRewards({
           {(setupSource === "proposal" || setupSource === "blank") && <RewardTemplateSetup
             cycle={cycle}
             showGuide={setupSource === "proposal"}
-            onEditPeriod={() => { setPeriodEditRequest((request) => request + 1); }}
             onChange={patch}
           />}
           {setupSource === "excel" && sheetImporter}
@@ -640,6 +659,8 @@ export default function DaoRewards({
         <>
           {!cycle.members.length && sheetImporter}
           <RewardLevelReview
+            key={proposalProgram}
+            track={rewardProgram.track}
             cycle={cycle}
             onChange={update}
             onManageMembers={() => goToStep("call")}

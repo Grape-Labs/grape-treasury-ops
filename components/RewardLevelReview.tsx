@@ -5,6 +5,7 @@ import {
   calculateRewards,
   type Contribution,
   type RewardCycle,
+  type Track,
 } from "@/lib/rewards";
 import {
   editContribution,
@@ -20,18 +21,15 @@ const format = (n: number) =>
   n.toLocaleString(undefined, { maximumFractionDigits: 9 });
 export default function RewardLevelReview({
   cycle,
+  track,
   onChange,
   onManageMembers,
 }: {
   cycle: RewardCycle;
+  track: Track;
   onChange: (cycle: RewardCycle) => void;
   onManageMembers: () => void;
 }) {
-  const [track, setTrack] = useState<"performance" | "merit">(
-    cycle.proposalProgram?.toLowerCase().includes("merit")
-      ? "merit"
-      : "performance",
-  );
   const [showZeroAwards, setShowZeroAwards] = useState(false);
   const [memberFilter, setMemberFilter] = useState("");
   const [taskFilter, setTaskFilter] = useState("");
@@ -92,40 +90,12 @@ export default function RewardLevelReview({
     <section className="panel rewards-panel rewards-level-review">
       <div className="rewards-section-title">
         <div>
-          <h2>Review contribution levels</h2>
+          <h2>Review {track === "merit" ? "Merit" : "Performance"} contribution levels</h2>
           <p>Check the levels below, then mark the reward rows reviewed.</p>
         </div>
         <button className="button" onClick={onManageMembers}>
           Manage members
         </button>
-      </div>
-      <div className="filter-tabs">
-        {(["performance", "merit"] as const).map((t) => (
-          <button
-            key={t}
-            className={track === t ? "selected" : ""}
-            onClick={() => {
-              setTrack(t);
-              setTaskFilter("");
-              setNewTask("");
-              setGuidanceTask("");
-            }}
-          >
-            {t === "performance"
-              ? "Performance worksheet (GRIP + GUBA)"
-              : "Merit worksheet (GRAPE + GUBA Merit)"}
-            {" · "}
-            {
-              cycle.contributions.filter((row) =>
-                cycle.categories.some(
-                  (category) =>
-                    category.id === row.category && category.track === t,
-                ),
-              ).length
-            }{" "}
-            rows
-          </button>
-        ))}
       </div>
       <div className="rewards-section-title">
         <h3>Members · {cycle.members.length} loaded</h3>
