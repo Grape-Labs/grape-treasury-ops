@@ -38,6 +38,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
   const [consent, setConsent] = useState(false);
   const [result, setResult] = useState<SharedEntry | null>(null);
   const [publishedBasis, setPublishedBasis] = useState("");
+  const draftShares = useRef(new Map<string, { entry: SharedEntry; basis: string }>());
   const [linkInput, setLinkInput] = useState("");
   const [loadAttempt, setLoadAttempt] = useState(() => captureIncomingCheckpoint() ? 1 : 0);
   const resumeLink = useRef(captureIncomingCheckpoint());
@@ -133,7 +134,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
     // Persist the receiving device's draft before creating a separate copy.
     const link = resumeLink.current;
     resumeLink.current = "";
-    if (openDraft(loaded.cycle, loaded.version.manifest.resumeStep ?? "review")) {
+    if (openVerifiedCheckpoint()) {
       clearIncomingCheckpoint(link);
       setOpen(false);
       setMessage(`Shared worksheet verified and opened for ${loaded.cycle.proposalPeriods?.performance || loaded.cycle.period}. Your previous local draft is preserved in Working draft.`);
@@ -150,7 +151,8 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
       localStorage.setItem(storage, JSON.stringify(saved.drafts));
       sessionStorage.setItem(`${storage}:active`, saved.id);
       expected.current = draftFingerprint(next);
-      setDrafts(saved.drafts); setDraftId(saved.id); setLoaded(null); setPrepared(null); setConsent(false); setResult(null);
+      const share = draftShares.current.get(saved.id);
+      setDrafts(saved.drafts); setDraftId(saved.id); setLoaded(null); setPrepared(null); setConsent(false); setResult(share?.entry ?? null); setPublishedBasis(share?.basis ?? "");
       onOpen(next, position);
       setPeriodChosen(true);
       setEditingPeriod(false);
@@ -160,6 +162,25 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
       setMessage(error instanceof Error ? error.message : "Draft could not be opened safely.");
       return false;
     }
+  }
+  function openVerifiedCheckpoint() {
+    if (!loaded) return false;
+    const id = crypto.randomUUID();
+    const link = parseCheckpointLink(incoming);
+    if (link.id !== loaded.id || link.hash !== loaded.version.hash) return false;
+    if (!openDraft(loaded.cycle, loaded.version.manifest.resumeStep ?? "review", id)) return false;
+    const entry: SharedEntry = {
+      url: checkpointLink(window.location.origin + window.location.pathname, link),
+      period: loaded.cycle.proposalPeriods?.performance || loaded.cycle.period,
+      revision: loaded.version.manifest.revision,
+      hash: loaded.version.hash,
+      cycleId: loaded.version.manifest.cycleId,
+      createdAt: loaded.version.manifest.createdAt,
+    };
+    const basis = checkpointBasis(loaded.cycle);
+    draftShares.current.set(id, { entry, basis });
+    setResult(entry); setPublishedBasis(basis);
+    return true;
   }
   function newCycle() {
     const blank = freshCycle();
@@ -208,6 +229,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
       const entry: SharedEntry = { url, period: cycle.period || "Untitled period", revision: manifest.revision, cycleId: manifest.cycleId, hash: prepared.version.hash, createdAt: manifest.createdAt };
       setResult(entry);
       setPublishedBasis(prepared.basis);
+      draftShares.current.set(draftId, { entry, basis: prepared.basis });
       const links = [entry, ...recent.filter((item) => item.hash !== entry.hash)].slice(0, 20);
       setRecent(links);
       let persisted = true;
@@ -289,8 +311,8 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
         {fileAction === "share" && <>
 
         <p>Share an exact signed copy of the sheet, notes, edits and proposal links. Each checkpoint is immutable; collaborators continue in separate drafts and share a new revision.</p>
-        <button className="button primary" disabled={pending || !account || !draftId} onClick={() => void prepareShare()}>{pending ? "Working…" : "Create share link"}</button>
-        {prepared && <div>
+        {result && basis === publishedBasis ? <p>This worksheet has no changes. Copy its existing link below—no signing, upload or additional cost.</p> : <button className="button primary" disabled={pending || !account || !draftId} onClick={() => void prepareShare()}>{pending ? "Working…" : result ? "Share updated worksheet" : "Create share link"}</button>}
+        {prepared && !(result && basis === publishedBasis) && <div>
           <p>Revision {prepared.version.manifest.revision} · {cycle.period || "Untitled period"} · {(prepared.quote.bytes / 1024).toFixed(1)} KiB {prepared.envelope.schema === 2 ? "(compressed & encrypted)" : ""} · {prepared.quote.freeEligible || BigInt(prepared.quote.winc) === 0n ? "Estimated upload: free" : prepared.quote.freeEligible === undefined ? "Free upload allowance not verified" : "Paid upload — Turbo credits required"}</p>
           {!prepared.quote.freeEligible && <details><summary>Upload credit details</summary><p>Quoted price: {BigInt(prepared.quote.winc).toLocaleString()} winc. Available: {prepared.quote.balanceWinc === undefined ? "Could not check" : `${BigInt(prepared.quote.balanceWinc).toLocaleString()} winc`}. {prepared.quote.freeEligible === undefined ? "Free allowance could not be verified; the service determines eligibility." : "This item exceeds the current free size or remaining allowance."}</p></details>}
           {(prepared.quote.canUpload === false || paymentRequired) && <p role="alert">Upload payment is required. Add credits to <code>{account?.address}</code>, then recheck below. Local edits and the prepared checkpoint are preserved.</p>}
@@ -299,7 +321,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
           <button className="button primary" disabled={pending || !consent || prepared.basis !== basis || !!result || prepared.quote.canUpload === false || paymentRequired} onClick={() => void publish()}>Publish encrypted checkpoint</button>
           <button className="button" onClick={() => download("grape-checkpoint-recovery.json", JSON.stringify(prepared, null, 2))}>Download checkpoint recovery</button>
         </div>}
-        {result && <div className="reward-share-result"><p>{result.period} · revision {result.revision} · {new Date(result.createdAt).toLocaleString()}{basis !== publishedBasis ? " · The working sheet has newer changes—create another checkpoint to share them." : ""}</p><label>Share link<input readOnly value={result.url} onFocus={(event) => event.currentTarget.select()} /></label><button className="button primary" onClick={() => void navigator.clipboard.writeText(result.url).then(() => setMessage("Checkpoint link copied."), () => setMessage("Select the link and copy it manually."))}><Copy size={16} /> Copy link</button></div>}
+        {result && <div className="reward-share-result"><p>{result.period} · revision {result.revision} · {new Date(result.createdAt).toLocaleString()}{basis !== publishedBasis ? " · The working sheet has newer changes—create another checkpoint to share them." : ""}</p><label>Share link<input readOnly value={result.url} onFocus={(event) => event.currentTarget.select()} /></label><button className="button primary" onClick={() => void navigator.clipboard.writeText(result.url).then(() => setMessage("Checkpoint link copied."), () => setMessage("Select the link and copy it manually."))}><Copy size={16} /> {basis === publishedBasis ? "Copy existing share link" : "Copy earlier checkpoint link"}</button></div>}
         {result && <button className="button" disabled={pending} onClick={() => { setIncoming(result.url); setLoadAttempt((value) => value + 1); }}>Verify uploaded checkpoint</button>}
         </>}
         {fileAction === "load" && <>
@@ -330,7 +352,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
           {loaded.version.manifest.calculationVersion !== CALCULATION_VERSION && <p role="alert">This checkpoint uses another calculation release. It remains verifiable, but review recalculated figures before proposing.</p>}
           <p>{differences.length} changed fields compared with this working draft. Opening preserves the current draft and resets proposal confirmation for review.</p>
           <details><summary>Compare changes</summary><div className="reward-share-diff">{differences.map((change) => <div key={change.path}><strong>{change.path}</strong><pre>{change.before} → {change.after}</pre></div>)}</div></details>
-          <button className="button primary" disabled={pending} onClick={() => openDraft(loaded.cycle, loaded.version.manifest.resumeStep ?? "review")}>Open as new working draft · {loaded.cycle.proposalPeriods?.performance || loaded.cycle.period || "this period"}</button>
+          <button className="button primary" disabled={pending} onClick={openVerifiedCheckpoint}>Open as new working draft · {loaded.cycle.proposalPeriods?.performance || loaded.cycle.period || "this period"}</button>
         </div>}
         {recent.length > 0 && <details className="reward-secondary-tools"><summary>Recent shared checkpoints (this browser)</summary>{recent.map((entry) => <div className="reward-local-draft" key={entry.hash}><span>{entry.period} · r{entry.revision} · {new Date(entry.createdAt).toLocaleString()} · {entry.hash.slice(0, 10)}</span><button className="text-button" onClick={() => { setIncoming(entry.url); setLoadAttempt((value) => value + 1); }}>Verify checkpoint</button><button className="text-button" onClick={() => void navigator.clipboard.writeText(entry.url).then(() => setMessage("Link copied."), () => setMessage("Clipboard unavailable; open the checkpoint to continue."))}>Copy link</button></div>)}</details>}
         </>}
