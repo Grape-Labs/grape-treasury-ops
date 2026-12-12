@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { Download, Upload, History, ExternalLink, Copy } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Download, Upload, ExternalLink, Copy } from "lucide-react";
 import PrivateRewardArchive, {
   type EncryptedImport,
 } from "./PrivateRewardArchive";
@@ -47,10 +47,12 @@ export default function RewardVersions({
   cycle,
   onRestore,
   onLineage,
+  children,
 }: {
   cycle: RewardCycle;
-  onRestore: (cycle: RewardCycle) => void;
+  onRestore: (cycle: RewardCycle) => boolean;
   onLineage: (lineage: VersionLineage) => void;
+  children?: ReactNode;
 }) {
   const { account, signMessage } = useWallet();
   const [entries, setEntries] = useState<Entry[]>([]),
@@ -297,33 +299,25 @@ export default function RewardVersions({
     : null;
   const changes = savedCycle ? compareVersionCycles(savedCycle, cycle) : [];
   return (
-    <details className="panel rewards-panel rewards-version-panel">
-      <summary>
-        <History size={17} /> Versions & permanent archive
-      </summary>
-      <p>
-        Save a signed version of the reward inputs and proposal. Freeze after
-        review to include the exact token batch files. Published Arweave copies
-        remain independent of GitHub accounts.
-      </p>
-      <p className="rewards-ready">
-        For Discord identities and member-to-wallet mappings, use Encrypted
-        backup & recovery. Public package exports and Gists are readable copies.
-      </p>
+    <details className="reward-secondary-tools rewards-version-panel">
+      <summary>Version history & recovery</summary>
+      {message && <p role="status">{message}</p>}
+      <p>Open an older package, recover an encrypted file, or create a signed export.</p>
+      {children}
       <div className="rewards-actions">
         <button
           className="button"
           disabled={pending || !loaded || !account}
           onClick={() => void save("draft")}
         >
-          Save signed draft version
+          Sign draft export
         </button>
         <button
-          className="button primary"
+          className="button"
           disabled={pending || !loaded || !account || issues.length > 0}
           onClick={() => void save("frozen")}
         >
-          Freeze reviewed version
+          Sign reviewed export
         </button>
         <button
           className="button"
@@ -542,16 +536,11 @@ export default function RewardVersions({
                 try {
                   const next = await restoreRewardVersion(
                     entry.version,
-                    entry.receipt?.archiveId,
+                    entry.receipt?.archiveId ?? entry.encryptedArchiveId,
                   );
-                  download(
-                    "grape-before-version-restore.json",
-                    JSON.stringify(cycle, null, 2),
-                  );
-                  onRestore(next);
-                  setMessage(
-                    "Previous draft backed up. Version restored as an editable draft; review and confirm the policy again.",
-                  );
+                  if (onRestore(next)) {
+                    setMessage("Version opened as a separate working draft.");
+                  }
                 } catch (error) {
                   setMessage(
                     error instanceof Error
@@ -735,7 +724,6 @@ export default function RewardVersions({
           )}
         </>
       )}
-      {message && <p role="status">{message}</p>}
     </details>
   );
 }

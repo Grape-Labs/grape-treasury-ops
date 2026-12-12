@@ -6,7 +6,6 @@ import {
 } from "@/lib/grape-manager-import";
 import {
   currentRewardMonth,
-  rewardMonthLabel,
   startRewardMonth,
 } from "@/lib/reward-period";
 import type { RewardCycle } from "@/lib/rewards";
@@ -45,12 +44,8 @@ export default function ManagerBackupImport({
       className="panel rewards-panel"
       aria-label="Grape Manager backup preview"
     >
-      <h2>Import Performance & Merit worksheets</h2>
-      <p>
-        {periods.length} saved periods detected. Choose one to import as a draft
-        with both worksheets. Your file stays in this browser and is not
-        uploaded.
-      </p>
+      <h2>Import rewards backup</h2>
+      <p>Import Performance and Merit into a separate draft to review the scores.</p>
       <label>
         Saved period to load
         <select
@@ -68,54 +63,36 @@ export default function ManagerBackupImport({
           ))}
         </select>
       </label>
-      <div className="panel rewards-panel">
-        <h3>Import → review rewards → prepare Gist & proposal</h3>
+      {preview.error && <p role="alert">{preview.error}</p>}
+      <details open={preview.error.startsWith("Multiple positive scores") || undefined}>
+        <summary>Import options</summary>
         <label className="rewards-check">
           <input
-            type="radio"
-            name="manager-import-mode"
+            type="checkbox"
             checked={mode === "new"}
-            onChange={() => {
-              setMode("new");
+            onChange={(event) => {
+              setMode(event.target.checked ? "new" : "restore");
               setAccepted(false);
             }}
           />
-          Start {rewardMonthLabel(currentRewardMonth())} from these saved
-          worksheets
+          Use this backup for a different reward month
         </label>
         {mode === "new" && (
-          <label>
-            Reward month
-            <input
-              type="month"
-              value={month}
-              onChange={(event) => {
-                setMonth(event.target.value);
-                setAccepted(false);
-              }}
-            />
-          </label>
+          <>
+            <label>
+              Reward month
+              <input
+                type="month"
+                value={month}
+                onChange={(event) => {
+                  setMonth(event.target.value);
+                  setAccepted(false);
+                }}
+              />
+            </label>
+            <p>Members, tasks, budgets and levels carry forward. Review the new month and Merit quarter before proposing.</p>
+          </>
         )}
-        <label className="rewards-check">
-          <input
-            type="radio"
-            name="manager-import-mode"
-            checked={mode === "restore"}
-            onChange={() => {
-              setMode("restore");
-              setAccepted(false);
-            }}
-          />
-          Keep the saved reward period (recommended)
-        </label>
-        <p>
-          {mode === "new"
-            ? "Members, tasks, budgets and levels carry forward as starting values with live recalculation. Review them for the new month. Proposal edits, published document links and call records are not carried forward. Merit uses the selected month’s quarter; confirm that quarter and its duration before proposing."
-            : "The saved period stays unchanged. Imported scores still need review before a new proposal."}
-        </p>
-      </div>
-      <details>
-        <summary>Duplicate-row conversion</summary>
         <label className="rewards-check">
           <input
             type="checkbox"
@@ -125,12 +102,10 @@ export default function ManagerBackupImport({
               setAccepted(false);
             }}
           />
-          Use the highest level when multiple positive rows exist for the same
-          member/task. This changes row structure and may change rewards;
-          compare against the original app.
+          Use the highest level for duplicate member and task rows. This can change rewards.
         </label>
+        {onBackup && <button className="button" onClick={onBackup}>Download current draft</button>}
       </details>
-      {preview.error && <p role="alert">{preview.error}</p>}
       {preview.cycle && (
         <>
           <p>
@@ -140,84 +115,23 @@ export default function ManagerBackupImport({
               {preview.cycle.contributions.length} scoring rows
             </strong>
           </p>
-          <p>
-            Performance budgets:{" "}
-            {preview.cycle.performance.grape.toLocaleString("en-US")} GRAPE ·{" "}
-            {preview.cycle.performance.usdc.toLocaleString("en-US", {
-              maximumFractionDigits: 6,
-            })}{" "}
-            USDC ·{" "}
-            {preview.cycle.performance.sol.toLocaleString("en-US", {
-              maximumFractionDigits: 9,
-            })}{" "}
-            SOL. Merit duration: {preview.cycle.months} months.
-          </p>
-          <div className="rewards-totals">
-            {(["performance", "merit"] as const).map((track) => (
-              <div key={track}>
-                <strong>
-                  {track === "performance"
-                    ? "Performance worksheet"
-                    : "Merit worksheet"}
-                </strong>
-                <p>
-                  {
-                    preview.cycle!.categories.filter(
-                      (category) => category.track === track,
-                    ).length
-                  }{" "}
-                  tasks ·{" "}
-                  {
-                    preview.cycle!.contributions.filter((row) =>
-                      preview.cycle!.categories.some(
-                        (category) =>
-                          category.id === row.category &&
-                          category.track === track,
-                      ),
-                    ).length
-                  }{" "}
-                  scoring rows
-                </p>
-                <small>
-                  {track === "performance"
-                    ? "GRIP GRAPE · GUBA USDC · SOL"
-                    : "GRAPE Merit · GUBA Merit USDC"}
-                </small>
-              </div>
-            ))}
-          </div>
-          <p>
-            Both worksheets use the same member directory. After import, switch
-            between Performance and Merit in Set levels to edit their separate
-            scores. Merit budgets cover {preview.cycle.months} months:{" "}
-            {(preview.cycle.merit.grape * preview.cycle.months).toLocaleString(
-              "en-US",
-            )}{" "}
-            GRAPE and{" "}
-            {(preview.cycle.merit.usdc * preview.cycle.months).toLocaleString(
-              "en-US",
-            )}{" "}
-            USDC.
-          </p>
-          <ul>
-            {preview.warnings.map((warning) => (
-              <li key={warning}>{warning}</li>
-            ))}
-          </ul>
+          <details>
+            <summary>Import details and warnings</summary>
+            <ul>
+              {preview.warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+          </details>
           <label className="rewards-check">
             <input
               type="checkbox"
               checked={accepted}
               onChange={(event) => setAccepted(event.target.checked)}
             />
-            I understand the conversion warnings. Import unreviewed scores and
-            recalculate with this tool; do not certify source payouts.
+            I’ll review the recalculated rewards before proposing.
           </label>
-          <p className="muted">
-            Importing replaces your current draft. Download it first if you want to keep a copy.
-          </p>
           <div className="rewards-actions">
-            {onBackup && <button className="button" onClick={onBackup}>Download current draft</button>}
             <button
               className="button primary"
               disabled={
@@ -232,7 +146,7 @@ export default function ManagerBackupImport({
                 )
               }
             >
-              Import both worksheets & review rewards
+              Import and review
             </button>
             <button className="button" onClick={onCancel}>
               Cancel

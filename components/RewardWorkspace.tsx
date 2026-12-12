@@ -11,6 +11,7 @@ import { CHECKPOINT_STORAGE, WORKSPACE_STORAGE, fetchSharedCheckpoint, checkpoin
 import { rewardMonthValue, rewardMonthLabel, startRewardMonth } from "@/lib/reward-period";
 import { download } from "@/lib/treasury";
 import RewardPeriodHints from "./RewardPeriodHints";
+import RewardVersions from "./RewardVersions";
 import { shouldShowPeriodHints } from "@/lib/reward-period-hints";
 import { proposalAllocation, streamProposalTitle } from "@/lib/reward-proposals";
 
@@ -205,7 +206,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
   }
   useImperativeHandle(ref, () => ({ openImported: (next) => openDraft({ ...next, policyConfirmed: false }, "review"), showLoad: () => { setCheckpointOnly(true); setFileAction("load"); setOpen(true); } }));
   async function prepareShare() {
-    if (!account) return;
+    if (!account || (result && basis === publishedBasis)) return;
     setPending(true); setMessage(""); setResult(null); setConsent(false); setPaymentRequired(false);
     try {
       persist();
@@ -213,12 +214,12 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
       const encrypted = await encryptRewardVersion(version, { compress: true });
       const quote = await encryptedArchiveQuote(encrypted.envelope, account.address, signMessage);
       setPrepared({ version, ...encrypted, basis, quote });
-      setMessage("Checkpoint signed and encrypted locally. Review the upload quote before sharing.");
+      setMessage("Worksheet prepared. Review the cost, then approve saving one encrypted file to Arweave.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "Checkpoint could not be prepared."); }
     finally { setPending(false); }
   }
   async function publish() {
-    if (!prepared || !account || !consent || prepared.basis !== basis || prepared.quote.canUpload === false || paymentRequired) return;
+    if (!prepared || !account || !consent || (result && basis === publishedBasis) || prepared.basis !== basis || prepared.quote.canUpload === false || paymentRequired) return;
     setPending(true); setMessage("");
     try {
       // Keep a recoverable encrypted package/key before a possibly ambiguous upload.
@@ -235,7 +236,14 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
       let persisted = true;
       try { localStorage.setItem(sharedStorage, JSON.stringify(links)); localStorage.removeItem(`${storage}:pending-share:${draftId}`); } catch { persisted = false; }
       const unchanged = mounted.current && activeDraft.current === draftId && checkpointBasis(current.current.cycle) === prepared.basis;
-      if (unchanged) onCheckpoint({ ...current.current.cycle, forkedFrom: JSON.parse(prepared.version.files["cycle.json"]).forkedFrom, versionLineage: { cycleId: manifest.cycleId, revision: manifest.revision, hash: prepared.version.hash, arweaveId: id, periodKey: manifest.periodKey } });
+      if (unchanged) {
+        const savedCycle = { ...current.current.cycle, forkedFrom: JSON.parse(prepared.version.files["cycle.json"]).forkedFrom, versionLineage: { cycleId: manifest.cycleId, revision: manifest.revision, hash: prepared.version.hash, arweaveId: id, periodKey: manifest.periodKey } };
+        const savedBasis = checkpointBasis(savedCycle);
+        setPublishedBasis(savedBasis);
+        draftShares.current.set(draftId, { entry, basis: savedBasis });
+        onCheckpoint(savedCycle);
+        setPrepared(null);
+      }
       setConsent(false);
       setMessage(`Upload accepted. Copy the full link; gateway availability and permanent settlement can still be pending.${unchanged ? "" : " You edited the sheet while uploading; those newer edits are preserved and are not in this checkpoint."}${persisted ? "" : " Link could not be saved locally—copy it now."}`);
     } catch (error) { setConsent(false); setPaymentRequired((error as { status?: number; code?: string })?.status === 402 || (error as { code?: string })?.code === "ARCHIVE_PAYMENT_REQUIRED"); setMessage(archiveErrorMessage(error)); }
@@ -301,28 +309,26 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
       <details className="reward-secondary-tools"><summary>Manage saved drafts</summary>
         {drafts.filter((draft) => draft.id !== draftId).map((draft) => <div className="reward-local-draft" key={draft.id}><span>{draft.cycle.period || "Untitled period"} · {new Date(draft.updatedAt).toLocaleString()}</span><button className="text-button" onClick={() => { if (!window.confirm("Remove this local copy? Shared Arweave checkpoints are unaffected.")) return; try { const kept = readLocalDrafts(localStorage.getItem(storage)).filter((item) => item.id !== draft.id); localStorage.setItem(storage, JSON.stringify(kept)); setDrafts(kept); } catch { setMessage("Could not remove local draft."); } }}>Remove local copy</button></div>)}
       </details>
-      {open && <div id="reward-file-panel" className="reward-share-panel">
-        <div className="rewards-section-title"><h3>{fileAction === "load" ? "Load worksheet" : fileAction === "save" ? "Save working draft" : `Share ${cycle.proposalPeriods?.performance || cycle.period || "checkpoint"}`}</h3><button className="text-button" aria-label="Close file panel" onClick={() => setOpen(false)}><X size={18} /></button></div>
-        {fileAction === "save" && <div>
-          <p>Edits save automatically in this browser. Download a JSON backup for a separate file, or use Share to create an encrypted Arweave checkpoint.</p>
-          <button className="button primary" disabled={pending || !draftId} onClick={() => { try { const saved = persist(); if (!saved.conflict && !saved.periodChanged) setMessage("Working draft saved in this browser."); } catch { setMessage("Could not save locally. Download a backup to preserve your draft."); } }}><Save size={16} /> Save draft locally</button>
-          <button className="button" onClick={() => download("grape-current-draft.json", JSON.stringify(cycle, null, 2))}><Download size={16} /> Download JSON backup</button>
-        </div>}
-        {fileAction === "share" && <>
-
-        <p>Share an exact signed copy of the sheet, notes, edits and proposal links. Each checkpoint is immutable; collaborators continue in separate drafts and share a new revision.</p>
-        {result && basis === publishedBasis ? <p>This worksheet has no changes. Copy its existing link below—no signing, upload or additional cost.</p> : <button className="button primary" disabled={pending || !account || !draftId} onClick={() => void prepareShare()}>{pending ? "Working…" : result ? "Share updated worksheet" : "Create share link"}</button>}
+      <div id="reward-file-panel" className="reward-share-panel" hidden={!open}>
+        <div className="rewards-section-title"><h3>{fileAction === "load" ? "Load worksheet" : fileAction === "save" ? "Save to Arweave" : `Share ${cycle.proposalPeriods?.performance || cycle.period || "checkpoint"}`}</h3><button className="text-button" aria-label="Close file panel" onClick={() => setOpen(false)}><X size={18} /></button></div>
+        {fileAction === "save" && <>
+        <p>Save one encrypted worksheet file to Arweave. Your local draft continues to save automatically.</p>
+        {result && basis === publishedBasis ? <><p>Saved to Arweave. No changes to save.</p><button className="button primary" onClick={() => setFileAction("share")}>Share saved worksheet</button></> : !prepared && <button className="button primary" disabled={pending || !account || !draftId} onClick={() => void prepareShare()}>{pending ? "Preparing…" : "Check cost & save to Arweave"}</button>}
         {prepared && !(result && basis === publishedBasis) && <div>
           <p>Revision {prepared.version.manifest.revision} · {cycle.period || "Untitled period"} · {(prepared.quote.bytes / 1024).toFixed(1)} KiB {prepared.envelope.schema === 2 ? "(compressed & encrypted)" : ""} · {prepared.quote.freeEligible || BigInt(prepared.quote.winc) === 0n ? "Estimated upload: free" : prepared.quote.freeEligible === undefined ? "Free upload allowance not verified" : "Paid upload — Turbo credits required"}</p>
           {!prepared.quote.freeEligible && <details><summary>Upload credit details</summary><p>Quoted price: {BigInt(prepared.quote.winc).toLocaleString()} winc. Available: {prepared.quote.balanceWinc === undefined ? "Could not check" : `${BigInt(prepared.quote.balanceWinc).toLocaleString()} winc`}. {prepared.quote.freeEligible === undefined ? "Free allowance could not be verified; the service determines eligibility." : "This item exceeds the current free size or remaining allowance."}</p></details>}
           {(prepared.quote.canUpload === false || paymentRequired) && <p role="alert">Upload payment is required. Add credits to <code>{account?.address}</code>, then recheck below. Local edits and the prepared checkpoint are preserved.</p>}
           <div className="rewards-actions">{(!prepared.quote.freeEligible || paymentRequired) && <a className="button" href="https://console.ar.io/topup" target="_blank" rel="noopener noreferrer">Manage Turbo credits ↗</a>}<button className="button" disabled={pending} onClick={async () => { if (!account) return; setPending(true); try { const quote = await encryptedArchiveQuote(prepared.envelope, account.address, signMessage); setPrepared({ ...prepared, quote }); setPaymentRequired(false); setConsent(false); setMessage("Upload quote refreshed. Review it before publishing."); } catch { setMessage("Could not recheck upload price and allowance. Your checkpoint is unchanged."); } finally { setPending(false); } }}>Recheck price & allowance</button></div>
           <label className="rewards-check"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />Store this encrypted checkpoint permanently. Anyone with the full link can read it; the link cannot be revoked. Uploads may require Turbo credits. This is not a public proposal description.</label>
-          <button className="button primary" disabled={pending || !consent || prepared.basis !== basis || !!result || prepared.quote.canUpload === false || paymentRequired} onClick={() => void publish()}>Publish encrypted checkpoint</button>
+          <button className="button primary" disabled={pending || !consent || prepared.basis !== basis || !!result || prepared.quote.canUpload === false || paymentRequired} onClick={() => void publish()}>Approve cost & save to Arweave</button>
           <button className="button" onClick={() => download("grape-checkpoint-recovery.json", JSON.stringify(prepared, null, 2))}>Download checkpoint recovery</button>
         </div>}
-        {result && <div className="reward-share-result"><p>{result.period} · revision {result.revision} · {new Date(result.createdAt).toLocaleString()}{basis !== publishedBasis ? " · The working sheet has newer changes—create another checkpoint to share them." : ""}</p><label>Share link<input readOnly value={result.url} onFocus={(event) => event.currentTarget.select()} /></label><button className="button primary" onClick={() => void navigator.clipboard.writeText(result.url).then(() => setMessage("Checkpoint link copied."), () => setMessage("Select the link and copy it manually."))}><Copy size={16} /> {basis === publishedBasis ? "Copy existing share link" : "Copy earlier checkpoint link"}</button></div>}
-        {result && <button className="button" disabled={pending} onClick={() => { setIncoming(result.url); setLoadAttempt((value) => value + 1); }}>Verify uploaded checkpoint</button>}
+        <details className="reward-secondary-tools"><summary>Download backup</summary><button className="button" onClick={() => download("grape-current-draft.json", JSON.stringify(cycle, null, 2))}><Download size={16} /> Download JSON backup</button></details>
+        </>}
+        {fileAction === "share" && <>
+        {(!result || basis !== publishedBasis) && <><p>{result ? "You have unsaved changes. Save this worksheet to Arweave before sharing the updated version." : "Save this worksheet to Arweave first to get a share link."}</p><button className="button primary" disabled={pending} onClick={() => setFileAction("save")}>Save to Arweave</button></>}
+        {result && basis === publishedBasis && <div className="reward-share-result"><p>{result.period} · revision {result.revision} · {new Date(result.createdAt).toLocaleString()}{basis !== publishedBasis ? " · The working sheet has newer changes—create another checkpoint to share them." : ""}</p><label>Share link<input readOnly value={result.url} onFocus={(event) => event.currentTarget.select()} /></label><button className="button primary" onClick={() => void navigator.clipboard.writeText(result.url).then(() => setMessage("Checkpoint link copied."), () => setMessage("Select the link and copy it manually."))}><Copy size={16} /> {basis === publishedBasis ? "Copy existing share link" : "Copy earlier checkpoint link"}</button></div>}
+        {result && basis === publishedBasis && <button className="button" disabled={pending} onClick={() => { setIncoming(result.url); setLoadAttempt((value) => value + 1); }}>Verify saved worksheet</button>}
         </>}
         {fileAction === "load" && <>
         {!checkpointOnly && <><p>Restore a worksheet backup or Grape Manager export.</p>
@@ -356,8 +362,29 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
         </div>}
         {recent.length > 0 && <details className="reward-secondary-tools"><summary>Recent shared checkpoints (this browser)</summary>{recent.map((entry) => <div className="reward-local-draft" key={entry.hash}><span>{entry.period} · r{entry.revision} · {new Date(entry.createdAt).toLocaleString()} · {entry.hash.slice(0, 10)}</span><button className="text-button" onClick={() => { setIncoming(entry.url); setLoadAttempt((value) => value + 1); }}>Verify checkpoint</button><button className="text-button" onClick={() => void navigator.clipboard.writeText(entry.url).then(() => setMessage("Link copied."), () => setMessage("Clipboard unavailable; open the checkpoint to continue."))}>Copy link</button></div>)}</details>}
         </>}
-        <details className="reward-secondary-tools"><summary>Pending share recovery</summary><p>If an upload was interrupted, download the retained package and key before checking its upload status. Do not retry an uncertain upload blindly.</p><button className="button" onClick={() => { const saved = localStorage.getItem(`${storage}:pending-share:${draftId}`); if (saved) download("grape-pending-checkpoint.json", saved); else setMessage("No pending share recovery package in this browser."); }}>Download pending share recovery</button></details>
-      </div>}
+        <div hidden={fileAction === "share"}>
+          <RewardVersions
+            cycle={cycle}
+            onRestore={(next) => {
+              if (!mounted.current || activeDraft.current !== draftId) return false;
+              if (!openDraft(next, "review")) return false;
+              setOpen(false);
+              return true;
+            }}
+            onLineage={(versionLineage) => {
+              if (mounted.current && activeDraft.current === draftId && current.current.cycle === cycle) {
+                onCheckpoint({ ...cycle, versionLineage });
+              }
+            }}
+          >
+            <button className="button" onClick={() => {
+              const saved = localStorage.getItem(`${storage}:pending-share:${draftId}`);
+              if (saved) download("grape-pending-checkpoint.json", saved);
+              else setMessage("No pending save recovery package in this browser.");
+            }}>Download interrupted save</button>
+          </RewardVersions>
+        </div>
+      </div>
       {message && <p role="status">{message}</p>}
     </section>
   );

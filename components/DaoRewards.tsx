@@ -32,7 +32,6 @@ import {
   managerPeriods,
 } from "@/lib/grape-manager-import";
 import VineAttendance from "./VineAttendance";
-import RewardVersions from "./RewardVersions";
 import RewardWorkspace, { type RewardWorkspaceHandle } from "./RewardWorkspace";
 import RewardLevelReview from "./RewardLevelReview";
 import RewardTemplateSetup from "./RewardTemplateSetup";
@@ -1062,25 +1061,6 @@ export default function DaoRewards({
           {workflowButtons()}
         </footer>
       )}
-      <details className="panel rewards-panel reward-secondary-tools">
-        <summary>Versions, recovery & permanent archive</summary>
-      <RewardVersions
-        cycle={cycle}
-        onRestore={update}
-        onLineage={(versionLineage) => {
-          const next = { ...cycle, versionLineage };
-          setCycle(next);
-          try {
-            localStorage.setItem(STORAGE, JSON.stringify(next));
-          } catch {
-            setMessage(
-              "Version saved, but draft storage is full. Download your signed package.",
-            );
-          }
-        }}
-      />
-      </details>
-
     </section>
   );
 }

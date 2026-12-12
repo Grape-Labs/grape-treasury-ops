@@ -9,6 +9,7 @@ import {
   Circle,
   FileText,
   Wallet,
+  LoaderCircle,
 } from "lucide-react";
 import { useWallet } from "./WalletProvider";
 import { streamProposal, streamProposalTitle } from "@/lib/reward-proposals";
@@ -68,6 +69,7 @@ export default function GovernanceDraftBuilder({
     ticket: string;
   } | null>(null);
   const [pending, setPending] = useState(false),
+    [preparing, setPreparing] = useState(false),
     [consent, setConsent] = useState(false),
     [message, setMessage] = useState("");
   const [progress, setProgress] = useState(0),
@@ -176,8 +178,9 @@ export default function GovernanceDraftBuilder({
     return data;
   }
   async function prepare() {
-    if (staleDocument || !worksheet || conflictNotReady) return;
+    if (pending || staleDocument || !worksheet || conflictNotReady) return;
     const attempt = generation.current;
+    setPreparing(true);
     setPending(true);
     setMessage("");
     try {
@@ -203,14 +206,17 @@ export default function GovernanceDraftBuilder({
         "Instructions prepared for review. GRAPE grants governance power; USDC and SOL transfer from the governance treasury. No transaction has been sent.",
       );
     } catch (error) {
-      if (active.current)
+      if (active.current && attempt === generation.current)
         setMessage(
           error instanceof Error
             ? error.message
             : "Unable to prepare instructions.",
         );
     } finally {
-      if (active.current) setPending(false);
+      if (active.current) {
+        setPreparing(false);
+        setPending(false);
+      }
     }
   }
   async function create() {
@@ -579,12 +585,14 @@ export default function GovernanceDraftBuilder({
             title={prepareBlockers.join(" ")}
             onClick={() => void prepare()}
           >
-            Prepare draft & instructions
+            {preparing && <LoaderCircle size={18} className="draft-prepare-spinner spin" aria-hidden="true" />}
+            {preparing ? "Preparing draft & instructions…" : "Prepare draft & instructions"}
           </button>
         </div>
-        <p className="draft-prepare-footnote">
-          Preparation checks eligibility and builds instructions. Your wallet is
-          asked to sign only after you review the prepared draft.
+        <p role="status" className="draft-prepare-footnote">
+          {preparing
+            ? "Checking the worksheet and proposal, then building instructions."
+            : "Your wallet will ask you to sign after you review the prepared draft."}
         </p>
       </div>
       {prepared && (
