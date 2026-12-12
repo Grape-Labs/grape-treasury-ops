@@ -55,13 +55,13 @@ const WORKFLOW: {
     title: "Choose program & period",
     description:
       "Choose the rewards program and confirm its month or quarter. Import a backup here if you already have your worksheets.",
-    next: "Start member level review",
+    next: "Start task review",
   },
   {
     id: "review",
-    title: "Assign member levels",
+    title: "Review contributions by task",
     description:
-      "Work through each member’s tasks during the call. Check recipient wallets and the budget before moving on to the proposal.",
+      "Choose a task, verify who contributed, and agree on each member’s level during the call. Check recipient wallets and the budget before moving on to the proposal.",
     next: "Continue to proposal",
   },
   {

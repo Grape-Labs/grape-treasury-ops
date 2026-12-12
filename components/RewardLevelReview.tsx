@@ -34,8 +34,6 @@ export default function RewardLevelReview({
   const [showZeroAwards, setShowZeroAwards] = useState(false);
   const [memberFilter, setMemberFilter] = useState("");
   const [taskFilter, setTaskFilter] = useState("");
-  const [newMember, setNewMember] = useState("");
-  const [newTask, setNewTask] = useState("");
   const [guidanceTask, setGuidanceTask] = useState("");
   const [error, setError] = useState("");
   const [undo, setUndo] = useState<RewardCycle | null>(null);
@@ -85,45 +83,44 @@ export default function RewardLevelReview({
     }
   }
   const markable = visible.filter((r) => !r.reviewed);
-  const memberSelect = useRef<HTMLSelectElement>(null);
+  const taskSelect = useRef<HTMLSelectElement>(null);
   const [worksheetOpen, setWorksheetOpen] = useState(false);
-  const [activeMemberId, setActiveMemberId] = useState("");
   const trackTasks = new Map(categories.map((task) => [task.id, task]));
   const trackRows = cycle.contributions.filter((row) => trackTasks.has(row.category));
-  const membersWithTasks = new Set(trackRows.map((row) => row.member));
+  const memberNames = new Map(cycle.members.map((member) => [member.id, member.name]));
   const recipients = new Set(result.members.filter((member) =>
     tokens.some((token) => Number(member[track][token].toFixed(token === "sol" ? 9 : 6)) > 0),
   ).map((member) => member.id));
   const pendingRows = trackRows.filter((row) => !row.reviewed && recipients.has(row.member) &&
     tokens.some((token) => (awardById.get(row.id)?.[token] ?? 0) > 0));
-  const [firstMemberId] = useState(() => pendingRows[0]?.member ?? trackRows[0]?.member);
-  const activeMember = cycle.members.find((member) => member.id === activeMemberId)
-    ?? cycle.members.find((member) => member.id === firstMemberId)
-    ?? cycle.members.find((member) => membersWithTasks.has(member.id))
-    ?? cycle.members[0];
-  const callRows = trackRows.filter((row) => row.member === activeMember?.id);
-  const roster = cycle.members.filter((member) => membersWithTasks.has(member.id));
-  const memberIndex = roster.findIndex((member) => member.id === activeMember?.id);
-  const memberPending = pendingRows.filter((row) => row.member === activeMember?.id);
-  const selectedMember = newMember || memberFilter || activeMember?.id || "";
-  const nextMember = roster[memberIndex + 1] ?? roster.find((member) =>
-    member.id !== activeMember?.id && pendingRows.some((row) => row.member === member.id),
+  const pendingTasks = new Set(pendingRows.map((row) => row.category));
+  const [taskId, setTaskId] = useState(() =>
+    categories.find((task) => pendingTasks.has(task.id))?.id ?? categories[0]?.id,
   );
-  function navigateMember(id: string) {
-    setActiveMemberId(id);
-    memberSelect.current?.focus({ preventScroll: true });
-    memberSelect.current?.scrollIntoView({ block: "center" });
+  const task = trackTasks.get(taskId ?? "") ?? categories[0];
+  const taskIndex = categories.findIndex((category) => category.id === task?.id);
+  const callRows = trackRows.filter((row) => row.category === task?.id);
+  const assigned = new Set(callRows.map((row) => row.member));
+  const availableMembers = cycle.members.filter((member) => !assigned.has(member.id));
+  const taskPending = pendingRows.filter((row) => row.category === task?.id);
+  const nextTask = categories[taskIndex + 1] ?? categories.find((category) =>
+    category.id !== task?.id && pendingTasks.has(category.id),
+  );
+  function navigateTask(id: string) {
+    setTaskId(id);
+    taskSelect.current?.focus({ preventScroll: true });
+    taskSelect.current?.scrollIntoView({ block: "center" });
   }
-  function finishMember() {
-    if (memberPending.length) {
-      const rowIds = new Set(memberPending.map((row) => row.id));
+  function finishTask() {
+    if (taskPending.length) {
+      const rowIds = new Set(taskPending.map((row) => row.id));
       save({
         ...cycle,
         policyConfirmed: false,
         contributions: cycle.contributions.map((row) => rowIds.has(row.id) ? { ...row, reviewed: true } : row),
       });
     }
-    if (nextMember) navigateMember(nextMember.id);
+    if (nextTask) navigateTask(nextTask.id);
   }
   return (
     <section className="panel rewards-panel rewards-level-review">
@@ -164,26 +161,26 @@ export default function RewardLevelReview({
           shared rewards and member totals.
         </p>
       )}
-      {activeMember && <>
+      {task && <>
         <div className="call-member-bar">
-          <label>Member to review
-            <select ref={memberSelect} value={activeMember.id} onChange={(event) => setActiveMemberId(event.target.value)}>
-              {cycle.members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
+          <label>Task {taskIndex + 1} of {categories.length}
+            <select ref={taskSelect} value={task.id} onChange={(event) => setTaskId(event.target.value)}>
+              {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
             </select>
           </label>
-          <span>{pendingRows.length} {pendingRows.length === 1 ? "task" : "tasks"} left to review for this proposal</span>
+          <span>{pendingTasks.size} {pendingTasks.size === 1 ? "task" : "tasks"} left to review for this proposal</span>
         </div>
         <div className="call-task-list">
           {callRows.map((row) => {
-            const task = trackTasks.get(row.category)!;
+            const memberName = memberNames.get(row.member) ?? "Unknown member";
             const guidance = task.levelGuidance?.[row.level as 0 | 33 | 66 | 100];
             return <div key={row.id} className="call-task">
-              <div><strong>{task.name}</strong>
+              <div><strong>{memberName}</strong>
                 {row.evidence && <p>{row.evidence}</p>}
                 {guidance && <small>{guidance}</small>}
                 {row.reviewed && <small>Reviewed</small>}
               </div>
-              <div className="call-levels" role="group" aria-label={`Contribution level for ${task.name}`}>
+              <div className="call-levels" role="group" aria-label={`${memberName} contribution level for ${task.name}`}>
                 {REWARD_LEVELS.map((level, index) => <button key={level.value} type="button"
                   className="button" disabled={!editing} aria-pressed={row.level === level.value}
                   title={level.label} onClick={() => { if (row.level !== level.value) edit(row.id, { level: level.value }); }}>
@@ -192,14 +189,36 @@ export default function RewardLevelReview({
               </div>
             </div>;
           })}
-          {!callRows.length && <p>This member has no {track} tasks. Add one in the full worksheet below.</p>}
+          {!callRows.length && <p>No members assigned to this task.</p>}
         </div>
+        {editing && availableMembers.length > 0 && <details className="reward-secondary-tools" key={task.id}>
+          <summary>Add a member to this task</summary>
+          <form className="rewards-add" onSubmit={(event) => {
+            event.preventDefault();
+            const member = new FormData(event.currentTarget).get("member");
+            if (!availableMembers.some((entry) => entry.id === member) || typeof member !== "string") return;
+            save({
+              ...cycle,
+              contributions: [...cycle.contributions, {
+                id: crypto.randomUUID(), member, category: task.id, level: 0, evidence: "", reviewed: false,
+              }],
+              policyConfirmed: false,
+            });
+            event.currentTarget.reset();
+          }}>
+            <label>Member<select name="member" defaultValue="" required>
+              <option value="" disabled>Choose a member</option>
+              {availableMembers.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
+            </select></label>
+            <button className="button"><Plus size={16}/> Add member</button>
+          </form>
+        </details>}
         <div className="rewards-actions call-review-actions">
-          <button className="button" disabled={memberIndex < 1} onClick={() => navigateMember(roster[memberIndex - 1].id)}>
-            <ArrowLeft size={16}/> Previous member
+          <button className="button" disabled={taskIndex < 1} onClick={() => navigateTask(categories[taskIndex - 1].id)}>
+            <ArrowLeft size={16}/> Previous task
           </button>
-          <button className="button primary" disabled={!memberPending.length && !nextMember} onClick={finishMember}>
-            {memberPending.length ? (nextMember ? "Mark reviewed & next member" : "Mark member reviewed") : "Next member"} <ArrowRight size={16}/>
+          <button className="button primary" disabled={!taskPending.length && !nextTask} onClick={finishTask}>
+            {taskPending.length ? (nextTask ? "Confirm levels & next task" : "Confirm task levels") : "Next task"} <ArrowRight size={16}/>
           </button>
         </div>
       </>}
@@ -214,81 +233,6 @@ export default function RewardLevelReview({
           </div>
         ))}
       </div>
-      <details className="reward-secondary-tools">
-        <summary>Add a task for a member</summary>
-      <form
-        className="rewards-add"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const task = newTask || categories[0]?.id;
-          const newMember = selectedMember;
-          if (!newMember || !task) return;
-          if (
-            cycle.contributions.some(
-              (r) => r.member === newMember && r.category === task,
-            )
-          ) {
-            setError(
-              "This member already has that task. Edit the existing row.",
-            );
-            return;
-          }
-          setShowZeroAwards(true);
-          save({
-            ...cycle,
-            contributions: [
-              ...cycle.contributions,
-              {
-                id: crypto.randomUUID(),
-                member: newMember,
-                category: task,
-                level: 0,
-                evidence: "",
-                reviewed: false,
-              },
-            ],
-            policyConfirmed: false,
-          });
-        }}
-      >
-        <label>
-          Member
-          <select
-            required
-            disabled={!editing}
-            value={selectedMember}
-            onChange={(e) => setNewMember(e.target.value)}
-          >
-            <option value="">Select member</option>
-            {cycle.members.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Task
-          <select
-            disabled={!editing}
-            value={newTask || categories[0]?.id || ""}
-            onChange={(e) => setNewTask(e.target.value)}
-          >
-            {categories.map((cat) => (
-              <option key={cat.id} value={cat.id}>
-                {cat.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          className="button primary"
-          disabled={!editing || !selectedMember}
-        >
-          <Plus size={16} /> Add scoring row
-        </button>
-      </form>
-      </details>
       <div className="rewards-fields">
         <label>
           Filter by member
@@ -296,7 +240,6 @@ export default function RewardLevelReview({
             value={memberFilter}
             onChange={(e) => {
               setMemberFilter(e.target.value);
-              setNewMember(e.target.value);
             }}
           >
             <option value="">All members</option>
