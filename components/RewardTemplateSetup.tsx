@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import type { RewardCycle } from "@/lib/rewards";
 import {
   REWARD_TEMPLATES,
@@ -17,11 +18,14 @@ export default function RewardTemplateSetup({
   cycle,
   onChange,
   onEditPeriod,
+  showGuide = false,
 }: {
   cycle: RewardCycle;
   onChange: (patch: Partial<RewardCycle>) => void;
   onEditPeriod: () => void;
+  showGuide?: boolean;
 }) {
+  const [guideOpen, setGuideOpen] = useState(showGuide);
   const templateKey = cycle.proposalProgram ?? "grip";
   const title = streamProposalTitle(cycle, templateKey);
   return (
@@ -38,9 +42,9 @@ export default function RewardTemplateSetup({
         </label>
       </div>
       <p>{TEMPLATE_DETAILS[templateKey]}</p>
-      <details className="reward-secondary-tools">
+      <details className="reward-secondary-tools" open={guideOpen} onToggle={(event) => setGuideOpen(event.currentTarget.open)}>
         <summary>Optional: previous proposal reference</summary>
-      <ProposalGuidePicker
+      {guideOpen && <ProposalGuidePicker
         key={templateKey}
         cycle={cycle}
         templateKey={templateKey}
@@ -50,7 +54,7 @@ export default function RewardTemplateSetup({
             proposalGuides: { ...cycle.proposalGuides, [key]: guide },
           });
         }}
-      />
+      />}
       </details>
       <div className="rewards-fields">
         <label>

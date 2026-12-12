@@ -33,7 +33,7 @@ import {
 } from "@/lib/grape-manager-import";
 import VineAttendance from "./VineAttendance";
 import RewardVersions from "./RewardVersions";
-import RewardWorkspace from "./RewardWorkspace";
+import RewardWorkspace, { type RewardWorkspaceHandle } from "./RewardWorkspace";
 import RewardLevelReview from "./RewardLevelReview";
 import RewardTemplateSetup from "./RewardTemplateSetup";
 import RewardBatchTransfers from "./RewardBatchTransfers";
@@ -84,6 +84,8 @@ export default function DaoRewards({
   const currentCycle = useRef(cycle); currentCycle.current = cycle;
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState("");
+  const workspace = useRef<RewardWorkspaceHandle>(null);
+  const [setupSource, setSetupSource] = useState<"proposal" | "excel" | "json" | "checkpoint" | "blank" | null>(null);
   const [managerBackup, setManagerBackup] = useState<unknown>(null);
   const [step, setStep] = useState<RewardStep>(initialStep === "policy" ? "review" : initialStep);
   const [periodEditRequest, setPeriodEditRequest] = useState(0);
@@ -254,8 +256,7 @@ export default function DaoRewards({
         return;
       }
       const next = parseCycle(raw);
-      update(next);
-      goToStep("review");
+      if (!workspace.current?.openImported(next)) return;
 
       setMessage("Backup imported. Review policy before creating a proposal.");
     } catch (e) {
@@ -266,19 +267,16 @@ export default function DaoRewards({
   }
   const sheetImporter = (
     <RewardSheetImport
+      key={setupSource === "excel" ? "excel-start" : "worksheet-import"}
       current={cycle}
-      initiallyOpen={
-        (step === "call" || step === "review") && !cycle.members.length
-      }
+      initiallyOpen={setupSource === "excel" || ((step === "call" || step === "review") && !cycle.members.length)}
       onImport={(next) => {
-        update({
+        if (!workspace.current?.openImported({
           ...next,
           proposalProgram: cycle.proposalProgram,
           proposalGuides: cycle.proposalGuides,
           proposalGistGuides: cycle.proposalGistGuides,
-        });
-
-        goToStep("review");
+        })) return;
         setMessage(
           `${next.members.length} members imported with their names and available wallets. Review them below; no manual re-entry is needed.`,
         );
@@ -305,24 +303,43 @@ export default function DaoRewards({
             hidden
             onChange={(e) => void importFile(e.target.files?.[0])}
           />
-      <header className="reward-active-period" aria-label="Active reward period">
-        <div><span className="eyebrow">Working on · {rewardProgram.label}</span>
-          <h2>{proposalPeriod(cycle, cycle.proposalProgram ?? "grip") || "Choose a reward period"}</h2>
-          <p>Performance: {cycle.proposalPeriods?.performance || cycle.period || "Not set"} · Merit: {cycle.proposalPeriods?.merit || cycle.period || "Not set"}</p>
-          <small>Edits save to this working draft{cycle.versionLineage ? ` · Continuing revision ${cycle.versionLineage.revision}` : ""}</small>
-        </div>
-        <button className="button" onClick={() => setPeriodEditRequest((request) => request + 1)}>Change period</button>
-      </header>
-      <RewardWorkspace cycle={cycle} step={step} editPeriodRequest={periodEditRequest}
+      <RewardWorkspace ref={workspace} onImportJson={() => file.current?.click()} cycle={cycle} step={step} editPeriodRequest={periodEditRequest}
         onOpen={(next, position) => {
           setManagerBackup(null);
+          setSetupSource(null);
           setName("");
           setWallet("");
           update(next, true);
           goToStep(position);
         }}
         onCheckpoint={(next) => update(next, true)} />
-      <div className="rewards-toolbar">
+      {step === "template" && managerBackup === null && <section className="panel rewards-panel reward-start">
+        <h2>Load your worksheet</h2>
+        <p>Choose where to start.</p>
+        <div className="reward-start-options">
+          {([
+            ["excel", "Excel / Google Sheet", "Import your reward workbook."],
+            ["json", "JSON backup", "Restore a worksheet or Grape Manager export."],
+            ["checkpoint", "Checkpoint link", "Continue a shared worksheet."],
+            ["proposal", "Previous proposal", "Use an earlier proposal as a reference."],
+          ] as const).map(([source, label, description]) => <button key={source} className="reward-start-option" aria-pressed={setupSource === source} onClick={() => {
+            setSetupSource(source);
+            if (source === "json") file.current?.click();
+            if (source === "checkpoint") workspace.current?.showLoad();
+          }}><strong>{label}</strong><span>{description}</span></button>)}
+        </div>
+        <button className="text-button" onClick={() => setSetupSource("blank")}>Or set up manually</button>
+        {setupSource === "json" && <p>Select your JSON file. <button className="text-button" onClick={() => file.current?.click()}>Choose file</button></p>}
+      </section>}
+      {hasCurrentDraft && <header className="reward-active-period" aria-label="Active reward period">
+        <div><span className="eyebrow">Working on · {rewardProgram.label}</span>
+          <h2>{proposalPeriod(cycle, cycle.proposalProgram ?? "grip") || "Choose a reward period"}</h2>
+          <p>Performance: {cycle.proposalPeriods?.performance || cycle.period || "Not set"} · Merit: {cycle.proposalPeriods?.merit || cycle.period || "Not set"}</p>
+          <small>Edits save to this working draft{cycle.versionLineage ? ` · Continuing revision ${cycle.versionLineage.revision}` : ""}</small>
+        </div>
+        <button className="button" onClick={() => { setPeriodEditRequest((request) => request + 1); }}>Change period</button>
+      </header>}
+      {(hasCurrentDraft || step !== "template" || setupSource === "blank" || setupSource === "proposal") && <div className="rewards-toolbar">
         <div className="filter-tabs">
           {[
             ["template", "1. Setup"],
@@ -339,28 +356,11 @@ export default function DaoRewards({
             </button>
           ))}
         </div>
-        <details className="reward-secondary-tools">
-          <summary>Draft tools</summary>
-        <div className="rewards-actions">
-          <button
-            className="button"
-            onClick={() =>
-              download(
-                "grape-rewards-backup.json",
-                JSON.stringify(cycle, null, 2),
-              )
-            }
-          >
-            <Download size={15} /> Backup
-          </button>
-        </div>
-        </details>
-      </div>
+      </div>}
       <p role="status" className="rewards-status">
-        {message ||
-          "Your draft saves automatically in this browser."}
+        {message}
       </p>
-      {managerBackup === null && (
+      {managerBackup === null && step !== "template" && (
         <section
           className="panel reward-workflow-panel"
           ref={workflowPanel}
@@ -388,30 +388,23 @@ export default function DaoRewards({
           ) : undefined}
           onCancel={() => setManagerBackup(null)}
           onApply={(next) => {
-            update(next);
+            if (!workspace.current?.openImported(next)) return;
             setManagerBackup(null);
-            goToStep("review");
             setMessage(
               "Performance and Merit worksheets imported together. Switch worksheets in Set levels; review scores, wallets, budgets and source totals before proposing.",
             );
           }}
         />
       )}
-      {step === "template" && (
+      {step === "template" && managerBackup === null && (
         <>
-          <RewardTemplateSetup
+          {(setupSource === "proposal" || setupSource === "blank") && <RewardTemplateSetup
             cycle={cycle}
-            onEditPeriod={() => setPeriodEditRequest((request) => request + 1)}
+            showGuide={setupSource === "proposal"}
+            onEditPeriod={() => { setPeriodEditRequest((request) => request + 1); }}
             onChange={patch}
-          />
-          <section className="panel rewards-panel">
-            <h2>Import JSON backup</h2>
-            <p>Restore a rewards draft or import a Grape Manager JSON export.</p>
-            <button className="button" onClick={() => file.current?.click()}>
-              <Upload size={16} /> Import JSON
-            </button>
-          </section>
-          {sheetImporter}
+          />}
+          {setupSource === "excel" && sheetImporter}
           {cycle.sheetImport && (
             <div className="panel rewards-panel">
               <h3>
@@ -1061,7 +1054,7 @@ export default function DaoRewards({
           />
         </>
       )}
-      {managerBackup === null && (
+      {managerBackup === null && (hasCurrentDraft || step !== "template" || setupSource === "blank" || setupSource === "proposal") && (
         <footer className="reward-workflow-footer">
           <span>
             Step {stageIndex + 1} of {WORKFLOW.length} · {stage.title}

@@ -3660,3 +3660,11 @@ select.form-input,
 .reward-workspace-actions { margin-left: auto; }
 .reward-workspace-actions .button[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
 .reward-share-panel > .rewards-section-title h3 { margin: 0; }
+
+.reward-start h2 { margin-top: 0; }
+.reward-start-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 20px 0; }
+.reward-start-option { display: flex; flex-direction: column; gap: 6px; padding: 20px; text-align: left; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+.reward-start-option strong { font-size: 16px; }
+.reward-start-option span { color: var(--muted); font-size: 13px; }
+.reward-start-option[aria-pressed="true"] { border-color: var(--accent); }
+@media (max-width: 600px) { .reward-start-options { grid-template-columns: minmax(0, 1fr); } }

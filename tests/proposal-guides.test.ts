@@ -240,7 +240,7 @@ test("dropdown classification and saved guide metadata do not change calculation
     c.proposalGuides,
   );
   const text = streamProposal(c, "guba");
-  assert.match(text, /My selected guide/);
+  assert.ok(!text.includes(custom.title)); // Historical guides stay in the worksheet, not publication references.
   assert.ok(!text.includes(custom.body));
   assert.throws(() =>
     validateProposalGuide({ ...custom, url: "https://evil.test" }),

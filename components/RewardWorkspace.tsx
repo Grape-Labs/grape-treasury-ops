@@ -1,9 +1,9 @@
 "use client";
 import { captureIncomingCheckpoint, clearIncomingCheckpoint } from "@/lib/incoming-checkpoint";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { Share2, Copy, Download, FolderOpen, Plus, ChevronDown, Save, X } from "lucide-react";
 import { useWallet } from "./WalletProvider";
-import { freshCycle, parseCycle, type RewardCycle, type RewardStep } from "@/lib/rewards";
+import { freshCycle, type RewardCycle, type RewardStep } from "@/lib/rewards";
 import { createRewardVersion, restoreRewardVersion, compareVersionCycles, CALCULATION_VERSION, type RewardVersion } from "@/lib/reward-versions";
 import { encryptRewardVersion, type EncryptedRewardVersion } from "@/lib/reward-encryption";
 import { encryptedArchiveQuote, publishEncryptedArchive, archiveErrorMessage, type EncryptedArchiveQuote } from "@/lib/reward-archive-upload";
@@ -16,7 +16,10 @@ import { proposalAllocation, streamProposalTitle } from "@/lib/reward-proposals"
 
 type Prepared = { version: RewardVersion; envelope: EncryptedRewardVersion; recoveryKey: string; basis: string; quote: EncryptedArchiveQuote };
 type SharedEntry = { url: string; period: string; revision: number; cycleId: string; hash: string; createdAt: string };
-export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, editPeriodRequest = 0 }: {
+export type RewardWorkspaceHandle = { openImported: (cycle: RewardCycle) => boolean; showLoad: () => void };
+export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onImportJson, ref, editPeriodRequest = 0 }: {
+  ref?: Ref<RewardWorkspaceHandle>;
+  onImportJson: () => void;
   cycle: RewardCycle; step: RewardStep; editPeriodRequest?: number;
   onOpen: (cycle: RewardCycle, step: RewardStep) => void;
   onCheckpoint: (cycle: RewardCycle) => void;
@@ -27,6 +30,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
   const [draftId, setDraftId] = useState("");
   const [recent, setRecent] = useState<SharedEntry[]>([]);
   const [open, setOpen] = useState(() => !!captureIncomingCheckpoint()), [pending, setPending] = useState(false);
+  const [checkpointOnly, setCheckpointOnly] = useState(false);
   const [fileAction, setFileAction] = useState<"load" | "save" | "share">("load");
   const [message, setMessage] = useState("");
   const [prepared, setPrepared] = useState<Prepared | null>(null);
@@ -178,6 +182,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
     setPeriodChosen(false);
     setMessage("New blank worksheet started. Your previous work is saved under Working draft.");
   }
+  useImperativeHandle(ref, () => ({ openImported: (next) => openDraft({ ...next, policyConfirmed: false }, "review"), showLoad: () => { setCheckpointOnly(true); setFileAction("load"); setOpen(true); } }));
   async function prepareShare() {
     if (!account) return;
     setPending(true); setMessage(""); setResult(null); setConsent(false); setPaymentRequired(false);
@@ -232,7 +237,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
         </label>
         <div className="reward-workspace-actions" role="group" aria-label="File actions">
           <button className="button" disabled={pending || !draftId} title="Start a blank worksheet and keep the current draft" onClick={newCycle}><Plus size={16} /> New worksheet</button>
-          {(["load", "save", "share"] as const).map((action) => <button key={action} className="button" disabled={pending} aria-expanded={open && fileAction === action} aria-controls="reward-file-panel" onClick={() => { setOpen(!open || fileAction !== action); setFileAction(action); }}>{action === "load" ? <FolderOpen size={16} /> : action === "save" ? <Save size={16} /> : <Share2 size={16} />}{action === "load" ? "Load" : action === "save" ? "Save" : "Share"}</button>)}
+          {(["load", "save", "share"] as const).map((action) => <button key={action} className="button" disabled={pending} aria-expanded={open && fileAction === action} aria-controls="reward-file-panel" onClick={() => { setOpen(!open || fileAction !== action); setFileAction(action); setCheckpointOnly(false); }}>{action === "load" ? <FolderOpen size={16} /> : action === "save" ? <Save size={16} /> : <Share2 size={16} />}{action === "load" ? "Load" : action === "save" ? "Save" : "Share"}</button>)}
         </div>
       </div>
       {step === "template" && !periodChosen && shouldShowPeriodHints(cycle, linkedWork || !!incoming) && <RewardPeriodHints onChoose={(hint) => {
@@ -275,7 +280,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
         {drafts.filter((draft) => draft.id !== draftId).map((draft) => <div className="reward-local-draft" key={draft.id}><span>{draft.cycle.period || "Untitled period"} · {new Date(draft.updatedAt).toLocaleString()}</span><button className="text-button" onClick={() => { if (!window.confirm("Remove this local copy? Shared Arweave checkpoints are unaffected.")) return; try { const kept = readLocalDrafts(localStorage.getItem(storage)).filter((item) => item.id !== draft.id); localStorage.setItem(storage, JSON.stringify(kept)); setDrafts(kept); } catch { setMessage("Could not remove local draft."); } }}>Remove local copy</button></div>)}
       </details>
       {open && <div id="reward-file-panel" className="reward-share-panel">
-        <div className="rewards-section-title"><h3>{fileAction === "load" ? "Load a shared worksheet" : fileAction === "save" ? "Save working draft" : `Share ${cycle.proposalPeriods?.performance || cycle.period || "checkpoint"}`}</h3><button className="text-button" aria-label="Close file panel" onClick={() => setOpen(false)}><X size={18} /></button></div>
+        <div className="rewards-section-title"><h3>{fileAction === "load" ? "Load worksheet" : fileAction === "save" ? "Save working draft" : `Share ${cycle.proposalPeriods?.performance || cycle.period || "checkpoint"}`}</h3><button className="text-button" aria-label="Close file panel" onClick={() => setOpen(false)}><X size={18} /></button></div>
         {fileAction === "save" && <div>
           <p>Edits save automatically in this browser. Download a JSON backup for a separate file, or use Share to create an encrypted Arweave checkpoint.</p>
           <button className="button primary" disabled={pending || !draftId} onClick={() => { try { const saved = persist(); if (!saved.conflict && !saved.periodChanged) setMessage("Working draft saved in this browser."); } catch { setMessage("Could not save locally. Download a backup to preserve your draft."); } }}><Save size={16} /> Save draft locally</button>
@@ -298,18 +303,9 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, edi
         {result && <button className="button" disabled={pending} onClick={() => { setIncoming(result.url); setLoadAttempt((value) => value + 1); }}>Verify uploaded checkpoint</button>}
         </>}
         {fileAction === "load" && <>
-        <details className="reward-secondary-tools"><summary>Load a JSON backup</summary><p>Open the backup as a separate working draft. Your current draft is preserved.</p><label>Choose backup file<input type="file" accept=".json,application/json" disabled={pending} onChange={async (event) => {
-          const file = event.target.files?.[0]; event.target.value = "";
-          if (!file) return;
-          setPending(true);
-          try {
-            if (file.size > 6_000_000) throw Error("Backup exceeds the 6 MB limit.");
-            const restored = parseCycle(JSON.parse(await file.text()));
-            openDraft(restored, "review");
-          } catch { setMessage("This backup could not be opened. Choose a valid worksheet JSON backup; your current draft is preserved."); }
-          finally { setPending(false); }
-        }} /></label></details>
-        <form onSubmit={(event) => { event.preventDefault(); setIncoming(linkInput); setLoadAttempt((value) => value + 1); }}><label>Verify a checkpoint link<input type="text" value={linkInput} onChange={(event) => setLinkInput(event.target.value)} placeholder="Paste the full shared link" required /></label><button className="button" disabled={pending}>{pending ? "Verifying…" : "Verify checkpoint"}</button></form>
+        {!checkpointOnly && <><p>Restore a worksheet backup or Grape Manager export.</p>
+        <button className="button" disabled={pending} onClick={onImportJson}><FolderOpen size={16} /> Import JSON</button></>}
+        <form onSubmit={(event) => { event.preventDefault(); resumeLink.current = linkInput; setIncoming(linkInput); setLoadAttempt((value) => value + 1); }}><label>Checkpoint link<input type="text" value={linkInput} onChange={(event) => setLinkInput(event.target.value)} placeholder="Paste the full shared link" required /></label><button className="button" disabled={pending}>{pending ? "Opening…" : "Load checkpoint"}</button></form>
         {incoming && !loaded && !linkInput && <button className="button" disabled={pending} onClick={() => setLoadAttempt((value) => value + 1)}>{pending ? "Verifying…" : loadAttempt ? "Retry verification" : "Verify shared checkpoint"}</button>}
         {(verifiedStages.length > 0 || verificationError) && <div className="reward-checkpoint-preview" role="status">
           <strong>{loaded ? "Checkpoint verified" : pending ? "Verifying checkpoint…" : "Verification stopped"}</strong>
