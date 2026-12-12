@@ -3629,9 +3629,20 @@ select.form-input,
 .reward-active-period small { font-size: 12px; }
 .dao-rewards .reward-program-picker { flex: 1 1 300px; max-width: 500px; min-width: 0; }
 .reward-program-picker strong { color: var(--text); font-size: 15px; }
+.reward-program-select { position: relative; display: block; min-width: 0; }
+.reward-program-select > svg {
+  position: absolute;
+  inset-inline-end: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--accent);
+}
 .dao-rewards .reward-program-picker select {
+  appearance: none;
   min-height: 48px;
   padding: 8px 14px;
+  padding-inline-end: 42px;
   border-color: var(--accent);
   color: var(--accent);
   font-size: clamp(16px, 2vw, 22px);

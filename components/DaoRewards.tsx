@@ -14,6 +14,7 @@ import {
   Trash2,
   ArrowLeft,
   ArrowRight,
+  ChevronDown,
 } from "lucide-react";
 import {
   calculateRewards,
@@ -336,19 +337,22 @@ export default function DaoRewards({
         <header className="reward-active-period" aria-label="Proposal reward type and period">
           <label className="reward-program-picker">
             <strong>Proposal reward type</strong>
-            <select
-              value={proposalProgram}
-              onChange={(event) => patch({ proposalProgram: event.target.value as RewardTemplate })}
-            >
-              {(Object.keys(REWARD_TEMPLATES) as RewardTemplate[]).map((program) => {
-                const { label, tokens } = REWARD_TEMPLATES[program];
-                return (
-                  <option key={program} value={program}>
-                    {label} · {tokens.map((token) => token.toUpperCase()).join(" + ")}
-                  </option>
-                );
-              })}
-            </select>
+            <span className="reward-program-select">
+              <select
+                value={proposalProgram}
+                onChange={(event) => patch({ proposalProgram: event.target.value as RewardTemplate })}
+              >
+                {(Object.keys(REWARD_TEMPLATES) as RewardTemplate[]).map((program) => {
+                  const { label, tokens } = REWARD_TEMPLATES[program];
+                  return (
+                    <option key={program} value={program}>
+                      {label} · {tokens.map((token) => token.toUpperCase()).join(" + ")}
+                    </option>
+                  );
+                })}
+              </select>
+              <ChevronDown size={18} aria-hidden="true" />
+            </span>
           </label>
           <div>
             <h2>{proposalPeriod(cycle, proposalProgram) || "Choose a reward period"}</h2>
