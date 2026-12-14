@@ -316,8 +316,14 @@ export default function DaoRewards({
         }}
         onCheckpoint={(next) => update(next, true)} />
       {step === "template" && managerBackup === null && <section className="panel rewards-panel reward-start">
-        <h2>Load your worksheet</h2>
-        <p>Choose where to start.</p>
+        <h2>Reward periods</h2>
+        <div className="rewards-actions">
+          {hasCurrentDraft && <button className="button primary" onClick={() => goToStep("review")}>Continue level review</button>}
+          <button className={hasCurrentDraft ? "button" : "button primary"} onClick={() => workspace.current?.startPeriod()}>Start a period</button>
+          <a className="button" href="/rewards/history">Snapshot history</a>
+        </div>
+        <details className="reward-secondary-tools">
+        <summary>Import a worksheet · Excel, JSON, checkpoint or previous proposal</summary>
         <div className="reward-start-options">
           {([
             ["excel", "Excel / Google Sheet", "Import your reward workbook."],
@@ -330,7 +336,8 @@ export default function DaoRewards({
             if (source === "checkpoint") workspace.current?.showLoad();
           }}><strong>{label}</strong><span>{description}</span></button>)}
         </div>
-        <button className="text-button" onClick={() => setSetupSource("blank")}>Or set up manually</button>
+        <button className="text-button" onClick={() => setSetupSource("blank")}>Set up manually</button>
+        </details>
         {setupSource === "json" && <p>Select your JSON file. <button className="text-button" onClick={() => file.current?.click()}>Choose file</button></p>}
       </section>}
       {(hasCurrentDraft || step !== "template" || setupSource === "blank" || setupSource === "proposal") && (
@@ -460,7 +467,6 @@ export default function DaoRewards({
       )}
       {step === "review" && (
         <>
-          {!cycle.members.length && sheetImporter}
           <RewardLevelReview
             key={proposalProgram}
             track={rewardProgram.track}
@@ -473,13 +479,12 @@ export default function DaoRewards({
       )}
       {(step === "call" || step === "review") && (
         <>
-          {step === "call" && !cycle.members.length && sheetImporter}
-          <details className="panel rewards-panel" open={step === "call" || reviewIssues.some((issue) => issue.toLowerCase().includes("wallet"))}>
-            <summary>Recipient wallets · {proposalReview.recipients.length} receiving rewards</summary>
+          <details className="panel rewards-panel" open={!cycle.members.length || step === "call" || reviewIssues.some((issue) => issue.toLowerCase().includes("wallet"))}>
+            <summary>{cycle.members.length ? `Recipient wallets · ${proposalReview.recipients.length} receiving rewards` : "Add your first member"}</summary>
             <p>
               {cycle.members.length
                 ? `${cycle.members.length} members are already loaded${cycle.sheetImport ? " from your workbook" : " in this draft"}. Only members receiving rewards in this proposal are shown; zero-reward wallets need no check.`
-                : "Import your Excel workbook or Google Sheet above to load member names, wallets and contribution levels together."}
+                : "Enter a member name to begin assigning task levels. You can add their wallet later."}
             </p>
             {cycle.members.filter((m) => proposalReview.recipients.some((recipient) => recipient.member.id === m.id)).map((m) => (
               <div className="rewards-member" key={m.id}>
@@ -504,8 +509,8 @@ export default function DaoRewards({
                 </span>
               </div>
             ))}
-            <details>
-              <summary>Add an additional member manually</summary>
+            <details open={!cycle.members.length || undefined}>
+              <summary>Add a member</summary>
               <form
                 className="rewards-add"
                 onSubmit={(e) => {
@@ -552,12 +557,6 @@ export default function DaoRewards({
                 </button>
               </form>
             </details>
-            {!cycle.members.length && (
-              <p className="rewards-empty">
-                Your member list is empty. Import the workbook above to populate
-                it automatically.
-              </p>
-            )}
           </details>
           <details className="panel rewards-panel">
             <summary>Optional: attendance & call notes</summary>

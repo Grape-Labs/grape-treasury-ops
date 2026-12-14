@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   currentRewardMonth,
+  newPeriodWorksheet,
   rewardMonthLabel,
   startRewardMonth,
 } from "../lib/reward-period";
@@ -38,4 +39,23 @@ test("starting a new month keeps worksheet inputs, clears review/publication sta
   assert.deepEqual(next.calls, []);
   assert.equal(c.period, "November 2026");
   assert.equal(c.contributions[0].reviewed, true);
+});
+
+test("a fresh period carries assignments and budgets without carrying earned scores or publication state", () => {
+  const prior = freshCycle();
+  prior.period = "December 2026";
+  prior.performance.grape = 2500;
+  prior.members = [{ id: "a", wallet: "", name: "Member A" }];
+  prior.contributions = [{ id: "r", member: "a", category: prior.categories[0].id,
+    level: 100, reviewed: true, evidence: "December work", importedLevel: 66, importProvenance: "old sheet" }];
+  prior.calls = [{ id: "call", date: "", title: "", attendees: [], notes: "prior notes" }];
+  prior.proposalDocuments = { grip: { url: "https://example.com/previous" } };
+  const next = newPeriodWorksheet(prior, "2027-01", "Q1 2027");
+  assert.deepEqual(next.proposalPeriods, { performance: "January 2027", merit: "Q1 2027" });
+  assert.deepEqual(next.members, prior.members);
+  assert.equal(next.performance.grape, 2500);
+  assert.deepEqual(next.contributions[0], { id: "r", member: "a", category: prior.categories[0].id, level: 0, reviewed: false, evidence: "" });
+  assert.equal(next.proposalDocuments, undefined);
+  assert.deepEqual(next.calls, []);
+  assert.equal(prior.contributions[0].level, 100);
 });

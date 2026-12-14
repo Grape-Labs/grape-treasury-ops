@@ -59,3 +59,16 @@ export function rewardMonthValue(period: string) {
 export function rewardPeriodIdentity(cycle: RewardCycle) {
   return JSON.stringify([cycle.proposalPeriods?.performance || cycle.period, cycle.proposalPeriods?.merit || cycle.period].map((period) => period.trim().toLowerCase().replace(/\s+/g, " ")));
 }
+
+export function newPeriodWorksheet(cycle: RewardCycle, month: string, merit: string): RewardCycle {
+  const next = startRewardMonth(cycle, month);
+  next.proposalPeriods = { performance: rewardMonthLabel(month), merit };
+  next.calculationProfile = cycle.calculationProfile ?? (cycle.sheetImport?.profile === "GRIPv2" ? "gripv2" : "gripv3");
+  delete next.sheetImport;
+  delete next.proposalGuides;
+  next.title = next.period;
+  next.contributions = next.contributions.map(({ id, member, category }) => ({
+    id, member, category, level: 0, reviewed: false, evidence: "",
+  }));
+  return next;
+}

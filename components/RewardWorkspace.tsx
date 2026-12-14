@@ -8,7 +8,7 @@ import { createRewardVersion, restoreRewardVersion, compareVersionCycles, CALCUL
 import { encryptRewardVersion, type EncryptedRewardVersion } from "@/lib/reward-encryption";
 import { encryptedArchiveQuote, publishEncryptedArchive, archiveErrorMessage, type EncryptedArchiveQuote } from "@/lib/reward-archive-upload";
 import { CHECKPOINT_STORAGE, WORKSPACE_STORAGE, fetchSharedCheckpoint, checkpointLink, parseCheckpointLink, hasCheckpointLink, checkpointBasis, draftFingerprint, readLocalDrafts, retainWorkingDraft, type LocalRewardDraft, type CheckpointVerificationStage } from "@/lib/reward-collaboration";
-import { rewardMonthValue, rewardMonthLabel, startRewardMonth } from "@/lib/reward-period";
+import { currentRewardMonth, newPeriodWorksheet, rewardMonthValue, rewardMonthLabel, startRewardMonth } from "@/lib/reward-period";
 import { download } from "@/lib/treasury";
 import RewardPeriodHints from "./RewardPeriodHints";
 import RewardVersions from "./RewardVersions";
@@ -17,7 +17,7 @@ import { proposalAllocation, streamProposalTitle } from "@/lib/reward-proposals"
 
 type Prepared = { version: RewardVersion; envelope: EncryptedRewardVersion; recoveryKey: string; basis: string; quote: EncryptedArchiveQuote };
 type SharedEntry = { url: string; period: string; revision: number; cycleId: string; hash: string; createdAt: string };
-export type RewardWorkspaceHandle = { openImported: (cycle: RewardCycle) => boolean; showLoad: () => void };
+export type RewardWorkspaceHandle = { openImported: (cycle: RewardCycle) => boolean; showLoad: () => void; startPeriod: () => void };
 export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onImportJson, ref, editPeriodRequest = 0 }: {
   ref?: Ref<RewardWorkspaceHandle>;
   onImportJson: () => void;
@@ -51,11 +51,13 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
   const [loaded, setLoaded] = useState<{ version: RewardVersion; cycle: RewardCycle; id: string } | null>(null);
   const [month, setMonth] = useState(() => rewardMonthValue(cycle.proposalPeriods?.performance || cycle.period));
   const [meritPeriod, setMeritPeriod] = useState(cycle.proposalPeriods?.merit || cycle.period);
+  const [startingPeriod, setStartingPeriod] = useState(false);
   const [editingPeriod, setEditingPeriod] = useState(false);
   const [periodChosen, setPeriodChosen] = useState(false);
   const periodEditor = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!editPeriodRequest) return;
+    setStartingPeriod(false);
     setMonth(rewardMonthValue(current.current.cycle.proposalPeriods?.performance || current.current.cycle.period));
     setMeritPeriod(current.current.cycle.proposalPeriods?.merit || current.current.cycle.period);
     setEditingPeriod(true);
@@ -204,7 +206,23 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
     setPeriodChosen(false);
     setMessage("New blank worksheet started. Your previous work is saved under Working draft.");
   }
-  useImperativeHandle(ref, () => ({ openImported: (next) => openDraft({ ...next, policyConfirmed: false }, "review"), showLoad: () => { setCheckpointOnly(true); setFileAction("load"); setOpen(true); } }));
+  function startPeriod() {
+    const source = rewardMonthValue(cycle.proposalPeriods?.performance || cycle.period);
+    const date = source ? new Date(source + "-01T12:00:00Z") : null;
+    if (date) {
+      const quarter = /Q([1-4])\s+(\d{4})/i.exec(cycle.proposalPeriods?.merit || cycle.period);
+      if (quarter && (cycle.proposalProgram === "grapeMerit" || cycle.proposalProgram === "gubaMerit")) {
+        date.setUTCFullYear(Number(quarter[2]), Number(quarter[1]) * 3, 1);
+      } else date.setUTCMonth(date.getUTCMonth() + 1);
+    }
+    const suggested = date ? date.toISOString().slice(0, 7) : currentRewardMonth();
+    setMonth(suggested);
+    setMeritPeriod(`Q${Math.ceil(Number(suggested.slice(5)) / 3)} ${suggested.slice(0, 4)}`);
+    setStartingPeriod(true);
+    setEditingPeriod(true);
+    requestAnimationFrame(() => { periodEditor.current?.focus(); periodEditor.current?.scrollIntoView({ block: "center" }); });
+  }
+  useImperativeHandle(ref, () => ({ startPeriod, openImported: (next) => openDraft({ ...next, policyConfirmed: false }, "review"), showLoad: () => { setCheckpointOnly(true); setFileAction("load"); setOpen(true); } }));
   async function prepareShare() {
     if (!account || (result && basis === publishedBasis)) return;
     setPending(true); setMessage(""); setResult(null); setConsent(false); setPaymentRequired(false);
@@ -288,16 +306,16 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
           const matches = drafts.filter((draft) => (draft.cycle.proposalPeriods?.performance || draft.cycle.period) === period && (draft.cycle.proposalPeriods?.merit || draft.cycle.period) === meritPeriod.trim());
           const saved = matches.find((draft) => draft.id === draftId) ?? matches[0];
           if (matches.length > 1 && !matches.some((draft) => draft.id === draftId)) { setMessage(`There are ${matches.length} drafts for ${period}. Choose the revision you want in Working draft.`); return; }
-          if (saved) openDraft(saved.cycle, saved.step, saved.id);
+          if (saved) openDraft(saved.id === draftId ? cycle : saved.cycle, saved.step, saved.id);
           else {
-            const next = startRewardMonth(cycle, month);
+            const next = startingPeriod ? newPeriodWorksheet(cycle, month, meritPeriod.trim()) : startRewardMonth(cycle, month);
             next.proposalPeriods = { performance: period, merit: meritPeriod.trim() };
             openDraft(next, "template");
           }
         } catch (error) { setMessage(error instanceof Error ? error.message : "Choose a valid period."); }
       }}>
-        <h3>Choose the period to work on</h3>
-        <p>Continue an existing draft, or create a separate copy for another period. The current draft will be kept.</p>
+        <h3>{startingPeriod ? "Start a reward period" : "Choose the period to work on"}</h3>
+        <p>{startingPeriod ? "Open an existing period or start a separate worksheet with the current members, task assignments and budgets. Both tracks start with blank scores and notes in a new worksheet." : "Continue an existing draft, or create a separate copy for another period. The current draft will be kept."}</p>
         <div className="rewards-fields">
           <label>Performance month<input type="month" required value={month} onChange={(event) => { setMonth(event.target.value); if (/^\d{4}-(0[1-9]|1[0-2])$/.test(event.target.value)) { const matching = drafts.filter((draft) => (draft.cycle.proposalPeriods?.performance || draft.cycle.period) === rewardMonthLabel(event.target.value)); setMeritPeriod(matching.length === 1 ? (matching[0].cycle.proposalPeriods?.merit || matching[0].cycle.period) : `Q${Math.ceil(Number(event.target.value.slice(5)) / 3)} ${event.target.value.slice(0, 4)}`); } }} /></label>
           <label>Merit period<input required maxLength={100} value={meritPeriod} onChange={(event) => setMeritPeriod(event.target.value)} /></label>
