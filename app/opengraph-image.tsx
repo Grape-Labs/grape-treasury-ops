@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { siteOrigin } from "@/lib/site-origin";
 
 export const alt =
   "Grape Treasury OPS — treasury tracking, reward reviews, governance proposals and shared progress for Grape DAO.";
@@ -53,7 +54,7 @@ export default function OpenGraphImage() {
 
       <div style={{ position: "absolute", left: 64, right: 64, bottom: 42, borderTop: "1px solid #323830", paddingTop: 24, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <span style={{ color: "#c2cac2", fontSize: 20 }}>On-chain clarity. Community owned.</span>
-        <span style={{ color: "#88948b", fontSize: 18 }}>grape-treasury-ops.vercel.app</span>
+        <span style={{ color: "#88948b", fontSize: 18 }}>{siteOrigin.host}</span>
       </div>
     </div>,
     size,

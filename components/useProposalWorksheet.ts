@@ -9,6 +9,10 @@ import { quoteProposalSnapshot, uploadProposalSnapshot } from "@/lib/proposal-sn
 import { archiveCostLabel, archiveErrorMessage, type EncryptedArchiveQuote } from "@/lib/reward-archive-upload";
 
 type Prepared = { snapshot: ProposalSnapshot; basis: string; quote: EncryptedArchiveQuote };
+
+function worksheetUrl(archiveId: string) {
+  return `${window.location.origin}/rewards/snapshot/${archiveId}`;
+}
 export function useProposalWorksheet(cycle: RewardCycle, program: RewardTemplate, onSaved: (ref: ProposalSnapshotRef) => void) {
   const { account, signMessage } = useWallet();
   const [pending, setPending] = useState(false), [message, setMessage] = useState("");
@@ -52,7 +56,13 @@ export function useProposalWorksheet(cycle: RewardCycle, program: RewardTemplate
     if (!account || busy.current) throw Error("Wait for the current worksheet save to finish.");
     const wallet = account.address, basis = proposalSnapshotBasis(cycle, program);
     const existing = currentProposalSnapshot(cycle, program);
-    if (existing) return existing;
+    if (existing) {
+      const url = worksheetUrl(existing.archiveId);
+      if (existing.url === url) return existing;
+      const moved = { ...existing, url };
+      latest.current.onSaved(moved);
+      return moved;
+    }
     busy.current = true; setPending(true); setMessage("");
     try {
       const storage = `${storageScope}:${await sha256(basis)}`;
@@ -61,7 +71,11 @@ export function useProposalWorksheet(cycle: RewardCycle, program: RewardTemplate
         try { const raw = sessionStorage.getItem(`${storage}:receipt`); if (raw && raw.length < 1100000) { const ref = JSON.parse(raw); if (validProposalSnapshotRef(ref)) restored = ref; } } catch {}
       }
       if (!unchanged(basis, wallet)) throw Error("The worksheet changed. Save its current figures before publishing the proposal.");
-      if (restored?.basis === basis) { remember(restored, storage); return restored; }
+      if (restored?.basis === basis) {
+        const moved = { ...restored, url: worksheetUrl(restored.archiveId) };
+        remember(moved, storage);
+        return moved;
+      }
       let prepared = preparedRef.current;
       if (!prepared || prepared.basis !== basis || prepared.snapshot.author !== wallet) {
         setMessage("Approve the public worksheet signature in your wallet…");
@@ -83,7 +97,7 @@ export function useProposalWorksheet(cycle: RewardCycle, program: RewardTemplate
         throw Error(archiveErrorMessage(error).replaceAll("checkpoint", "worksheet"));
       }
       const ref: ProposalSnapshotRef = {
-        archiveId, url: `${window.location.origin}/rewards/snapshot/${archiveId}`, hash: prepared.snapshot.hash,
+        archiveId, url: worksheetUrl(archiveId), hash: prepared.snapshot.hash,
         basis, revision: prepared.snapshot.revision, period: prepared.snapshot.data.period, author: wallet, createdAt: prepared.snapshot.createdAt,
       };
       // Always retain a returned receipt; edits during upload must not lose it.

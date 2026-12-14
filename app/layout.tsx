@@ -1,15 +1,12 @@
 import type { Metadata } from "next";
+import { siteOrigin } from "@/lib/site-origin";
 import "./globals.css";
 
 const title = "Grape Treasury OPS";
 const description =
   "The shared workspace for Grape DAO. Track the treasury, review rewards, prepare governance proposals, and pick up where your DAO left off.";
-const siteOrigin = new URL(
-  process.env.TREASURY_APP_ORIGIN || "https://grape-treasury-ops.vercel.app",
-).origin;
-
 export const metadata: Metadata = {
-  metadataBase: new URL(siteOrigin),
+  metadataBase: new URL(siteOrigin.origin),
   title,
   description,
   openGraph: {
