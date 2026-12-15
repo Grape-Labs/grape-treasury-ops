@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { Upload, Download, X } from "lucide-react";
 import { calculateRewards, parseCycle, type RewardCycle } from "@/lib/rewards";
 import { proposalAllocation, REWARD_TEMPLATES, type RewardTemplate } from "@/lib/reward-proposals";
@@ -16,15 +16,18 @@ export default function RewardSheetImport({
   initiallyOpen = false,
   linked,
   program,
+  programField,
   disabled = false,
 }: {
   initiallyOpen?: boolean;
   linked?: WorkbookLink[];
   program?: RewardTemplate;
+  programField?: ReactNode;
   disabled?: boolean;
   current: RewardCycle;
   onImport: (cycle: RewardCycle) => boolean | void;
 }) {
+  const sheetId = useId();
   const [open, setOpen] = useState(initiallyOpen);
   const [url, setUrl] = useState(
     linked ? linked[0]?.url ?? "" : `https://docs.google.com/spreadsheets/d/${EXAMPLES[0][1]}/edit`,
@@ -107,24 +110,28 @@ export default function RewardSheetImport({
       {(linked || open) && (
         <>
           <form
-            className="rewards-add"
+            className="workbook-controls"
             onSubmit={(e) => {
               e.preventDefault();
               void inspect();
             }}
           >
-            {linked ? <div className="rewards-sheet-url">
-              {linked.length > 1 && <label>Choose the emissions workbook
-                <select disabled={pending} value={url} onChange={event => {
-                  setUrl(event.target.value);
-                  setPreview(null);
-                  setAccepted(false);
-                  setError("");
-                }}>
-                  {linked.map((link, index) => <option key={link.url} value={link.url}>{index + 1}. {link.label}</option>)}
-                </select>
-              </label>}
-              {linked.length > 0 && <a href={url} target="_blank" rel="noopener noreferrer">{linked.length === 1 ? linked[0].label : "Open selected sheet"} ↗</a>}
+            {programField}
+            {linked ? linked.length > 0 && <div className="rewards-sheet-url">
+              <div className="workbook-label">
+                {linked.length > 1 ? <label htmlFor={sheetId}>Emissions workbook</label> : <span>Emissions workbook</span>}
+                {linked.length > 1 && <a href={url} target="_blank" rel="noopener noreferrer">Open sheet ↗</a>}
+              </div>
+              {linked.length > 1 ? <select id={sheetId} disabled={pending} value={url} onChange={event => {
+                setUrl(event.target.value);
+                setPreview(null);
+                setAccepted(false);
+                setError("");
+              }}>
+                {linked.map((link, index) => <option key={link.url} value={link.url}>{index + 1}. {link.label}</option>)}
+              </select> : <a className="workbook-source" id={sheetId} href={url} title={linked[0].label} target="_blank" rel="noopener noreferrer">
+                <span>{linked[0].label}</span> ↗
+              </a>}
             </div> : <label className="rewards-sheet-url">
               Google Sheets link
               <input
@@ -140,17 +147,19 @@ export default function RewardSheetImport({
                 }}
               />
             </label>}
-            {(!linked || linked.length > 0) && <button className={preview ? "button" : "button primary"} disabled={pending || !url || disabled}>
-              {pending ? "Reading workbook…" : linked ? "Load rewards" : "Preview sheet"}
-            </button>}
-            <button
-              type="button"
-              className="button"
-              disabled={pending || disabled}
-              onClick={() => file.current?.click()}
-            >
-              <Upload size={16} /> Upload .xlsx
-            </button>
+            <div className="workbook-actions">
+              {(!linked || linked.length > 0) && <button className={preview ? "button" : "button primary"} disabled={pending || !url || disabled}>
+                {pending ? "Reading workbook…" : linked ? "Load rewards" : "Preview sheet"}
+              </button>}
+              <button
+                type="button"
+                className="button"
+                disabled={pending || disabled}
+                onClick={() => file.current?.click()}
+              >
+                <Upload size={16} /> Upload .xlsx
+              </button>
+            </div>
           </form>
           <input
             hidden
@@ -188,47 +197,25 @@ export default function RewardSheetImport({
           )}
           {preview && info && result && (
             <div className="rewards-import-preview">
-              <h3>Import preview · {info.profile}</h3>
+              <div className="workbook-heading">
+                <h3>Import preview <small>{info.profile}</small></h3>
               {linked ? <>
-                <p>Performance · {preview.proposalPeriods?.performance || "Unknown"} · Merit · {preview.proposalPeriods?.merit || "Unknown"}</p>
-                <p>Check these dates against the proposal. This workbook may have changed since the vote.</p>
-                <small>{info.source}</small>
+                <div className="workbook-periods">
+                  <span>Performance <strong>{preview.proposalPeriods?.performance || "Unknown"}</strong></span>
+                  <span>Merit <strong>{preview.proposalPeriods?.merit || "Unknown"}</strong></span>
+                </div>
               </> : <p>{preview.period}</p>}
-              <div className="rewards-totals">
-                <div>
-                  <small>MEMBERS</small>
-                  <strong>{preview.members.length}</strong>
-                </div>
-                <div>
-                  <small>CONTRIBUTIONS</small>
-                  <strong>{preview.contributions.length}</strong>
-                </div>
-                <div>
-                  <small>CATEGORIES</small>
-                  <strong>{preview.categories.length}</strong>
-                </div>
               </div>
-              {allocation && program && <p>
+              {linked && <p>Check the dates against the proposal. The workbook may have changed since the vote.</p>}
+              <div className="workbook-counts">
+                <div><strong>{preview.members.length}</strong><span>Members</span></div>
+                <div><strong>{preview.contributions.length}</strong><span>Contributions</span></div>
+                <div><strong>{preview.categories.length}</strong><span>Categories</span></div>
+              </div>
+              {allocation && program && <p className="workbook-allocation">
                 <strong>{REWARD_TEMPLATES[program].label} · {allocation.recipients.length} recipients</strong>
                 {" · "}{allocation.selectedTokens.map(token => `${allocation.total(token).toLocaleString(undefined, { maximumFractionDigits: 9 })} ${token.toUpperCase()}`).join(" · ")}
               </p>}
-              <p>
-                Full workbook totals ·{" "}
-                <strong>
-                  {result.allocated.grape.toLocaleString(undefined, {
-                    maximumFractionDigits: 6,
-                  })}{" "}
-                  GRAPE ·{" "}
-                  {result.allocated.usdc.toLocaleString(undefined, {
-                    maximumFractionDigits: 6,
-                  })}{" "}
-                  USDC ·{" "}
-                  {result.allocated.sol.toLocaleString(undefined, {
-                    maximumFractionDigits: 9,
-                  })}{" "}
-                  SOL
-                </strong>
-              </p>
               {info.blockers.length ? (
                 <div className="rewards-issues">
                   <strong>Source issues need resolution</strong>
@@ -247,8 +234,25 @@ export default function RewardSheetImport({
                   Member payouts reconcile to all five source reward totals.
                 </p>
               )}
-              <details>
-                <summary>Inspect imported members and payouts</summary>
+              <details open={linked ? undefined : true}>
+                <summary>Workbook totals, members and payouts</summary>
+                <p>
+                  Full workbook totals ·{" "}
+                  <strong>
+                    {result.allocated.grape.toLocaleString(undefined, {
+                      maximumFractionDigits: 6,
+                    })}{" "}
+                    GRAPE ·{" "}
+                    {result.allocated.usdc.toLocaleString(undefined, {
+                      maximumFractionDigits: 6,
+                    })}{" "}
+                    USDC ·{" "}
+                    {result.allocated.sol.toLocaleString(undefined, {
+                      maximumFractionDigits: 9,
+                    })}{" "}
+                    SOL
+                  </strong>
+                </p>
                 <div className="rewards-table-wrap">
                   <table>
                     <thead>
@@ -274,48 +278,55 @@ export default function RewardSheetImport({
                   </table>
                 </div>
               </details>
-              <ul>
-                {info.warnings.map((w, i) => (
-                  <li key={i}>{w}</li>
-                ))}
-              </ul>
-              <label className="rewards-check">
-                <input
-                  type="checkbox"
-                  checked={accepted}
-                  onChange={(e) => setAccepted(e.target.checked)}
-                />{" "}
-                Accept the source scores, budgets and allocations for this
-                draft. I can review them during the DAO call.
-              </label>
-              <p>
-                This opens a separate draft and keeps your current worksheet.
-              </p>
-              <button
-                className="button"
-                onClick={() => download("grape-rewards-backup.json", JSON.stringify(current, null, 2))}
-              >
-                <Download size={16} /> Download current draft
-              </button>
-              <button
-                className="button primary"
-                disabled={!accepted || pending || disabled}
-                onClick={() => {
-                  const imported = onImport({
-                    ...preview,
-                    contributions: preview.contributions.map((r) => ({
-                      ...r,
-                      reviewed: true,
-                    })),
-                    policyConfirmed: false,
-                  });
-                  if (imported === false) return;
-                  setOpen(false);
-                  setPreview(null);
-                }}
-              >
-                {linked ? "Open historical rewards" : "Import workbook"}
-              </button>
+              <details className="workbook-notes">
+                <summary>Source &amp; import notes</summary>
+                <p>{info.source}</p>
+                <ul>
+                  {info.warnings.map((w, i) => (
+                    <li key={i}>{w}</li>
+                  ))}
+                </ul>
+              </details>
+              <div className="workbook-confirm">
+                <div>
+                  <label className="rewards-check">
+                    <input
+                      type="checkbox"
+                      checked={accepted}
+                      onChange={(e) => setAccepted(e.target.checked)}
+                    />{" "}
+                    I accept the scores, budgets and allocations for this draft.
+                  </label>
+                  <small>Opens a separate draft and keeps your current worksheet.</small>
+                </div>
+                <div className="workbook-actions">
+                  <button
+                    className="button"
+                    onClick={() => download("grape-rewards-backup.json", JSON.stringify(current, null, 2))}
+                  >
+                    <Download size={16} /> Download current draft
+                  </button>
+                  <button
+                    className="button primary"
+                    disabled={!accepted || pending || disabled}
+                    onClick={() => {
+                      const imported = onImport({
+                        ...preview,
+                        contributions: preview.contributions.map((r) => ({
+                          ...r,
+                          reviewed: true,
+                        })),
+                        policyConfirmed: false,
+                      });
+                      if (imported === false) return;
+                      setOpen(false);
+                      setPreview(null);
+                    }}
+                  >
+                    {linked ? "Open historical rewards" : "Import workbook"}
+                  </button>
+                </div>
+              </div>
             </div>
           )}
         </>

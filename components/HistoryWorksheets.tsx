@@ -81,8 +81,12 @@ export default function HistoryWorksheets(props: Props) {
         <button className="button" disabled={disabled} onClick={() => onVerify(entry.url, guide.title, program)}>Verify checkpoint</button>
       </div>)}
     </details>}
-    <details className="reward-secondary-tools">
-      <summary>Have another checkpoint link?</summary>
+  </>;
+}
+
+export function CheckpointEntry({ guide, program, disabled, onVerify }: Pick<Props, "guide" | "program" | "disabled" | "onVerify">) {
+  return <details className="reward-secondary-tools history-checkpoint">
+      <summary>Load a private checkpoint</summary>
       <form onSubmit={event => {
         event.preventDefault();
         const input = event.currentTarget.querySelector("input")!;
@@ -94,6 +98,5 @@ export default function HistoryWorksheets(props: Props) {
         <label>Full private link<input required type="password" autoComplete="off" placeholder="Paste the shared link" /></label>
         <button className="button" disabled={disabled}>Verify checkpoint</button>
       </form>
-    </details>
-  </>;
+    </details>;
 }

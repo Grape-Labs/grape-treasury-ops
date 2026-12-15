@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { governanceProposalUrl, type RecentProposalCheck, type RecentGrapeProposal } from "@/lib/governance-conflicts";
-import HistoryWorksheets, { type WorksheetActions } from "./HistoryWorksheets";
+import HistoryWorksheets, { CheckpointEntry, type WorksheetActions } from "./HistoryWorksheets";
 import RewardSheetImport from "./RewardSheetImport";
 import { linkedWorkbooks } from "@/lib/reward-workbook-links";
 import { filterHistory, historyDocument, historyProgram, withHistoryGuide } from "@/lib/proposal-history";
@@ -20,21 +20,24 @@ type Props = WorksheetActions & {
 };
 const programs = GUIDE_PROGRAMS.map(key => <option key={key} value={key}>{REWARD_TEMPLATES[key].label}</option>);
 
-export function HistoricalRewards({ cycle, guide, program, disabled, onImport, recent, onStart, onVerify }: WorksheetActions & Pick<Props, "cycle" | "disabled" | "onImport"> & {
+export function HistoricalRewards({ cycle, guide, program, programField, disabled, onImport, recent, onStart, onVerify }: WorksheetActions & Pick<Props, "cycle" | "disabled" | "onImport"> & {
   guide: ProposalGuide;
   program: GuideProgram;
+  programField?: ReactNode;
 }) {
   const safe = redactCheckpointLinks(guide);
   const links = linkedWorkbooks(safe.body, safe.descriptionUrl);
-  const importer = <RewardSheetImport key={guide.id} current={cycle} program={program} linked={links} disabled={disabled}
+  const importer = <RewardSheetImport programField={links.length ? programField : undefined} key={guide.id} current={cycle} program={program} linked={links} disabled={disabled}
     onImport={imported => onImport(withHistoryGuide(imported, program, safe))} />;
   return <>
+    {!links.length && programField}
     <HistoryWorksheets guide={guide} program={program} disabled={disabled} recent={recent} onVerify={onVerify} onStart={onStart} />
     {links.length ? importer : <details className="reward-secondary-tools">
       <summary>Upload an original Excel workbook</summary>
       <p>No Google Sheets link found. Use the complete GRIPv2 or GRIPv3 workbook.</p>
       {importer}
     </details>}
+    <CheckpointEntry guide={guide} program={program} disabled={disabled} onVerify={onVerify} />
   </>;
 }
 
@@ -67,12 +70,13 @@ function Reference({ row, cycle, disabled, onUse, onImport, recent, onVerify, on
   if (!guide) return <p role="status">Checking proposal and loading description…</p>;
   const period = proposalPeriod(cycle, program);
   return <div className="proposal-reference">
-    <label>Reward program<select value={program} onChange={event => setProgram(event.target.value as GuideProgram)}>{programs}</select></label>
-    <HistoricalRewards recent={recent} onVerify={onVerify} onStart={onStart} cycle={cycle} guide={guide} program={program} disabled={disabled} onImport={onImport} />
+    <HistoricalRewards programField={
+      <label className="history-program">Reward program<select value={program} onChange={event => setProgram(event.target.value as GuideProgram)}>{programs}</select></label>
+    } recent={recent} onVerify={onVerify} onStart={onStart} cycle={cycle} guide={guide} program={program} disabled={disabled} onImport={onImport} />
     {guide.note && <p>{guide.note}</p>}
     {guide.body && <details className="reward-secondary-tools"><summary>Read proposal description</summary><pre>{redactCheckpointLinks(guide).body}</pre></details>}
     <details className="reward-secondary-tools">
-    <summary>Use as a reference without importing rewards</summary>
+    <summary>Use as a reference only</summary>
     <div className="rewards-actions">
       {period && <button className="button primary" disabled={disabled} onClick={() => onUse(program, guide, false)}>Use for {period}</button>}
       <button className={period ? "button" : "button primary"} disabled={disabled} onClick={() => onUse(program, guide, true)}>Start another period</button>
@@ -119,7 +123,7 @@ export default function ProposalHistory(props: Props) {
       <button className="text-button" disabled={loading} onClick={() => { reset(); setLoading(true); setFailed(false); setRefresh(refresh + 1); }}>{failed ? "Retry" : "Refresh history"}</button>
     </div>
     {history && <>
-      <div className="rewards-fields">
+      <div className="rewards-fields history-filters">
         <label>Search proposals<input type="search" placeholder="Title, period, address or Gist" value={query} onChange={e => { reset(); setQuery(e.target.value); }} /></label>
         <label>Program from title<select value={program} onChange={e => { reset(); setProgram(e.target.value); }}><option value="">All programs</option>{programs}</select></label>
         <label>On-chain status<select value={state} onChange={e => { reset(); setState(e.target.value); }}><option value="">All statuses</option>
@@ -135,7 +139,7 @@ export default function ProposalHistory(props: Props) {
           <div className="rewards-section-title">
             <div><small>{row.state} · {row.createdAt ? new Date(row.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Date unavailable"} · <span title={row.id}>{row.id.slice(0, 5)}…{row.id.slice(-4)}</span></small>
               <a href={governanceProposalUrl(row.id)} target="_blank" rel="noopener noreferrer">{row.title} ↗</a></div>
-            <div className="rewards-actions">
+            <div className="rewards-actions history-row-actions">
               {doc && <a href={doc.href} target="_blank" rel="noopener noreferrer">{doc.label} ↗</a>}
               <button className="button" aria-expanded={open} onClick={() => setSelected(open ? "" : row.id)}>{open ? "Close" : "Preview & reuse"}</button>
             </div>
