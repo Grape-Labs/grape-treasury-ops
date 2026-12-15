@@ -1,14 +1,14 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { governanceProposalUrl, type RecentProposalCheck, type RecentGrapeProposal } from "@/lib/governance-conflicts";
-import HistoryWorksheets, { CheckpointEntry, type WorksheetActions } from "./HistoryWorksheets";
+import HistoryWorksheets, { type WorksheetActions } from "./HistoryWorksheets";
 import HistoricalAwards from "./HistoricalAwards";
 import { ProposalMarkdown } from "./GovernanceProposalPreview";
 import RewardSheetImport from "./RewardSheetImport";
 import { linkedWorkbooks } from "@/lib/reward-workbook-links";
 import { filterHistory, historyDocument, historyProgram, withHistoryGuide } from "@/lib/proposal-history";
-import { redactCheckpointLinks, GUIDE_PROGRAMS, validateProposalGuide, type GuideProgram, type ProposalGuide } from "@/lib/proposal-guides";
-import { REWARD_TEMPLATES, proposalPeriod } from "@/lib/reward-proposals";
+import { parseProposalGuideUrl, redactCheckpointLinks, GUIDE_PROGRAMS, validateProposalGuide, type GuideProgram, type ProposalGuide } from "@/lib/proposal-guides";
+import { reviewedProposalGuide, REWARD_TEMPLATES, proposalPeriod } from "@/lib/reward-proposals";
 import type { LocalRewardDraft } from "@/lib/reward-collaboration";
 import type { RewardCycle } from "@/lib/rewards";
 
@@ -22,7 +22,7 @@ type Props = WorksheetActions & {
 };
 const programs = GUIDE_PROGRAMS.map(key => <option key={key} value={key}>{REWARD_TEMPLATES[key].label}</option>);
 
-export function HistoricalRewards({ cycle, guide, program, programField, disabled, onImport, recent, onStart, onVerify }: WorksheetActions & Pick<Props, "cycle" | "disabled" | "onImport"> & {
+function HistoricalRewards({ cycle, guide, program, programField, disabled, onImport, recent, onStart, onVerify }: WorksheetActions & Pick<Props, "cycle" | "disabled" | "onImport"> & {
   guide: ProposalGuide;
   program: GuideProgram;
   programField?: ReactNode;
@@ -34,13 +34,13 @@ export function HistoricalRewards({ cycle, guide, program, programField, disable
   return <>
     <HistoryWorksheets guide={guide} program={program} disabled={disabled} recent={recent} onVerify={onVerify} onStart={onStart} />
     <details className="reward-secondary-tools">
-      <summary>{links.length ? "Load a workbook" : "Upload an Excel workbook"}{programField && " or change reward program"}</summary>
+      <summary>{links.length ? "Load linked workbook" : "Upload workbook"} or verify a checkpoint</summary>
       {!links.length && programField}
       {!links.length &&
       <p>No Google Sheets link found. Use the complete GRIPv2 or GRIPv3 workbook.</p>}
       {importer}
+      <button className="text-button" disabled={disabled} onClick={() => onVerify("", guide.title, program)}>Check a private link against this period</button>
     </details>
-    <CheckpointEntry guide={guide} program={program} disabled={disabled} onVerify={onVerify} />
   </>;
 }
 
@@ -59,8 +59,11 @@ function Reference({ row, cycle, disabled, onUse, onImport, recent, onVerify, on
         });
         if (!response.ok) throw Error();
         const value = validateProposalGuide((await response.json()).guide);
-        if (!value.verified || value.id !== row.id || value.title !== row.title) throw Error();
-        if (!controller.signal.aborted) setGuide(value);
+        if (!value.verified || value.id !== row.id || (row.title && value.title !== row.title)) throw Error();
+        if (!controller.signal.aborted) {
+          if (!row.title) setProgram(current => historyProgram(value.title) ?? current);
+          setGuide(value);
+        }
       } catch { if (!controller.signal.aborted) setFailed(true); }
     }
     void read();
@@ -73,12 +76,25 @@ function Reference({ row, cycle, disabled, onUse, onImport, recent, onVerify, on
   if (!guide) return <p role="status">Reading proposal instructions and description…</p>;
   const period = proposalPeriod(cycle, program);
   return <div className="proposal-reference">
+    {!row.title && <a href={governanceProposalUrl(guide.id)} target="_blank" rel="noopener noreferrer">{guide.title} · {guide.state} ↗</a>}
     <HistoricalAwards key={program} guide={guide} program={program} disabled={disabled} onStart={onStart} />
     <HistoricalRewards programField={
       <label className="history-program">Reward program<select value={program} onChange={event => setProgram(event.target.value as GuideProgram)}>{programs}</select></label>
     } recent={recent} onVerify={onVerify} onStart={onStart} cycle={cycle} guide={guide} program={program} disabled={disabled} onImport={onImport} />
     {guide.note && <p>{guide.note}</p>}
-    {guide.body && <details className="reward-secondary-tools"><summary>Read proposal description</summary><ProposalMarkdown markdown={redactCheckpointLinks(guide).body ?? ""} /></details>}
+    {(guide.body || !!guide.recipients?.length) && <details className="reward-secondary-tools">
+      <summary>Proposal description &amp; instructions</summary>
+      {guide.body && <ProposalMarkdown markdown={redactCheckpointLinks(guide).body ?? ""} />}
+      {!!guide.recipients?.length && <div className="table-wrap">
+        <table>
+          <thead><tr><th>Recipient wallet</th><th>Amount</th><th>Token / mint</th><th>Delivery</th><th>Vote option</th></tr></thead>
+          <tbody>{guide.recipients.map((row, i) => <tr key={i}>
+            <td><code>{row.wallet}</code></td><td>{row.amount}</td><td>{row.mint}</td>
+            <td>{row.delivery ?? "Transfer"}</td><td>{row.option + 1}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>}
+    </details>}
     <details className="reward-secondary-tools">
     <summary>Use as a reference only</summary>
     <div className="rewards-actions">
@@ -119,21 +135,35 @@ export default function ProposalHistory(props: Props) {
     return () => controller.abort();
   }, [refresh]);
   const rows = history?.proposals ?? [];
+  const direct = useMemo<RecentGrapeProposal | null>(() => {
+    try {
+      const { id } = parseProposalGuideUrl(query);
+      return { id, title: "", createdAt: null, state: "", descriptionUrl: "" };
+    } catch { return null; }
+  }, [query]);
+  const suggestions = new Map<string, string>();
+  for (const key of GUIDE_PROGRAMS) {
+    const guide = reviewedProposalGuide(key);
+    suggestions.set(guide.url, guide.title);
+    const saved = props.cycle.proposalGuides?.[key];
+    if (saved) suggestions.set(governanceProposalUrl(saved.id), saved.title);
+  }
   const matches = filterHistory(rows, query, program, state);
   return <div className="dao-history">
     <div className="rewards-section-title">
       <small role="status">{loading ? "Checking Grape DAO proposals…" : failed ? "History unavailable. Any displayed results are from the previous check." :
-        history && `${matches.length} of ${rows.length} proposals · Checked ${new Date(history.checkedAt).toLocaleString()}`}</small>
+        direct ? "Proposal link · read-only preview" : history && `${matches.length} of ${rows.length} proposals · Checked ${new Date(history.checkedAt).toLocaleString()}`}</small>
       <button className="text-button" disabled={loading} onClick={() => { reset(); setLoading(true); setFailed(false); setRefresh(refresh + 1); }}>{failed ? "Retry" : "Refresh history"}</button>
     </div>
-    {history && <>
       <div className="rewards-fields history-filters">
-        <label>Search proposals<input type="search" placeholder="Title, period, address or Gist" value={query} onChange={e => { reset(); setQuery(e.target.value); }} /></label>
-        <label>Program from title<select value={program} onChange={e => { reset(); setProgram(e.target.value); }}><option value="">All programs</option>{programs}</select></label>
+        <label>Search proposals<input type="search" list="proposal-links" placeholder="Title, period, Gist or governance.so link" value={query} onChange={e => { reset(); setQuery(e.target.value); }} /></label>
+        <datalist id="proposal-links">{Array.from(suggestions, ([url, title]) => <option key={url} value={url}>{title}</option>)}</datalist>
+        <label>Program<select value={program} onChange={e => { reset(); setProgram(e.target.value); }}><option value="">All programs</option>{programs}</select></label>
         <label>On-chain status<select value={state} onChange={e => { reset(); setState(e.target.value); }}><option value="">All statuses</option>
           {[...new Set(rows.map(row => row.state))].sort().map(value => <option key={value}>{value}</option>)}
         </select></label>
       </div>
+      {direct ? <Reference key={direct.id} {...props} row={direct} /> : history && <>
       <small>Newest first across Grape DAO governances. Proposal status alone doesn’t confirm payment.</small>
       {!matches.length && <p>No matching proposals.</p>}
       {matches.slice(0, limit).map(row => {

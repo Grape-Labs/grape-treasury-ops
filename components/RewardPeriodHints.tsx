@@ -9,8 +9,8 @@ import { governanceProposalUrl } from "@/lib/governance-conflicts";
 export default function RewardPeriodHints({ onChoose }: { onChoose: (hint: RewardPeriodHint) => void }) {
   const history = useRecentProposalCheck();
   const [now] = useState(() => new Date());
-  return <details className="reward-secondary-tools" open>
-    <summary>What to work on · {rewardMonthLabel(currentRewardMonth(now))}</summary>
+  return <details className="reward-secondary-tools">
+    <summary>Suggested periods · {rewardMonthLabel(currentRewardMonth(now))}</summary>
     <p>Performance usually covers the previous month; Merit covers the last completed quarter. Choose a period to open its saved draft or a separate copy.</p>
     {history.pending ? <p role="status">Checking recent Grape DAO proposal titles…</p> : history.error ? <p role="status">Period hints are unavailable. Your working draft is unchanged.</p> : history.check && <>
       {rewardPeriodHints(history.check, now).map((hint) => <div className="reward-local-draft" key={`${hint.program}:${hint.period}`}>

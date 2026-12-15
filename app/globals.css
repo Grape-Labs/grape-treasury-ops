@@ -3257,13 +3257,6 @@ select.form-input,
     grid-template-columns: minmax(0, 1fr);
   }
 }
-.rewards-guide-picker {
-  margin: 24px 0;
-  padding: 20px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--bg);
-}
 .rewards-proposal-link-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -3271,22 +3264,15 @@ select.form-input,
   align-items: end;
   margin-top: 16px;
 }
-.rewards-guide-source,
-.rewards-selected-guide {
+.rewards-guide-source {
   border-top: 1px solid var(--line);
   padding-top: 18px;
   margin-top: 18px;
 }
-.dao-rewards .rewards-guide-source textarea,
-.dao-rewards .rewards-selected-guide textarea {
+.dao-rewards .rewards-guide-source textarea {
   margin-top: 12px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   white-space: pre-wrap;
-}
-.rewards-selected-guide > a {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
 }
 @media (max-width: 700px) {
   .rewards-proposal-link-form {
@@ -3593,7 +3579,7 @@ select.form-input,
 .governance-proposal-preview > footer { border-top: 1px solid #334253; padding-top: 18px; margin-top: 24px; color: #a7b6c8; font-size: 12px; line-height: 1.6; }
 .governance-operation-message { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow-y: auto; }
 
-.reward-workspace { margin: 20px 0; }
+.reward-workspace { min-width: 0; }
 .reward-workspace-toolbar { align-items: flex-end; }
 .reward-draft-picker { min-width: min(100%, 220px); flex: 1; }
 .reward-draft-label { display: flex; align-items: center; gap: 8px; }
@@ -3667,13 +3653,71 @@ select.form-input,
 .reward-workspace-actions .button[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
 .reward-share-panel > .rewards-section-title h3 { margin: 0; }
 
-.reward-start h2 { margin-top: 0; }
-.reward-start-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 20px 0; }
-.reward-start-option { display: flex; flex-direction: column; gap: 6px; padding: 20px; text-align: left; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
-.reward-start-option strong { font-size: 16px; }
-.reward-start-option span { color: var(--muted); font-size: 13px; }
-.reward-start-option[aria-pressed="true"] { border-color: var(--accent); }
-@media (max-width: 600px) { .reward-start-options { grid-template-columns: minmax(0, 1fr); } }
+.dao-history-toggle {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid #b4ef794d;
+  border-radius: 10px;
+  background: #b4ef7909;
+  color: var(--accent);
+  text-align: left;
+}
+.dao-history-toggle span { display: grid; flex: 1; gap: 4px; }
+.dao-history-toggle strong { font-size: 16px; }
+.dao-history-toggle small { color: var(--text); font-size: 13px; line-height: 1.5; }
+.dao-history-toggle:is(:hover, [aria-expanded="true"]) { border-color: var(--accent); background: #b4ef7912; }
+.dao-history-toggle[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+#dao-proposals { padding-top: 0; border-top: 0; }
+#dao-proposals .proposal-reference { scroll-margin-top: 210px; }
+.dao-history-toggle + .reward-import-row { border-top: 0; margin-top: 0; }
+.reward-import-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.reward-import-row strong { margin-right: 8px; color: var(--muted); font-size: 13px; }
+.reward-import-row .button { min-height: 40px; background: transparent; }
+.reward-import-row .button:is(:hover, [aria-expanded="true"]) {
+  background: #b4ef790d;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.reward-source-panel, .reward-share-panel { scroll-margin-top: 210px; }
+.reward-source-panel { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 16px; }
+.reward-source-panel > .rewards-section-title { margin-bottom: 16px; }
+.reward-source-panel h3 { margin: 0; font-size: 16px; }
+.reward-backup-import small { color: var(--muted); }
+.dao-rewards .backup-picker.button {
+  position: relative;
+  flex-direction: row;
+  align-items: center;
+  cursor: pointer;
+}
+.dao-rewards .backup-picker input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; height: 100%; }
+.backup-picker:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+.reward-link-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.reward-link-form label { flex: 1 1 300px; min-width: 0; }
+.reward-link-form input, .reward-link-form .button { min-height: 42px; margin: 0; }
+.reward-workspace [hidden] { display: none; }
+@media (max-width: 700px) {
+  .reward-active-period { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .dao-rewards .reward-program-picker { grid-column: 1 / -1; max-width: none; }
+  .dao-rewards .reward-active-period h2 { font-size: 19px; margin: 0; }
+  .dao-rewards .reward-active-period p { font-size: 12px; }
+  .reward-import-row { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .reward-import-row .button { justify-content: flex-start; }
+  .reward-workspace-actions .button.primary, .reward-link-form .button { flex-basis: 100%; }
+  .reward-workspace.rewards-panel { padding: 16px; }
+}
+
 
 .call-member-bar, .call-task {
   display: flex;
@@ -3709,14 +3753,6 @@ select.form-input,
 .proposal-pending-list :is(td, th) { padding: 8px; }
 :is(#proposal-pending, #proposal-review-summary, #proposal-snapshot, #reward-policy-confirmation) { scroll-margin-top: 180px; }
 
-.reward-secondary-tools.dao-history-panel > summary {
-  color: var(--text);
-  font-size: 16px;
-  font-weight: 600;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
 .dao-history { display: grid; gap: 14px; }
 .dao-history article { border-top: 1px solid var(--line); padding-top: 14px; }
 .dao-history .rewards-section-title { flex-wrap: wrap; gap: 12px; margin: 0; }
@@ -3766,8 +3802,6 @@ select.form-input,
 .proposal-reference > details:last-child:not([open]) > summary { padding-bottom: 0; }
 .proposal-reference > label { max-width: 360px; margin-bottom: 16px; }
 .proposal-reference > section, .proposal-reference > .rewards-sheet-import { margin-bottom: 16px; }
-.proposal-reference .history-checkpoint form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
-.history-checkpoint label { flex: 1 1 320px; max-width: 560px; min-width: 0; }
 .proposal-reference .reward-local-draft { justify-content: space-between; gap: 10px; }
 .workbook-controls {
   display: grid;
@@ -3778,7 +3812,6 @@ select.form-input,
 }
 .workbook-controls:has(.history-program) { grid-template-columns: minmax(285px, 34%) minmax(0, 1fr) auto; }
 .workbook-controls:not(:has(.rewards-sheet-url)) { grid-template-columns: auto; }
-.rewards-sheet-import.panel .workbook-controls { margin: 18px 0; }
 .workbook-controls > *, .history-filters > *, .workbook-confirm > * { min-width: 0; }
 .workbook-label, .workbook-source, .workbook-heading, .workbook-periods, .workbook-actions, .workbook-confirm {
   display: flex;
@@ -3832,7 +3865,7 @@ select.form-input,
 }
 @container (max-width: 580px) {
   .workbook-controls, .workbook-controls:has(.history-program), .dao-history .history-filters { grid-template-columns: minmax(0, 1fr); }
-  .workbook-actions, .history-checkpoint .button, .dao-history .history-row-actions { width: 100%; }
+  .workbook-actions, .dao-history .history-row-actions { width: 100%; }
   .workbook-actions .button { flex: 1 1 0; }
   .history-row-actions .button { margin-left: auto; }
   .workbook-counts { column-gap: 12px; }

@@ -41,10 +41,10 @@ export default function ManagerBackupImport({
   }, [input, selected, resolve]);
   return (
     <section
-      className="panel rewards-panel"
+      className="manager-backup"
       aria-label="Grape Manager backup preview"
     >
-      <h2>Import rewards backup</h2>
+      <h3>Grape Manager periods</h3>
       <p>Import Performance and Merit into a separate draft to review the scores.</p>
       <label>
         Saved period to load

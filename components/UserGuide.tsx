@@ -96,37 +96,37 @@ const treasurySteps: GuideStep[] = [
 const rewardSteps: GuideStep[] = [
   {
     title: "Find a proposal or resume a worksheet",
-    lead: "Open Grape DAO proposal history in Setup to search on-chain records across governance accounts.",
+    lead: "In Setup, choose a working draft or open Grape DAO proposal history to review past rewards.",
     instructions: [
-      "Search for a month or quarter and filter by program or status. Program filters use titles, so clear the filter for unusually named proposals. Open the title for governance.so or the Gist for the current description.",
+      "Search by month or quarter, or paste a governance.so proposal link. Program filters use titles, so clear the filter for unusually named proposals. Open the title for governance.so or the Gist for the current description.",
       "View rewards compares the proposal instructions and description by wallet. Select a source when they differ. Use for new period copies wallets and suggests a budget. Assign tasks and scores separately. History also checks for signed public worksheets and shared checkpoints. View public scores and payouts or reuse the setup for another period. For the full worksheet, verify a checkpoint, check the author and dates, then open a separate draft. A period match alone does not establish which revision the DAO reviewed.",
-      "For spreadsheets choose Load rewards. If several sheets are linked, choose the emissions workbook. Check both periods and the original payouts before opening a separate draft. For a private sheet, upload its Excel download. You can also keep just the reference.",
-      "Open a linked local draft when its saved proposal address matches. For other worksheets, open Local drafts & signed worksheet revisions. Use a private checkpoint to recover private notes on another device.",
+      "For spreadsheets, expand Load linked workbook or verify a checkpoint and choose Preview sheet. If several sheets are linked, choose the emissions workbook. Check both periods and the original payouts before opening a separate draft. For a private sheet, upload its Excel download. You can also keep just the reference.",
+      "Open a linked local draft when its saved proposal address matches. In Setup, use JSON backup / Grape Manager to restore an export or Shared checkpoint to verify a private link.",
     ],
     destination: "rewards",
     rewardStep: "template",
-    action: "Choose a template",
+    action: "Open Setup",
     icon: FileText,
   },
   {
     title: "Import your existing reward workbook",
     lead: "Bring the complete GRIPv2 or GRIPv3 sheet into a browser-local reward draft without copying rows or rearranging columns.",
     instructions: [
-      "Open DAO calls & rewards → Import Google Sheet / Excel. Paste a Google Sheets link or select the October, September or December shortcut, then choose Preview sheet.",
+      "Open DAO calls & rewards → Setup → Excel / Google Sheet. Paste a Google Sheets link or select the October, September or December shortcut, then choose Preview sheet.",
       "For a private sheet, use File → Download → Microsoft Excel (.xlsx) in Google Sheets, then Upload .xlsx here. Import the whole workbook, not a single-tab CSV.",
-      "Review member wallets, score counts, category pools and the five reconciled reward totals. Accept the source scores and choose Back up current draft & import workbook. The existing draft downloads as JSON before replacement.",
-      "Import opens 2. Members & calls with names and available wallets already populated. Open 3. Set levels to see the original scores. Saved source payouts remain authoritative until you enable level editing.",
+      "Review member wallets, score counts, category pools and the five reconciled reward totals. Accept the source scores and choose Import workbook. Your current draft stays saved. Download a backup separately if needed.",
+      "Import opens Review rewards with names and available wallets already populated. Saved source payouts remain authoritative until you enable level editing.",
     ],
     destination: "rewards",
     rewardStep: "template",
-    action: "Open workbook importer",
+    action: "Open Setup",
     icon: Upload,
   },
   {
     title: "Review members and optional call notes",
     lead: "Review the imported member directory. OG Reputation / Vine supplies DAO call attendance; contribution-review notes are optional.",
     instructions: [
-      "Open 2. Members & calls. Imported members and available wallets are already listed. If the list is empty, import the workbook here; use Add an additional member manually only for people missing from the sheet.",
+      "Open Review rewards. Imported members and available wallets are already listed. If the list is empty, import the workbook in Setup or use Add an additional member manually only for people missing from the sheet.",
       "Optionally choose Add call notes and enter a title, date and recap of task or level decisions. You do not need to record attendees again.",
       "OG Reputation / Vine tracks attendance with 1 point per member per DAO call. The attendance view automatically loads successful on-chain 1-point awards for the selected date range and matches member wallets. Load earlier records when history is partial. Awards are grouped by UTC award date, which can differ from the actual call date; transaction links provide evidence. Save loaded attendance to this cycle stores the matched members locally. Attendance rewards remain separate from Performance and Merit calculations.",
       "Check the reward period. Performance proposals and quarterly Merit proposals can have separate periods in 1. Template.",
@@ -310,14 +310,14 @@ articles.push(
     summary:
       "Import the full Google Sheet or its unchanged Excel download, with a preview and backup.",
     paragraphs: [
-      "DAO calls & rewards → Import Google Sheet / Excel accepts a Google Sheets link; a gid selects a view in Google, but this importer reads the complete workbook. Shortcuts select the three supplied workbooks. A private sheet can be downloaded as Microsoft Excel (.xlsx) and uploaded unchanged. No row-by-row re-entry or sharing change is needed. The app does not inherit this chat’s Google Drive connection.",
+      "DAO calls & rewards → Setup → Excel / Google Sheet accepts a Google Sheets link; a gid selects a view in Google, but this importer reads the complete workbook. Shortcuts select the three supplied workbooks. A private sheet can be downloaded as Microsoft Excel (.xlsx) and uploaded unchanged. No row-by-row re-entry or sharing change is needed. The app does not inherit this chat’s Google Drive connection.",
       "Preview imports member names/wallets, named Performance and Merit score rows, task pools, period/months, budgets, caps and final member payouts for GRIP GRAPE, GUBA USDC, GUBA SOL, GRAPE Merit and GUBA Merit. It checks these against all five EMISSIONS RESULTS reward totals and reports conflicts or unrecognized rows. Boosts, recurring payments and proposal rent outside those reward columns are excluded.",
-      "Accept the source scores once, then apply the import. The current draft is backed up as JSON before replacement. Original saved payouts stay authoritative until Back up & enable level editing is selected. Formula errors or missing calculated values in required cells need resolution in the source workbook; let Google Sheets calculate and download it again.",
-      "Import backup also accepts Grape Manager 2.4 JSON exports from grape-grip-performance.ai.studio. The file stays in your browser. The importer recommends the current month in Athens time, using the matching saved period when available or the active saved period as starting data. Choose Start current month for new work or Keep the saved reward period for historical review. Starting a new month clears previous review/publication state, recalculates rewards, and suggests its Merit quarter for confirmation. Select a saved period to import both Performance and Merit worksheets together, inspect each worksheet’s counts and budgets, and back up your current draft before applying. The worksheet uses compact spreadsheet rows with expandable notes and a separate review checkbox column. Zero-award rows are hidden by default; Show zero awards reveals them. Hidden rows remain in calculations and require review; the hidden-zero review control provides an explicit bulk confirmation. Mark shown rows reviewed affects only visible rows. Source-payout mode filters zero levels because per-task payouts are not authoritative. After import, follow the Step 3 of 5 panel: review the worksheet tabs, Continue to budgets, then Continue to proposal & Gist. Back and Continue controls appear above and below each stage. The tabs remain available for direct navigation; the step number shows your position, not approval status. Scores import unreviewed; duplicate scoring rows can change rewards and require reconciliation. Proposal fees, boosts, audit history and Discord IDs remain in your original backup. Keep it privately. Use the whole .xlsx workbook, up to 12 MB. A single-tab CSV is not a reward workbook. Rewards Backup/Import backup uses the app’s JSON format; watchlist JSON and treasury history JSON are different formats. Imports do not write back to the source sheet or keep it synchronized.",
+      "Accept the source scores once, then apply the import. The import opens a separate draft. Use Save & share to download a JSON backup. Original saved payouts stay authoritative until Back up & enable level editing is selected. Formula errors or missing calculated values in required cells need resolution in the source workbook; let Google Sheets calculate and download it again.",
+      "In Setup, choose JSON backup / Grape Manager to preview a saved worksheet or Grape Manager export locally. Check the saved period. To reuse Manager scores for another month, open Import options. Review recalculated rewards before proposing. Keep your original export for fees, boosts, audit history and Discord IDs.",
     ],
     destination: "rewards",
     rewardStep: "template",
-    action: "Open workbook importer",
+    action: "Open Setup",
   },
   {
     id: "reward-levels",
@@ -385,7 +385,7 @@ articles.push(
     paragraphs: [
       "Share checkpoint saves an encrypted, signed copy of the complete working sheet to Arweave after you review the upload quote. Copy the full link to hand off that exact revision. Anyone with the full link can decrypt it; forwarding cannot be revoked. Opening verifies and previews the checkpoint before Open as new working draft, which preserves the previous local draft. Use Working draft to switch local sheets, or Start another period to keep future/past cycles separate. Independent edits become branches, not automatic overwrites. Checkpoints are for asynchronous handoffs; use Gist or a public proposal archive for a readable governance description.",
       "Versions & permanent archive is available above the rewards workflow. Save signed draft version captures a wallet-signed snapshot. Freeze reviewed version is enabled after proposal checks pass and adds the exact token batch CSVs. Each package includes cycle JSON, proposal Markdown, file hashes, author wallet, timestamp, calculation release, cycle ID, revision and parent hash. Snapshot publication excludes generated spreadsheet citations, import warnings and downloaded guide bodies; saved payout inputs remain reproducible.",
-      "Local history keeps the latest 20 saved or loaded versions in this browser. Download signed package for a portable copy. Compare saved version → current draft shows changed levels, assignments, wallets, budgets, caps and notes. Back up & restore as draft first downloads the current draft, then restores the selected version with policy confirmation cleared. Restoring never rewrites an existing published version. Different members can create branches; revision numbers are not a shared global ordering or proof of approval.",
+      "Local history keeps the latest 20 saved or loaded versions in this browser. Download signed package for a portable copy. Compare saved version → current draft shows changed levels, assignments, wallets, budgets, caps and notes. Restore as separate draft keeps your current worksheet and opens the selected version for review. Restoring never rewrites an existing published version. Different members can create branches; revision numbers are not a shared global ordering or proof of approval.",
       "For a private recoverable backup, select a signed version, then use Encrypted backup & recovery → Encrypt selected version. Download the encrypted package and the separate recovery key file. Keep the key in a password manager or another secure location; anyone with both the key and package can decrypt it. Confirm that the key is backed up before estimating and authorizing the encrypted Arweave upload. Draft snapshots can be archived privately before proposal review is complete. This path uploads only ciphertext and never creates a readable proposal document.",
       "To recover, import the encrypted JSON or load its Arweave package URL, import the separate recovery key file (or paste the key), then Decrypt & verify locally. Decryption, file-hash checks and author-signature verification run in this browser; the key is never sent to the server or upload service. Compare the loaded version and restore it as a new draft. Recovery does not depend on the uploader keeping a GitHub account or reconnecting the original wallet.",
       "Use encrypted archives for Discord/member identities and the mapping between members and recipient wallets. Public Gist upload requires an explicit identity-disclosure acknowledgement. On-chain transfer instructions still expose their recipient addresses; encryption of backups cannot hide on-chain recipients. Avoid putting Discord IDs or member-to-wallet mappings into public proposal text or work evidence.",
@@ -448,7 +448,7 @@ articles.push(
     summary:
       "Keep call notes and scoring work portable between periods and browsers.",
     paragraphs: [
-      "Rewards save as you edit in this browser. Use Backup for the rewards JSON draft and Import backup to restore that format on another device. Browser-local drafts are not shared live with other DAO members. If browser storage is unavailable or full, download a backup before leaving.",
+      "Rewards save as you edit in this browser. In Save & share, choose Download JSON backup. To restore it, choose JSON backup / Grape Manager in Setup. Browser-local drafts are not shared live with other DAO members. If browser storage is unavailable or full, download a backup before leaving.",
       "Select New cycle beside the Working draft picker to start with a blank worksheet. Reopen the previous cycle from Working draft. Use Change period to open a saved period or carry the current worksheet into a different period.",
       "2. Members & calls lists imported members and optional dated contribution-review notes. OG Reputation / Vine supplies attendance; the attendance view loads 1-point award transactions automatically without duplicate check-in. Choose the date range, load earlier history if needed, and optionally save matched attendance to the cycle. Unmatched wallets are displayed without adding new members. Wallets can be completed later, but every rewarded member needs a valid distinct wallet before a ready export. Source wallet conflicts reported during import should be resolved in the source workbook.",
     ],

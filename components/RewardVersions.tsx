@@ -552,7 +552,7 @@ export default function RewardVersions({
                 }
               }}
             >
-              Back up & restore as draft
+              Restore as separate draft
             </button>
           </div>
           <details>

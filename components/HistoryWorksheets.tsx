@@ -74,7 +74,7 @@ export default function HistoryWorksheets(props: Props) {
       <p role="alert">A private checkpoint link appears in this public description. Anyone with the full link can decrypt it. Permanent shares can’t be revoked.</p>
       {checkpoints.map((fragment, i) => <button key={i} className="button" disabled={disabled} onClick={() => onVerify(fragment, guide.title, program)}>Verify linked checkpoint {i + 1}</button>)}
     </div>}
-    {local.length > 0 && <details className="reward-secondary-tools" open>
+    {local.length > 0 && <details className="reward-secondary-tools">
       <summary>Shared checkpoints in this browser ({local.length})</summary>
       {local.map(({entry, reason}) => <div key={entry.hash} className="reward-local-draft">
         <span>{reason} · {entry.periods?.[REWARD_TEMPLATES[program].track] || entry.period} · r{entry.revision} · {new Date(entry.createdAt).toLocaleDateString()} · {entry.hash.slice(0,8)}</span>
@@ -82,21 +82,4 @@ export default function HistoryWorksheets(props: Props) {
       </div>)}
     </details>}
   </>;
-}
-
-export function CheckpointEntry({ guide, program, disabled, onVerify }: Pick<Props, "guide" | "program" | "disabled" | "onVerify">) {
-  return <details className="reward-secondary-tools history-checkpoint">
-      <summary>Load a private checkpoint</summary>
-      <form onSubmit={event => {
-        event.preventDefault();
-        const input = event.currentTarget.querySelector("input")!;
-        const value = input.value.trim();
-        if (!value) return;
-        input.value = "";
-        onVerify(value, guide.title, program);
-      }}>
-        <label>Full private link<input required type="password" autoComplete="off" placeholder="Paste the shared link" /></label>
-        <button className="button" disabled={disabled}>Verify checkpoint</button>
-      </form>
-    </details>;
 }
