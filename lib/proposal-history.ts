@@ -1,5 +1,5 @@
 import { programInTitle, type RecentGrapeProposal } from "./governance-conflicts";
-import { suggestedGuideProgram, type GuideProgram, type ProposalGuide } from "./proposal-guides";
+import { redactCheckpointLinks, suggestedGuideProgram, type GuideProgram, type ProposalGuide } from "./proposal-guides";
 import type { RewardCycle } from "./rewards";
 
 export function historyProgram(title: string) {
@@ -7,6 +7,7 @@ export function historyProgram(title: string) {
 }
 
 export function historyDocument(description: string) {
+  if (/#checkpoint=|grape-recovery-v1\./i.test(description)) return;
   try {
     const url = new URL(description);
     if (url.protocol !== "https:" || url.port || url.username || url.password) return;
@@ -26,5 +27,5 @@ export function filterHistory(rows: RecentGrapeProposal[], query: string, progra
 
 export function withHistoryGuide(cycle: RewardCycle, program: GuideProgram, guide: ProposalGuide): RewardCycle {
   return { ...cycle, proposalProgram: program, policyConfirmed: false,
-    proposalGuides: { ...cycle.proposalGuides, [program]: guide } };
+    proposalGuides: { ...cycle.proposalGuides, [program]: redactCheckpointLinks(guide) } };
 }

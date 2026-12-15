@@ -99,7 +99,8 @@ const rewardSteps: GuideStep[] = [
     lead: "Open Grape DAO proposal history in Setup to search on-chain records across governance accounts.",
     instructions: [
       "Search for a month or quarter and filter by program or status. Program filters use titles, so clear the filter for unusually named proposals. Open the title for governance.so or the Gist for the current description.",
-      "Choose Preview & reuse to keep a reference in the current worksheet or start another period with the current setup. Check the program and dates. Historical payouts stay separate.",
+      "Preview & reuse checks for signed public worksheets and shared checkpoints. View public scores and payouts or reuse the setup for another period. For the full worksheet, verify a checkpoint, check the author and dates, then open a separate draft. A period match alone does not establish which revision the DAO reviewed.",
+      "For spreadsheets choose Load rewards. If several sheets are linked, choose the emissions workbook. Check both periods and the original payouts before opening a separate draft. For a private sheet, upload its Excel download. You can also keep just the reference.",
       "Open a linked local draft when its saved proposal address matches. For other worksheets, open Local drafts & signed worksheet revisions. Use a private checkpoint to recover private notes on another device.",
     ],
     destination: "rewards",

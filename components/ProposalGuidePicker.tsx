@@ -11,6 +11,7 @@ import {
   parseProposalGuideUrl,
   suggestedGuideProgram,
   validateProposalGuide,
+  redactCheckpointLinks,
   type ProposalGuide,
 } from "@/lib/proposal-guides";
 import { ASSETS } from "@/lib/grape-config";
@@ -57,7 +58,7 @@ export default function ProposalGuidePicker({
         if (!response.ok)
           throw Error(payload.error ?? "Unable to load recipients.");
         if (!controller.signal.aborted)
-          onUse(templateKey, validateProposalGuide(payload.guide));
+          onUse(templateKey, redactCheckpointLinks(validateProposalGuide(payload.guide)));
       })
       .catch((error) => {
         if (!controller.signal.aborted)
@@ -145,7 +146,7 @@ export default function ProposalGuidePicker({
       const payload = await response.json();
       if (!response.ok)
         throw Error(payload.error ?? "Unable to load proposal.");
-      const guide = validateProposalGuide(payload.guide);
+      const guide = redactCheckpointLinks(validateProposalGuide(payload.guide));
       setPreview(guide);
       setApplyTo(suggestedGuideProgram(guide.title) ?? templateKey);
     } catch (e) {

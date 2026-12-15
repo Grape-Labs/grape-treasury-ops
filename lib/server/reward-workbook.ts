@@ -1,28 +1,9 @@
+import { spreadsheetId } from "../reward-workbook-links";
+export { spreadsheetId } from "../reward-workbook-links";
 import ExcelJS from "exceljs";
 import { importRewardWorkbook, type WorkbookGrid } from "../reward-import";
 
 export const MAX_WORKBOOK_BYTES = 12 * 1024 * 1024;
-export function spreadsheetId(link: string) {
-  let url: URL;
-  try {
-    url = new URL(link);
-  } catch {
-    throw Error("Paste a Google Sheets URL.");
-  }
-  if (
-    url.protocol !== "https:" ||
-    url.hostname !== "docs.google.com" ||
-    url.port ||
-    url.username ||
-    url.password
-  )
-    throw Error("Use an https://docs.google.com/spreadsheets/d/… link.");
-  const match = /^\/spreadsheets\/d\/([a-zA-Z0-9_-]{20,100})(?:\/|$)/.exec(
-    url.pathname,
-  );
-  if (!match) throw Error("This is not a Google Sheets workbook link.");
-  return match[1];
-}
 export async function boundedBytes(
   stream: ReadableStream<Uint8Array> | null,
   max = MAX_WORKBOOK_BYTES,

@@ -127,3 +127,13 @@ export function validateProposalGuide(input: unknown): ProposalGuide {
   }
   return g;
 }
+
+// A publicly pasted handoff is a bearer credential. Never keep it in a worksheet guide.
+export function redactCheckpointLinks(guide: ProposalGuide): ProposalGuide {
+  const sensitive = /#checkpoint=|grape-recovery-v1\./i;
+  if (!sensitive.test(guide.body ?? "") && !sensitive.test(guide.descriptionUrl ?? "")) return guide;
+  const safe = { ...guide };
+  if (sensitive.test(safe.descriptionUrl ?? "")) delete safe.descriptionUrl;
+  if (safe.body) safe.body = safe.body.split("\n").map(line => sensitive.test(line) ? "[Private checkpoint omitted]" : line).join("\n");
+  return safe;
+}

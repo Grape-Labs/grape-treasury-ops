@@ -16,7 +16,7 @@ const normalize = (value: string) => value.normalize("NFKC").toLowerCase().repla
 const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const monthNames = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 const monthIndex = (value: string) => value === "sept" ? 8 : months.includes(value) ? months.indexOf(value) : monthNames.indexOf(value);
-function periods(value: string) {
+export function periods(value: string) {
   const text = normalize(value).replace(/([a-z])(?=20\d{2})/g, "$1 "), found = new Set<string>();
   for (const match of text.matchAll(/\b([a-z]+)\s+(20\d{2})\b/g)) {
     const month = monthIndex(match[1]);

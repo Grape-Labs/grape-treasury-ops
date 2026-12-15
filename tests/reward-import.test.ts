@@ -319,3 +319,43 @@ test("import route enforces membership and origin before reading files or fetchi
     global.fetch = original;
   }
 });
+
+test("Gist links group tabs, preserve workbook choices and discard unrelated URLs and parameters", async () => {
+  const { linkedWorkbooks } = await import("../lib/reward-workbook-links");
+  const base = "https://docs.google.com/spreadsheets/d/";
+  const first = base + "1f-MNR3Q7falz-rtZ9KzkTOcEbxUbknfQcije9b9QKH0/edit";
+  const second = base + "1NvTk05JrrIcpKxCOqRH9yvHC2PQ6Hkh83iO-xrRVZRA/edit";
+  const body = [
+    `[Score:Perform & GUBA Emit Sheet](${first}?gid=871403940#gid=871403940)`,
+    `[REF PERFORM SHEET](${first}?gid=143735869)`,
+    `<${second}?pli=1&gid=256638323>`,
+    first.replace("docs.google.com", "docs.google.com.invalid"),
+    first.replace("https:", "http:"),
+    base + "short/edit",
+  ].join("\n");
+  const choices = linkedWorkbooks(body);
+  assert.deepEqual(choices.map(link => link.url), [first, second]);
+  assert.equal(choices[0].label, "Score:Perform & GUBA Emit Sheet");
+  assert.equal(linkedWorkbooks(undefined, second)[0].url, second);
+  assert.deepEqual(linkedWorkbooks("No workbook attached"), []);
+});
+
+test("opening historical rewards retains workbook periods and payouts in a separate draft", async () => {
+  const { withHistoryGuide } = await import("../lib/proposal-history");
+  const { reviewedProposalGuide } = await import("../lib/reward-proposals");
+  const { retainWorkingDraft } = await import("../lib/reward-collaboration");
+  const prior = importRewardWorkbook(sheetFixture(true), "prior.xlsx");
+  const current = retainWorkingDraft([], crypto.randomUUID(), prior, "review");
+  const workbook = importRewardWorkbook(sheetFixture(), "historical.xlsx");
+  const guide = reviewedProposalGuide("grapeMerit");
+  const opened = retainWorkingDraft(current.drafts, crypto.randomUUID(), withHistoryGuide(workbook, "grapeMerit", guide), "review");
+  const restored = opened.drafts[0].cycle;
+  assert.deepEqual(opened.drafts[1], current.drafts[0]);
+  assert.deepEqual(restored.proposalPeriods, { performance: "October 2026", merit: "Q3 2026" });
+  assert.equal(restored.proposalGuides?.grapeMerit?.id, guide.id);
+  assert.equal(restored.proposalProgram, "grapeMerit");
+  assert.equal(restored.policyConfirmed, false);
+  assert.equal(restored.proposalDocuments, undefined);
+  assert.ok(importedSnapshotActive(restored));
+  assert.deepEqual(calculateRewards(restored).allocated, { grape: 66, usdc: 55, sol: 1 });
+});

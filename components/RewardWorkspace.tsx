@@ -10,9 +10,10 @@ import { encryptedArchiveQuote, publishEncryptedArchive, archiveErrorMessage, ty
 import { CHECKPOINT_STORAGE, WORKSPACE_STORAGE, fetchSharedCheckpoint, checkpointLink, parseCheckpointLink, hasCheckpointLink, checkpointBasis, draftFingerprint, readLocalDrafts, retainWorkingDraft, type LocalRewardDraft, type CheckpointVerificationStage } from "@/lib/reward-collaboration";
 import { compareRewards } from "@/lib/reward-comparison";
 import { proposalSnapshotData } from "@/lib/proposal-snapshot";
-import ProposalHistory from "./ProposalHistory";
+import ProposalHistory, { HistoricalRewards } from "./ProposalHistory";
+import { sameHistoryPeriod, type SharedEntry } from "@/lib/history-sources";
 import { withHistoryGuide } from "@/lib/proposal-history";
-import type { GuideProgram, ProposalGuide } from "@/lib/proposal-guides";
+import { redactCheckpointLinks, type GuideProgram, type ProposalGuide } from "@/lib/proposal-guides";
 import RewardPeriods from "./RewardPeriods";
 import { changedTracks, currentRewardMonth, newPeriodWorksheet, rewardMonthValue, rewardMonthLabel, startRewardMonth } from "@/lib/reward-period";
 import { download } from "@/lib/treasury";
@@ -22,7 +23,12 @@ import { shouldShowPeriodHints } from "@/lib/reward-period-hints";
 import { REWARD_TEMPLATES, proposalAllocation, streamProposalTitle } from "@/lib/reward-proposals";
 
 type Prepared = { version: RewardVersion; envelope: EncryptedRewardVersion; recoveryKey: string; basis: string; quote: EncryptedArchiveQuote };
-type SharedEntry = { url: string; period: string; revision: number; cycleId: string; hash: string; createdAt: string };
+
+function checkpointMetadata(cycle: RewardCycle) {
+  const proposals = Object.fromEntries(Object.entries(cycle.proposalRecords ?? {}).map(([program, record]) => [program, record?.address]));
+  const snapshots = Object.fromEntries(Object.entries(cycle.proposalSnapshots ?? {}).map(([program, ref]) => [program, ref?.archiveId]));
+  return { periods: cycle.proposalPeriods, proposals, snapshots };
+}
 export type RewardWorkspaceHandle = { openImported: (cycle: RewardCycle) => boolean; showLoad: () => void; startPeriod: () => void };
 export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onImportJson, ref, editPeriodRequest = 0 }: {
   ref?: Ref<RewardWorkspaceHandle>;
@@ -36,6 +42,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
   const [drafts, setDrafts] = useState<LocalRewardDraft[]>([]);
   const [draftId, setDraftId] = useState("");
   const [periodsOpen, setPeriodsOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [reference, setReference] = useState<ProposalGuide>();
   const periods = useRef<HTMLDetailsElement>(null);
@@ -57,6 +64,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
   const [linkInput, setLinkInput] = useState("");
   const [loadAttempt, setLoadAttempt] = useState(() => captureIncomingCheckpoint() ? 1 : 0);
   const resumeLink = useRef(captureIncomingCheckpoint());
+  const [historyTarget, setHistoryTarget] = useState<{ attempt: number; title: string; program: GuideProgram }>();
   const [verifiedStages, setVerifiedStages] = useState<CheckpointVerificationStage[]>([]);
   const [verificationError, setVerificationError] = useState("");
   const sharedStorage = `${CHECKPOINT_STORAGE}:${account?.address}`;
@@ -87,6 +95,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
 
   useEffect(() => {
     try {
+      setRecent([]);
       const saved = readLocalDrafts(localStorage.getItem(storage));
       const activeId = sessionStorage.getItem(`${storage}:active`);
       const active = saved.find((draft) => draft.id === activeId && draftFingerprint(draft.cycle) === draftFingerprint(current.current.cycle));
@@ -184,6 +193,21 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
       return false;
     }
   }
+  function verifyHistoryCheckpoint(link: string, title: string, program: GuideProgram) {
+    setHistoryTarget({ attempt: loadAttempt + 1, title, program });
+    resumeLink.current = "";
+    setLinkInput("");
+    setLoaded(null);
+    setCheckpointOnly(true);
+    setFileAction("load");
+    setOpen(true);
+    setIncoming(link);
+    setLoadAttempt(value => value + 1);
+    requestAnimationFrame(() => document.getElementById("reward-file-panel")?.scrollIntoView({ block: "start" }));
+  }
+  function openHistoricalRewards(next: RewardCycle) {
+    return openDraft(next, "review");
+  }
   function continueDraft(draft: LocalRewardDraft, program: GuideProgram) {
     const value = draft.id === draftId ? cycle : draft.cycle;
     const switching = (value.proposalProgram ?? "grip") !== program;
@@ -196,6 +220,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
     if (link.id !== loaded.id || link.hash !== loaded.version.hash) return false;
     if (!openDraft(loaded.cycle, loaded.version.manifest.resumeStep ?? "review", id)) return false;
     const entry: SharedEntry = {
+      ...checkpointMetadata(loaded.cycle),
       url: checkpointLink(window.location.origin + window.location.pathname, link),
       period: loaded.cycle.proposalPeriods?.performance || loaded.cycle.period,
       revision: loaded.version.manifest.revision,
@@ -230,7 +255,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
     setMessage("New blank worksheet started. Your previous work is saved under Working draft.");
   }
   function startPeriod(base = cycle, guide?: ProposalGuide) {
-    setReference(guide);
+    setReference(guide && redactCheckpointLinks(guide));
     setHistoryOpen(false);
     const source = rewardMonthValue(base.proposalPeriods?.performance || base.period);
     const date = new Date((source || currentRewardMonth()) + "-01T12:00:00Z");
@@ -269,7 +294,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
       const id = await publishEncryptedArchive(prepared.envelope, account.address, signMessage, prepared.quote.winc);
       const url = checkpointLink(window.location.origin + window.location.pathname, { id, key: prepared.recoveryKey, hash: prepared.version.hash });
       const manifest = prepared.version.manifest;
-      const entry: SharedEntry = { url, period: cycle.period || "Untitled period", revision: manifest.revision, cycleId: manifest.cycleId, hash: prepared.version.hash, createdAt: manifest.createdAt };
+      const entry: SharedEntry = { ...checkpointMetadata(cycle), url, period: cycle.period || "Untitled period", revision: manifest.revision, cycleId: manifest.cycleId, hash: prepared.version.hash, createdAt: manifest.createdAt };
       setResult(entry);
       setPublishedBasis(prepared.basis);
       draftShares.current.set(draftId, { entry, basis: prepared.basis });
@@ -295,7 +320,15 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
   const reset = changedTracks(periodSource ?? cycle, month, meritPeriod);
   const targetDrafts = drafts.filter(draft => !changedTracks(draft.cycle, month, meritPeriod).length &&
     (!periodSource || (draft.cycle.proposalProgram ?? "grip") === (periodSource.proposalProgram ?? "grip")));
-  const activeGuide = cycle.proposalGuides?.[cycle.proposalProgram ?? "grip"];
+  const savedGuide = cycle.proposalGuides?.[cycle.proposalProgram ?? "grip"];
+  const activeGuide = savedGuide && redactCheckpointLinks(savedGuide);
+  // Include handoffs explicitly opened this session without persisting received keys.
+  const available = new Map(recent.map(entry => [entry.hash, entry]));
+  for (const draft of drafts) {
+    const share = draftShares.current.get(draft.id);
+    if (share) available.set(share.entry.hash, share.entry);
+  }
+  const historyActions = { recent: [...available.values()], onVerify: verifyHistoryCheckpoint, onStart: startPeriod };
   const differences = loaded ? compareVersionCycles(cycle, loaded.cycle, { working: true }) : [];
   const sharedProgram = loaded?.cycle.proposalProgram ?? "grip";
   const sharedAllocation = loaded ? proposalAllocation(loaded.cycle, sharedProgram) : null;
@@ -318,7 +351,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
       </div>
       {step === "template" && <details className="reward-secondary-tools dao-history-panel" open={historyOpen} onToggle={event => setHistoryOpen(event.currentTarget.open)}>
         <summary>Grape DAO proposal history</summary>
-        {historyOpen && <ProposalHistory cycle={cycle} drafts={drafts} onContinue={continueDraft} disabled={!draftId || pending} onUse={(program, guide, newPeriod) => {
+        {historyOpen && <ProposalHistory {...historyActions} onImport={openHistoricalRewards} cycle={cycle} drafts={drafts} onContinue={continueDraft} disabled={!draftId || pending} onUse={(program, guide, newPeriod) => {
           if (newPeriod) startPeriod({ ...cycle, proposalProgram: program }, guide);
           else try {
             const next = withHistoryGuide(cycle, program, guide);
@@ -330,10 +363,12 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
           } catch { setMessage("Could not save this reference. Check local draft storage and try again."); }
         }} />}
       </details>}
-      {activeGuide && <details className="reward-secondary-tools proposal-reference">
+      {activeGuide && <details className="reward-secondary-tools proposal-reference" onToggle={event => setGuideOpen(event.currentTarget.open)}>
           <summary>Worksheet reference · {activeGuide.title}</summary>
           <a href={activeGuide.url} target="_blank" rel="noopener noreferrer">Open proposal ↗</a>
           {activeGuide.descriptionUrl && <a href={activeGuide.descriptionUrl} target="_blank" rel="noopener noreferrer"> Open description ↗</a>}
+          {step === "template" && guideOpen && savedGuide && <HistoricalRewards {...historyActions} cycle={cycle} guide={savedGuide} program={cycle.proposalProgram ?? "grip"}
+            disabled={!draftId || pending} onImport={openHistoricalRewards} />}
           {activeGuide.body && <pre>{activeGuide.body}</pre>}
         </details>}
       {step === "template" && !periodChosen && shouldShowPeriodHints(cycle, linkedWork || !!incoming) && <RewardPeriodHints onChoose={(hint) => {
@@ -457,6 +492,12 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
         {loaded && <div className="reward-checkpoint-preview">
           <h3>Verified checkpoint · revision {loaded.version.manifest.revision}</h3>
           <h4>{streamProposalTitle(loaded.cycle, sharedProgram)}</h4>
+          {historyTarget?.attempt === loadAttempt && <p>
+            Comparing with {historyTarget.title}. {historyTarget.program !== sharedProgram ||
+              !sameHistoryPeriod(historyTarget.title, loaded.cycle.proposalPeriods?.[REWARD_TEMPLATES[historyTarget.program].track] || loaded.cycle.period, historyTarget.program)
+              ? <strong role="alert">Program or period differs or couldn’t be confirmed. Check the worksheet before opening.</strong>
+              : "The program and period match. Check the author and revision before opening."}
+          </p>}
           <p>{loaded.cycle.period} · Merit: {loaded.cycle.proposalPeriods?.merit || loaded.cycle.period} · {loaded.cycle.members.length} members · {loaded.cycle.contributions.length} contribution rows</p>
           <p>Signed by <code>{loaded.version.manifest.author}</code> · Author-declared time: {new Date(loaded.version.manifest.createdAt).toLocaleString()}</p>
           {sharedAllocation && <details open><summary>Recipient wallets & rewards · {sharedAllocation.recipients.length}</summary>

@@ -5,10 +5,14 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   try {
     const id = params.get("id");
-    const result = id
-      ? (await fetchProposalSnapshot(id)).data
-      : await proposalSnapshotHistory(params.get("after") ?? undefined);
-    return Response.json(result, { headers: { "Cache-Control": "public, max-age=60" } });
+    const headers = new Headers({ "Cache-Control": "public, max-age=60" });
+    if (id) {
+      const snapshot = await fetchProposalSnapshot(id);
+      headers.set("X-Worksheet-Hash", snapshot.hash);
+      headers.set("X-Worksheet-Revision", String(snapshot.revision));
+      return Response.json(snapshot.data, { headers });
+    }
+    return Response.json(await proposalSnapshotHistory(params.get("after") ?? undefined), { headers });
   } catch {
     return Response.json({ error: "Snapshot history unavailable" }, { status: 503 });
   }

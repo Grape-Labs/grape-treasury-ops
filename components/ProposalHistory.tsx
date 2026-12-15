@@ -1,22 +1,44 @@
 "use client";
 import { useEffect, useState } from "react";
 import { governanceProposalUrl, type RecentProposalCheck, type RecentGrapeProposal } from "@/lib/governance-conflicts";
-import { filterHistory, historyDocument, historyProgram } from "@/lib/proposal-history";
-import { GUIDE_PROGRAMS, validateProposalGuide, type GuideProgram, type ProposalGuide } from "@/lib/proposal-guides";
+import HistoryWorksheets, { type WorksheetActions } from "./HistoryWorksheets";
+import RewardSheetImport from "./RewardSheetImport";
+import { linkedWorkbooks } from "@/lib/reward-workbook-links";
+import { filterHistory, historyDocument, historyProgram, withHistoryGuide } from "@/lib/proposal-history";
+import { redactCheckpointLinks, GUIDE_PROGRAMS, validateProposalGuide, type GuideProgram, type ProposalGuide } from "@/lib/proposal-guides";
 import { REWARD_TEMPLATES, proposalPeriod } from "@/lib/reward-proposals";
 import type { LocalRewardDraft } from "@/lib/reward-collaboration";
 import type { RewardCycle } from "@/lib/rewards";
 
-type Props = {
+type Props = WorksheetActions & {
   cycle: RewardCycle;
   drafts: LocalRewardDraft[];
+  onImport: (cycle: RewardCycle) => boolean;
   onContinue: (draft: LocalRewardDraft, program: GuideProgram) => void;
   disabled: boolean;
   onUse: (program: GuideProgram, guide: ProposalGuide, newPeriod: boolean) => void;
 };
 const programs = GUIDE_PROGRAMS.map(key => <option key={key} value={key}>{REWARD_TEMPLATES[key].label}</option>);
 
-function Reference({ row, cycle, disabled, onUse }: Props & { row: RecentGrapeProposal }) {
+export function HistoricalRewards({ cycle, guide, program, disabled, onImport, recent, onStart, onVerify }: WorksheetActions & Pick<Props, "cycle" | "disabled" | "onImport"> & {
+  guide: ProposalGuide;
+  program: GuideProgram;
+}) {
+  const safe = redactCheckpointLinks(guide);
+  const links = linkedWorkbooks(safe.body, safe.descriptionUrl);
+  const importer = <RewardSheetImport key={guide.id} current={cycle} program={program} linked={links} disabled={disabled}
+    onImport={imported => onImport(withHistoryGuide(imported, program, safe))} />;
+  return <>
+    <HistoryWorksheets guide={guide} program={program} disabled={disabled} recent={recent} onVerify={onVerify} onStart={onStart} />
+    {links.length ? importer : <details className="reward-secondary-tools">
+      <summary>Upload an original Excel workbook</summary>
+      <p>No Google Sheets link found. Use the complete GRIPv2 or GRIPv3 workbook.</p>
+      {importer}
+    </details>}
+  </>;
+}
+
+function Reference({ row, cycle, disabled, onUse, onImport, recent, onVerify, onStart }: Props & { row: RecentGrapeProposal }) {
   const [guide, setGuide] = useState<ProposalGuide>();
   const [program, setProgram] = useState(historyProgram(row.title) ?? cycle.proposalProgram ?? "grip");
   const [failed, setFailed] = useState(false);
@@ -38,18 +60,24 @@ function Reference({ row, cycle, disabled, onUse }: Props & { row: RecentGrapePr
     void read();
     return () => controller.abort();
   }, [row, attempt]);
-  if (failed) return <p role="alert">Couldn’t verify this reference. <button className="button" onClick={() => { setFailed(false); setAttempt(attempt + 1); }}>Retry</button></p>;
+  if (failed) return <>
+    <HistoryWorksheets guide={{ ...row, url: governanceProposalUrl(row.id), verified: false, loadedAt: "" }}
+      program={program} disabled={disabled} recent={recent} onVerify={onVerify} onStart={onStart} />
+    <p role="alert">Couldn’t verify this reference. <button className="button" onClick={() => { setFailed(false); setAttempt(attempt + 1); }}>Retry</button></p></>;
   if (!guide) return <p role="status">Checking proposal and loading description…</p>;
   const period = proposalPeriod(cycle, program);
   return <div className="proposal-reference">
-    {guide.body && <><small>Current document text · External content can change</small><pre>{guide.body}</pre></>}
+    <label>Reward program<select value={program} onChange={event => setProgram(event.target.value as GuideProgram)}>{programs}</select></label>
+    <HistoricalRewards recent={recent} onVerify={onVerify} onStart={onStart} cycle={cycle} guide={guide} program={program} disabled={disabled} onImport={onImport} />
     {guide.note && <p>{guide.note}</p>}
-    <label>Use as a reference for<select value={program} onChange={event => setProgram(event.target.value as GuideProgram)}>{programs}</select></label>
-    <p>Keep this reference in your worksheet. Past payouts and published links stay separate from the new proposal.</p>
+    {guide.body && <details className="reward-secondary-tools"><summary>Read proposal description</summary><pre>{redactCheckpointLinks(guide).body}</pre></details>}
+    <details className="reward-secondary-tools">
+    <summary>Use as a reference without importing rewards</summary>
     <div className="rewards-actions">
       {period && <button className="button primary" disabled={disabled} onClick={() => onUse(program, guide, false)}>Use for {period}</button>}
       <button className={period ? "button" : "button primary"} disabled={disabled} onClick={() => onUse(program, guide, true)}>Start another period</button>
     </div>
+    </details>
   </div>;
 }
 

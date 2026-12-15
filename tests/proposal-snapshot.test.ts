@@ -275,3 +275,25 @@ test("Gist publishing verifies the saved worksheet, includes its direct app link
     assert.equal((await request()).status, 400); assert.equal(writes, 1);
   } finally { global.fetch = original; for (const name of names) { if (env[name] === undefined) delete process.env[name]; else process.env[name] = env[name]; } }
 });
+
+test("history discovers the app's own Gist link and reports the verified hash and revision", async () => {
+  const { GET } = await import("../app/api/rewards/history/route");
+  const { historySources } = await import("../lib/history-sources");
+  const { reviewedProposalGuide } = await import("../lib/reward-proposals");
+  const { cycle, snapshot, ref } = await fixture();
+  cycle.proposalSnapshots = { grip: ref };
+  const body = streamProposal(cycle, "grip");
+  const found = historySources({ ...reviewedProposalGuide("grip"), body }, "https://treasury.example");
+  assert.deepEqual(found.snapshots, [{ id: ref.archiveId, hash: ref.hash }]);
+  const original = global.fetch;
+  global.fetch = (async input => {
+    assert.ok(String(input).endsWith("/" + ref.archiveId));
+    return Response.json(snapshot);
+  }) as typeof fetch;
+  try {
+    const response = await GET(new Request("https://treasury.example/api/rewards/history?id=" + ref.archiveId));
+    assert.equal(response.headers.get("X-Worksheet-Hash"), ref.hash);
+    assert.equal(response.headers.get("X-Worksheet-Revision"), "1");
+    assert.deepEqual(await response.json(), snapshot.data);
+  } finally { global.fetch = original; }
+});
