@@ -243,6 +243,7 @@ export async function readGuideSource(
 export async function loadProposalGuide(
   link: string,
   endpoint: string,
+  descriptionOnly = false,
 ): Promise<ProposalGuide> {
   const parsed = parseProposalGuideUrl(link);
   const result = await rpc<{ value: ChainAccount | null }>(
@@ -281,6 +282,16 @@ export async function loadProposalGuide(
       note: "Proposal verified, but source text could not be loaded. Open the original proposal to compare its wording.",
     };
   }
+  const guide = {
+    ...parsed,
+    title: data.title,
+    state: data.state,
+    verified: true,
+    loadedAt: new Date().toISOString(),
+    descriptionUrl,
+    ...source,
+  };
+  if (descriptionOnly) return guide;
   let transfers: Pick<ProposalGuide, "recipients" | "recipientNote">;
   try {
     transfers = await loadGuideRecipients(
@@ -295,14 +306,5 @@ export async function loadProposalGuide(
         "Recipient instructions could not be loaded. Retry loading this proposal to retrieve its wallets and amounts.",
     };
   }
-  return {
-    ...transfers,
-    ...parsed,
-    title: data.title,
-    state: data.state,
-    verified: true,
-    loadedAt: new Date().toISOString(),
-    descriptionUrl,
-    ...source,
-  };
+  return { ...guide, ...transfers };
 }

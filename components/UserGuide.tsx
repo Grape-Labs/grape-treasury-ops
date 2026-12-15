@@ -95,12 +95,12 @@ const treasurySteps: GuideStep[] = [
 ];
 const rewardSteps: GuideStep[] = [
   {
-    title: "Choose your reward template first",
-    lead: "Start with the program and a previous proposal to guide the current cycle.",
+    title: "Find a proposal or resume a worksheet",
+    lead: "Open Grape DAO proposal history in Setup to search on-chain records across governance accounts.",
     instructions: [
-      "Open 1. Template and choose GRIP Performance, GUBA Performance & SOL incentives, GRAPE Merit or GUBA Merit.",
-      "Select a reviewed or saved proposal from the dropdown, or paste a Grape governance.so proposal URL, load it and choose Use this proposal as guide.",
-      "Set the current proposal reward period. Your choice is saved with the draft and used in 5. Proposal & batches after the member, level and policy review.",
+      "Search for a month or quarter and filter by program or status. Program filters use titles, so clear the filter for unusually named proposals. Open the title for governance.so or the Gist for the current description.",
+      "Choose Preview & reuse to keep a reference in the current worksheet or start another period with the current setup. Check the program and dates. Historical payouts stay separate.",
+      "Open a linked local draft when its saved proposal address matches. For other worksheets, open Local drafts & signed worksheet revisions. Use a private checkpoint to recover private notes on another device.",
     ],
     destination: "rewards",
     rewardStep: "template",

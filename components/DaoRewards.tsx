@@ -320,16 +320,15 @@ export default function DaoRewards({
         <div className="rewards-actions">
           {hasCurrentDraft && <button className="button primary" onClick={() => goToStep("review")}>Continue level review</button>}
           <button className={hasCurrentDraft ? "button" : "button primary"} onClick={() => workspace.current?.startPeriod()}>Start a period</button>
-          <button className="button" onClick={() => workspace.current?.showPeriods()}>Browse periods</button>
         </div>
         <details className="reward-secondary-tools">
-        <summary>Import a worksheet · Excel, JSON, checkpoint or previous proposal</summary>
+        <summary>Import Excel / Google Sheet, JSON or checkpoint · More options</summary>
         <div className="reward-start-options">
           {([
             ["excel", "Excel / Google Sheet", "Import your reward workbook."],
             ["json", "JSON backup", "Restore a worksheet or Grape Manager export."],
             ["checkpoint", "Checkpoint link", "Continue a shared worksheet."],
-            ["proposal", "Previous proposal", "Use an earlier proposal as a reference."],
+            ["proposal", "Proposal link", "Paste a governance.so link or select a saved guide."],
           ] as const).map(([source, label, description]) => <button key={source} className="reward-start-option" aria-pressed={setupSource === source} onClick={() => {
             setSetupSource(source);
             if (source === "json") file.current?.click();

@@ -3716,3 +3716,20 @@ select.form-input,
 .proposal-pending-list table { width: 100%; text-align: left; }
 .proposal-pending-list :is(td, th) { padding: 8px; }
 :is(#proposal-pending, #proposal-review-summary, #proposal-snapshot, #reward-policy-confirmation) { scroll-margin-top: 180px; }
+
+.reward-secondary-tools.dao-history-panel > summary {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.dao-history { display: grid; gap: 14px; }
+.dao-history article { border-top: 1px solid var(--line); padding-top: 14px; }
+.dao-history .rewards-section-title { flex-wrap: wrap; gap: 12px; margin: 0; }
+.dao-history article .rewards-section-title > div:first-child { flex: 1 1 280px; display: grid; gap: 6px; }
+.dao-history small, .proposal-reference small { color: var(--muted); }
+.dao-history, .dao-history article, .proposal-reference { min-width: 0; overflow-wrap: anywhere; }
+.proposal-reference pre { max-height: 340px; overflow: auto; white-space: pre-wrap; font: inherit; background: var(--bg); padding: 16px; }
+.dao-history .proposal-reference { margin-top: 16px; }

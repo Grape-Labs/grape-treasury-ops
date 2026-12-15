@@ -104,3 +104,18 @@ test("existing drafts can resume through a failed history service; creation cann
   await assert.rejects(guardNewProposal(f.connection, plan, true), /already exists on-chain/);
   const fresh = fixture(); await assert.rejects(guardNewProposal(fresh.connection, plan), /before duplicate checks/);
 });
+
+test("DAO history includes older records without widening cached duplicate checks or reading instructions", async () => {
+  const { grapeProposalHistory } = await import("../lib/server/governance-conflicts");
+  const f = fixture();
+  const recent = await recentGrapeProposals(f.connection);
+  const count = f.queries();
+  const history = await grapeProposalHistory(f.connection);
+  assert.equal(f.queries(), count);
+  assert.deepEqual(history.proposals.slice(0, 10), recent.proposals);
+  assert.equal(history.proposals.length, 12);
+  assert.equal(history.proposals[11].id, f.rows[0].pubkey.toBase58());
+  assert.equal(history.proposals[11].descriptionUrl, "https://example.com/proposal");
+  assert.equal((await recentGrapeProposals(f.connection)).proposals.length, 10);
+  assert.equal(f.multiple(), 0);
+});

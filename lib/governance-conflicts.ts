@@ -36,7 +36,7 @@ function overlap(a: Set<string>, b: Set<string>) {
     return l[1] === r[1] && l[2] !== r[2] && (l[2] === "m" ? Math.ceil(Number(l[3]) / 3) === Number(r[3]) : Number(l[3]) === Math.ceil(Number(r[3]) / 3));
   }));
 }
-function programInTitle(value: string): RewardTemplate | undefined {
+export function programInTitle(value: string): RewardTemplate | undefined {
   const title = normalize(value), merit = /\bmerit\b/.test(title);
   if (/\bguba\b/.test(title)) return merit ? "gubaMerit" : "guba";
   if (/\bgrip(?:v[23])?\b/.test(title)) return merit ? "grapeMerit" : "grip";

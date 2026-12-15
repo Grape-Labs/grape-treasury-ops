@@ -10,17 +10,20 @@ import { encryptedArchiveQuote, publishEncryptedArchive, archiveErrorMessage, ty
 import { CHECKPOINT_STORAGE, WORKSPACE_STORAGE, fetchSharedCheckpoint, checkpointLink, parseCheckpointLink, hasCheckpointLink, checkpointBasis, draftFingerprint, readLocalDrafts, retainWorkingDraft, type LocalRewardDraft, type CheckpointVerificationStage } from "@/lib/reward-collaboration";
 import { compareRewards } from "@/lib/reward-comparison";
 import { proposalSnapshotData } from "@/lib/proposal-snapshot";
+import ProposalHistory from "./ProposalHistory";
+import { withHistoryGuide } from "@/lib/proposal-history";
+import type { GuideProgram, ProposalGuide } from "@/lib/proposal-guides";
 import RewardPeriods from "./RewardPeriods";
 import { changedTracks, currentRewardMonth, newPeriodWorksheet, rewardMonthValue, rewardMonthLabel, startRewardMonth } from "@/lib/reward-period";
 import { download } from "@/lib/treasury";
 import RewardPeriodHints from "./RewardPeriodHints";
 import RewardVersions from "./RewardVersions";
 import { shouldShowPeriodHints } from "@/lib/reward-period-hints";
-import { proposalAllocation, streamProposalTitle } from "@/lib/reward-proposals";
+import { REWARD_TEMPLATES, proposalAllocation, streamProposalTitle } from "@/lib/reward-proposals";
 
 type Prepared = { version: RewardVersion; envelope: EncryptedRewardVersion; recoveryKey: string; basis: string; quote: EncryptedArchiveQuote };
 type SharedEntry = { url: string; period: string; revision: number; cycleId: string; hash: string; createdAt: string };
-export type RewardWorkspaceHandle = { openImported: (cycle: RewardCycle) => boolean; showLoad: () => void; startPeriod: () => void; showPeriods: () => void };
+export type RewardWorkspaceHandle = { openImported: (cycle: RewardCycle) => boolean; showLoad: () => void; startPeriod: () => void };
 export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onImportJson, ref, editPeriodRequest = 0 }: {
   ref?: Ref<RewardWorkspaceHandle>;
   onImportJson: () => void;
@@ -33,6 +36,8 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
   const [drafts, setDrafts] = useState<LocalRewardDraft[]>([]);
   const [draftId, setDraftId] = useState("");
   const [periodsOpen, setPeriodsOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [reference, setReference] = useState<ProposalGuide>();
   const periods = useRef<HTMLDetailsElement>(null);
   useEffect(() => { setPrivateSummary(undefined); setPrivateStatus(""); setPrivateDiff([]); }, [cycle.proposalProgram, storage]);
   const [privateSummary, setPrivateSummary] = useState<ReturnType<typeof compareRewards>>();
@@ -66,6 +71,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
   const periodEditor = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!editPeriodRequest) return;
+    setReference(undefined);
     setPeriodSource(null);
     setMonth(rewardMonthValue(current.current.cycle.proposalPeriods?.performance || current.current.cycle.period));
     setMeritPeriod(current.current.cycle.proposalPeriods?.merit || current.current.cycle.period);
@@ -168,6 +174,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
       onOpen(next, position);
       setPeriodChosen(true);
       setEditingPeriod(false);
+      setHistoryOpen(false);
       setPeriodsOpen(false);
       if (periods.current) periods.current.open = false;
       setMessage(`Working on ${next.proposalPeriods?.performance || next.period || "the selected period"}.`);
@@ -176,6 +183,11 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
       setMessage(error instanceof Error ? error.message : "Draft could not be opened safely.");
       return false;
     }
+  }
+  function continueDraft(draft: LocalRewardDraft, program: GuideProgram) {
+    const value = draft.id === draftId ? cycle : draft.cycle;
+    const switching = (value.proposalProgram ?? "grip") !== program;
+    openDraft(switching ? { ...value, proposalProgram: program, policyConfirmed: false } : value, "review", switching ? undefined : draft.id);
   }
   function openVerifiedCheckpoint() {
     if (!loaded) return false;
@@ -217,7 +229,9 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
     setPeriodChosen(false);
     setMessage("New blank worksheet started. Your previous work is saved under Working draft.");
   }
-  function startPeriod(base = cycle) {
+  function startPeriod(base = cycle, guide?: ProposalGuide) {
+    setReference(guide);
+    setHistoryOpen(false);
     const source = rewardMonthValue(base.proposalPeriods?.performance || base.period);
     const date = new Date((source || currentRewardMonth()) + "-01T12:00:00Z");
     const quarter = /Q([1-4])\s+(\d{4})/i.exec(base.proposalPeriods?.merit || base.period);
@@ -232,11 +246,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
     setEditingPeriod(true);
     requestAnimationFrame(() => { periodEditor.current?.focus(); periodEditor.current?.scrollIntoView({ block: "center" }); });
   }
-  useImperativeHandle(ref, () => ({ startPeriod, showPeriods: () => {
-    if (!periods.current) return;
-    periods.current.open = !periods.current.open;
-    if (periods.current.open) periods.current.scrollIntoView({ block: "center" });
-  }, openImported: (next) => openDraft({ ...next, policyConfirmed: false }, "review"), showLoad: () => { setCheckpointOnly(true); setFileAction("load"); setOpen(true); } }));
+  useImperativeHandle(ref, () => ({ startPeriod, openImported: (next) => openDraft({ ...next, policyConfirmed: false }, "review"), showLoad: () => { setCheckpointOnly(true); setFileAction("load"); setOpen(true); } }));
   async function prepareShare() {
     if (!account || (result && basis === publishedBasis)) return;
     setPending(true); setMessage(""); setResult(null); setConsent(false); setPaymentRequired(false);
@@ -285,6 +295,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
   const reset = changedTracks(periodSource ?? cycle, month, meritPeriod);
   const targetDrafts = drafts.filter(draft => !changedTracks(draft.cycle, month, meritPeriod).length &&
     (!periodSource || (draft.cycle.proposalProgram ?? "grip") === (periodSource.proposalProgram ?? "grip")));
+  const activeGuide = cycle.proposalGuides?.[cycle.proposalProgram ?? "grip"];
   const differences = loaded ? compareVersionCycles(cycle, loaded.cycle, { working: true }) : [];
   const sharedProgram = loaded?.cycle.proposalProgram ?? "grip";
   const sharedAllocation = loaded ? proposalAllocation(loaded.cycle, sharedProgram) : null;
@@ -305,6 +316,26 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
           {(["load", "save", "share"] as const).map((action) => <button key={action} className="button" disabled={pending} aria-expanded={open && fileAction === action} aria-controls="reward-file-panel" onClick={() => { setOpen(!open || fileAction !== action); setFileAction(action); setCheckpointOnly(false); }}>{action === "load" ? <FolderOpen size={16} /> : action === "save" ? <Save size={16} /> : <Share2 size={16} />}{action === "load" ? "Load" : action === "save" ? "Save" : "Share"}</button>)}
         </div>
       </div>
+      {step === "template" && <details className="reward-secondary-tools dao-history-panel" open={historyOpen} onToggle={event => setHistoryOpen(event.currentTarget.open)}>
+        <summary>Grape DAO proposal history</summary>
+        {historyOpen && <ProposalHistory cycle={cycle} drafts={drafts} onContinue={continueDraft} disabled={!draftId || pending} onUse={(program, guide, newPeriod) => {
+          if (newPeriod) startPeriod({ ...cycle, proposalProgram: program }, guide);
+          else try {
+            const next = withHistoryGuide(cycle, program, guide);
+            persist(draftId, next);
+            onCheckpoint(next);
+            setEditingPeriod(false);
+            setHistoryOpen(false);
+            setMessage(`Saved a reference for ${REWARD_TEMPLATES[program].label}. Review the policy again before publishing.`);
+          } catch { setMessage("Could not save this reference. Check local draft storage and try again."); }
+        }} />}
+      </details>}
+      {activeGuide && <details className="reward-secondary-tools proposal-reference">
+          <summary>Worksheet reference · {activeGuide.title}</summary>
+          <a href={activeGuide.url} target="_blank" rel="noopener noreferrer">Open proposal ↗</a>
+          {activeGuide.descriptionUrl && <a href={activeGuide.descriptionUrl} target="_blank" rel="noopener noreferrer"> Open description ↗</a>}
+          {activeGuide.body && <pre>{activeGuide.body}</pre>}
+        </details>}
       {step === "template" && !periodChosen && shouldShowPeriodHints(cycle, linkedWork || !!incoming) && <RewardPeriodHints onChoose={(hint) => {
         const track = hint.program === "grip" || hint.program === "guba" ? "performance" : "merit";
         const saved = drafts.filter((draft) => (draft.cycle.proposalPeriods?.[track] || draft.cycle.period) === hint.period && (draft.cycle.proposalProgram ?? "grip") === hint.program);
@@ -317,13 +348,9 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
         openDraft(next, "template");
       }} />}
       {step === "template" && <details ref={periods} onToggle={event => setPeriodsOpen(event.currentTarget.open)} className="reward-secondary-tools">
-        <summary>Periods & revisions</summary>
+        <summary>Local drafts &amp; signed worksheet revisions</summary>
         {periodsOpen && <RewardPeriods drafts={drafts} disabled={!draftId || pending}
-          onContinue={(draft, program) => {
-            const value = draft.id === draftId ? cycle : draft.cycle;
-            const switching = (value.proposalProgram ?? "grip") !== program;
-            openDraft(switching ? { ...value, proposalProgram: program, policyConfirmed: false } : value, "review", switching ? undefined : draft.id);
-          }}
+          onContinue={continueDraft}
           onStart={startPeriod} />}
         <a href="/rewards/history" target="_blank" rel="noopener noreferrer">Public snapshot archive ↗</a>
       {recent.length > 1 && <details className="reward-secondary-tools">
@@ -373,11 +400,12 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
           else {
             const next = periodSource ? newPeriodWorksheet(periodSource, month, meritPeriod.trim()) : startRewardMonth(cycle, month);
             next.proposalPeriods = { performance: period, merit: meritPeriod.trim() };
-            openDraft(next, "template");
+            openDraft(reference ? withHistoryGuide(next, next.proposalProgram ?? "grip", reference) : next, "template");
           }
         } catch (error) { setMessage(error instanceof Error ? error.message : "Choose a valid period."); }
       }}>
         <h3>{periodSource ? "Start a reward period" : "Choose the period to work on"}</h3>
+        {reference && periodSource && <p>{targetDrafts.length ? "Opening an existing draft keeps its references unchanged. Choose other dates to create a draft with this reference." : `Reference for ${REWARD_TEMPLATES[periodSource.proposalProgram ?? "grip"].label} · ${reference.title}`}</p>}
         {targetDrafts.length ? <p>An existing worksheet matches these dates. Open it to continue.</p> : periodSource ? <>
           <p>Copy members, assignments and budgets from {periodSource.period || "the current setup"}. Review the budgets again before publishing.</p>
           <p>Performance · {reset.includes("performance") ? "Reset levels and notes" : "Keep levels and notes"} · Merit · {reset.includes("merit") ? "Reset levels and notes" : "Keep levels and notes"}</p>

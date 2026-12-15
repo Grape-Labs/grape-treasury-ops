@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
       );
     }
     return privateResponse({
-      guide: await loadProposalGuide(canonical, membershipRpc()),
+      guide: await loadProposalGuide(canonical, membershipRpc(), body.descriptionOnly === true),
     });
   } catch (error) {
     // RPC/network errors can contain credential-bearing endpoint details.

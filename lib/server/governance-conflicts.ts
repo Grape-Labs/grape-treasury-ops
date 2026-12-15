@@ -2,7 +2,7 @@ import bs58 from "bs58";
 import { PublicKey } from "@solana/web3.js";
 import type { Connection, AccountInfo } from "@solana/web3.js";
 import { GOVERNANCE_PROGRAM, GRAPE_MINT, GRAPE_REALM, type ChainAccount } from "../membership";
-import { RECENT_PROPOSAL_LIMIT, conflictBlockers, type RecentProposalCheck, type RecentGrapeProposal, type ProposalConflictTarget } from "../governance-conflicts";
+import { RECENT_PROPOSAL_LIMIT, conflictBlockers, type RecentProposalCheck, type ProposalConflictTarget } from "../governance-conflicts";
 import { decodeGuideProposal, assertGuideGovernance } from "./proposal-guides";
 import { sha256 } from "../reward-versions";
 import { AuthError } from "./auth";
@@ -20,7 +20,7 @@ export class ProposalConflictError extends AuthError {
     super("A recent Grape DAO proposal may already cover these rewards. Review the matching proposal before creating another draft.", 409);
   }
 }
-export async function collectRecentGrapeProposals(connection: Connection): Promise<RecentProposalCheck> {
+async function scanGrapeProposals(connection: Connection): Promise<RecentProposalCheck> {
   let stage = "realm verification";
   try {
     const realm = await connection.getAccountInfo(REALM, "confirmed");
@@ -52,8 +52,8 @@ export async function collectRecentGrapeProposals(connection: Connection): Promi
         return { id: row.pubkey.toBase58(), ...data };
       });
     })).flat();
-    const latest = [...new Map(proposals.map((p) => [p.id, p])).values()].sort((a, b) => Date.parse(b.createdAt ?? "1970-01-01") - Date.parse(a.createdAt ?? "1970-01-01") || a.id.localeCompare(b.id)).slice(0, RECENT_PROPOSAL_LIMIT);
-    return { checkedAt: new Date().toISOString(), proposals: latest.map(({ id, title, state, createdAt, descriptionUrl }) => ({ id, title, state, createdAt, descriptionUrl })) };
+    const sorted = [...new Map(proposals.map((p) => [p.id, p])).values()].sort((a, b) => Date.parse(b.createdAt ?? "1970-01-01") - Date.parse(a.createdAt ?? "1970-01-01") || a.id.localeCompare(b.id));
+    return { checkedAt: new Date().toISOString(), proposals: sorted.map(({ id, title, state, createdAt, descriptionUrl }) => ({ id, title, state, createdAt, descriptionUrl })) };
   } catch (error) {
     const detail = error instanceof Error ? error.message : "";
     const reason = /429|too many requests|rate.limit/i.test(detail)
@@ -67,14 +67,23 @@ export async function collectRecentGrapeProposals(connection: Connection): Promi
   }
 }
 let memo: { key: string; value?: RecentProposalCheck; until: number; pending?: Promise<RecentProposalCheck> } | undefined;
-export async function recentGrapeProposals(connection: Connection, fresh = false) {
+export async function grapeProposalHistory(connection: Connection, fresh = false) {
   const key = await sha256(connection.rpcEndpoint);
   if (memo?.key === key && memo.pending) return memo.pending;
   if (!fresh && memo?.key === key && memo.value && memo.until > Date.now()) return memo.value;
-  const entry = { key, until: 0, pending: collectRecentGrapeProposals(connection) } as NonNullable<typeof memo>;
+  const entry = { key, until: 0, pending: scanGrapeProposals(connection) } as NonNullable<typeof memo>;
   memo = entry;
   try { const result = await entry.pending!; entry.value = result; entry.until = Date.now() + 20000; return result; }
   finally { entry.pending = undefined; }
+}
+function latestTen(history: RecentProposalCheck): RecentProposalCheck {
+  return { ...history, proposals: history.proposals.slice(0, RECENT_PROPOSAL_LIMIT) };
+}
+export async function collectRecentGrapeProposals(connection: Connection) {
+  return latestTen(await scanGrapeProposals(connection));
+}
+export async function recentGrapeProposals(connection: Connection, fresh = false) {
+  return latestTen(await grapeProposalHistory(connection, fresh));
 }
 export async function assertNoRecentProposalConflict(connection: Connection, target: ProposalConflictTarget, reviewed: string[] = []) {
   const check = await recentGrapeProposals(connection, true);

@@ -6,7 +6,7 @@ import { Connection } from "@solana/web3.js";
 import { GOVERNANCE_PROGRAM } from "@/lib/membership";
 import { validAddress } from "@/lib/treasury";
 import { proposalConflictTarget, assessProposalConflicts } from "@/lib/governance-conflicts";
-import { recentGrapeProposals, assertNoRecentProposalConflict, guardNewProposal } from "@/lib/server/governance-conflicts";
+import { grapeProposalHistory, recentGrapeProposals, assertNoRecentProposalConflict, guardNewProposal } from "@/lib/server/governance-conflicts";
 import {
   assertOrigin,
   requireMembership,
@@ -42,6 +42,7 @@ export async function POST(request: NextRequest) {
     );
     const stages: Record<string, string> = {
       source: "Resolving treasury", prepare: "Preparing proposal", build: "Building transaction",
+      history: "Reading Grape DAO history",
       recent: "Checking recent Grape proposals",
       buildBatch: "Building transaction", send: "Submitting transaction", verify: "Verifying proposal",
     };
@@ -51,6 +52,7 @@ export async function POST(request: NextRequest) {
       disableRetryOnRateLimit: true,
       fetch: governanceFetch,
     });
+    if (body.action === "history") return privateResponse(await grapeProposalHistory(connection, body.refresh === true));
     if (body.action === "recent") return privateResponse(await recentGrapeProposals(connection, body.refresh === true));
     if (body.action === "source") {
       if (

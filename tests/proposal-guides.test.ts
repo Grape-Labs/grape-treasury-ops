@@ -194,6 +194,11 @@ test("loader verifies proposal and DAO before loading source text", async () => 
     assert.equal(guide.url, url);
     assert.match(guide.body!, /Source summary/);
     assert.equal(calls, 3);
+    const preview = await loadProposalGuide(url, "https://trusted.example", true);
+    assert.equal(preview.body, guide.body);
+    assert.equal(preview.recipients, undefined);
+    assert.equal(preview.recipientNote, undefined);
+    assert.equal(calls, 6);
   } finally {
     global.fetch = original;
   }
