@@ -59,3 +59,21 @@ test("a fresh period carries assignments and budgets without carrying earned sco
   assert.deepEqual(next.calls, []);
   assert.equal(prior.contributions[0].level, 100);
 });
+
+test("mid-quarter rollover keeps Merit scores, notes, reviews and links", () => {
+  const prior = freshCycle();
+  prior.proposalPeriods = { performance: "October 2026", merit: "Q4 2026" };
+  prior.contributions = ["performance", "merit"].map(track => ({
+    id: track, category: prior.categories.find(item => item.track === track)!.id,
+    member: "member", level: 100, reviewed: true, evidence: track,
+  }));
+  prior.proposalDocuments = { grip: { url: "https://example.com/g" }, grapeMerit: { url: "https://example.com/m" } };
+  const next = newPeriodWorksheet(prior, "2026-11", "Q4 2026");
+  assert.equal(next.contributions[0].level, 0);
+  assert.deepEqual(next.contributions[1], prior.contributions[1]);
+  assert.deepEqual(next.proposalDocuments, { grapeMerit: prior.proposalDocuments.grapeMerit });
+  assert.equal(prior.contributions[0].level, 100);
+  const quarter = newPeriodWorksheet(prior, "2026-10", "Q1 2027");
+  assert.equal(quarter.contributions[1].level, 0);
+  assert.equal(quarter.contributions[0].level, 100);
+});

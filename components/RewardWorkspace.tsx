@@ -8,7 +8,10 @@ import { createRewardVersion, restoreRewardVersion, compareVersionCycles, CALCUL
 import { encryptRewardVersion, type EncryptedRewardVersion } from "@/lib/reward-encryption";
 import { encryptedArchiveQuote, publishEncryptedArchive, archiveErrorMessage, type EncryptedArchiveQuote } from "@/lib/reward-archive-upload";
 import { CHECKPOINT_STORAGE, WORKSPACE_STORAGE, fetchSharedCheckpoint, checkpointLink, parseCheckpointLink, hasCheckpointLink, checkpointBasis, draftFingerprint, readLocalDrafts, retainWorkingDraft, type LocalRewardDraft, type CheckpointVerificationStage } from "@/lib/reward-collaboration";
-import { currentRewardMonth, newPeriodWorksheet, rewardMonthValue, rewardMonthLabel, startRewardMonth } from "@/lib/reward-period";
+import { compareRewards } from "@/lib/reward-comparison";
+import { proposalSnapshotData } from "@/lib/proposal-snapshot";
+import RewardPeriods from "./RewardPeriods";
+import { changedTracks, currentRewardMonth, newPeriodWorksheet, rewardMonthValue, rewardMonthLabel, startRewardMonth } from "@/lib/reward-period";
 import { download } from "@/lib/treasury";
 import RewardPeriodHints from "./RewardPeriodHints";
 import RewardVersions from "./RewardVersions";
@@ -17,7 +20,7 @@ import { proposalAllocation, streamProposalTitle } from "@/lib/reward-proposals"
 
 type Prepared = { version: RewardVersion; envelope: EncryptedRewardVersion; recoveryKey: string; basis: string; quote: EncryptedArchiveQuote };
 type SharedEntry = { url: string; period: string; revision: number; cycleId: string; hash: string; createdAt: string };
-export type RewardWorkspaceHandle = { openImported: (cycle: RewardCycle) => boolean; showLoad: () => void; startPeriod: () => void };
+export type RewardWorkspaceHandle = { openImported: (cycle: RewardCycle) => boolean; showLoad: () => void; startPeriod: () => void; showPeriods: () => void };
 export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onImportJson, ref, editPeriodRequest = 0 }: {
   ref?: Ref<RewardWorkspaceHandle>;
   onImportJson: () => void;
@@ -29,6 +32,12 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
   const storage = `${WORKSPACE_STORAGE}:${account?.address}`;
   const [drafts, setDrafts] = useState<LocalRewardDraft[]>([]);
   const [draftId, setDraftId] = useState("");
+  const [periodsOpen, setPeriodsOpen] = useState(false);
+  const periods = useRef<HTMLDetailsElement>(null);
+  useEffect(() => { setPrivateSummary(undefined); setPrivateStatus(""); setPrivateDiff([]); }, [cycle.proposalProgram, storage]);
+  const [privateSummary, setPrivateSummary] = useState<ReturnType<typeof compareRewards>>();
+  const [privateDiff, setPrivateDiff] = useState<ReturnType<typeof compareVersionCycles>>([]);
+  const [privateStatus, setPrivateStatus] = useState("");
   const [recent, setRecent] = useState<SharedEntry[]>([]);
   const [open, setOpen] = useState(() => !!captureIncomingCheckpoint()), [pending, setPending] = useState(false);
   const [checkpointOnly, setCheckpointOnly] = useState(false);
@@ -51,13 +60,13 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
   const [loaded, setLoaded] = useState<{ version: RewardVersion; cycle: RewardCycle; id: string } | null>(null);
   const [month, setMonth] = useState(() => rewardMonthValue(cycle.proposalPeriods?.performance || cycle.period));
   const [meritPeriod, setMeritPeriod] = useState(cycle.proposalPeriods?.merit || cycle.period);
-  const [startingPeriod, setStartingPeriod] = useState(false);
+  const [periodSource, setPeriodSource] = useState<RewardCycle | null>(null);
   const [editingPeriod, setEditingPeriod] = useState(false);
   const [periodChosen, setPeriodChosen] = useState(false);
   const periodEditor = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!editPeriodRequest) return;
-    setStartingPeriod(false);
+    setPeriodSource(null);
     setMonth(rewardMonthValue(current.current.cycle.proposalPeriods?.performance || current.current.cycle.period));
     setMeritPeriod(current.current.cycle.proposalPeriods?.merit || current.current.cycle.period);
     setEditingPeriod(true);
@@ -159,6 +168,8 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
       onOpen(next, position);
       setPeriodChosen(true);
       setEditingPeriod(false);
+      setPeriodsOpen(false);
+      if (periods.current) periods.current.open = false;
       setMessage(`Working on ${next.proposalPeriods?.performance || next.period || "the selected period"}.`);
       return true;
     } catch (error) {
@@ -206,23 +217,26 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
     setPeriodChosen(false);
     setMessage("New blank worksheet started. Your previous work is saved under Working draft.");
   }
-  function startPeriod() {
-    const source = rewardMonthValue(cycle.proposalPeriods?.performance || cycle.period);
-    const date = source ? new Date(source + "-01T12:00:00Z") : null;
-    if (date) {
-      const quarter = /Q([1-4])\s+(\d{4})/i.exec(cycle.proposalPeriods?.merit || cycle.period);
-      if (quarter && (cycle.proposalProgram === "grapeMerit" || cycle.proposalProgram === "gubaMerit")) {
-        date.setUTCFullYear(Number(quarter[2]), Number(quarter[1]) * 3, 1);
-      } else date.setUTCMonth(date.getUTCMonth() + 1);
-    }
-    const suggested = date ? date.toISOString().slice(0, 7) : currentRewardMonth();
+  function startPeriod(base = cycle) {
+    const source = rewardMonthValue(base.proposalPeriods?.performance || base.period);
+    const date = new Date((source || currentRewardMonth()) + "-01T12:00:00Z");
+    const quarter = /Q([1-4])\s+(\d{4})/i.exec(base.proposalPeriods?.merit || base.period);
+    if (quarter && (base.proposalProgram === "grapeMerit" || base.proposalProgram === "gubaMerit")) {
+      date.setUTCFullYear(Number(quarter[2]), Number(quarter[1]) * 3, 1);
+    } else if (source) date.setUTCMonth(date.getUTCMonth() + 1);
+    const suggested = date.toISOString().slice(0, 7);
     setMonth(suggested);
     setMeritPeriod(`Q${Math.ceil(Number(suggested.slice(5)) / 3)} ${suggested.slice(0, 4)}`);
-    setStartingPeriod(true);
+    if (periods.current) periods.current.open = false;
+    setPeriodSource(base);
     setEditingPeriod(true);
     requestAnimationFrame(() => { periodEditor.current?.focus(); periodEditor.current?.scrollIntoView({ block: "center" }); });
   }
-  useImperativeHandle(ref, () => ({ startPeriod, openImported: (next) => openDraft({ ...next, policyConfirmed: false }, "review"), showLoad: () => { setCheckpointOnly(true); setFileAction("load"); setOpen(true); } }));
+  useImperativeHandle(ref, () => ({ startPeriod, showPeriods: () => {
+    if (!periods.current) return;
+    periods.current.open = !periods.current.open;
+    if (periods.current.open) periods.current.scrollIntoView({ block: "center" });
+  }, openImported: (next) => openDraft({ ...next, policyConfirmed: false }, "review"), showLoad: () => { setCheckpointOnly(true); setFileAction("load"); setOpen(true); } }));
   async function prepareShare() {
     if (!account || (result && basis === publishedBasis)) return;
     setPending(true); setMessage(""); setResult(null); setConsent(false); setPaymentRequired(false);
@@ -268,6 +282,9 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
     finally { setPending(false); }
   }
   const monthLabel = /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? rewardMonthLabel(month) : "";
+  const reset = changedTracks(periodSource ?? cycle, month, meritPeriod);
+  const targetDrafts = drafts.filter(draft => !changedTracks(draft.cycle, month, meritPeriod).length &&
+    (!periodSource || (draft.cycle.proposalProgram ?? "grip") === (periodSource.proposalProgram ?? "grip")));
   const differences = loaded ? compareVersionCycles(cycle, loaded.cycle, { working: true }) : [];
   const sharedProgram = loaded?.cycle.proposalProgram ?? "grip";
   const sharedAllocation = loaded ? proposalAllocation(loaded.cycle, sharedProgram) : null;
@@ -293,34 +310,84 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
         const saved = drafts.filter((draft) => (draft.cycle.proposalPeriods?.[track] || draft.cycle.period) === hint.period && (draft.cycle.proposalProgram ?? "grip") === hint.program);
         if (saved.length > 1) { setMessage(`Several ${hint.period} drafts exist. Choose the revision in Working draft.`); return; }
         if (saved[0]) { openDraft(saved[0].cycle, saved[0].step, saved[0].id); return; }
-        const next = startRewardMonth(cycle, track === "performance" ? hint.month : rewardMonthValue(cycle.proposalPeriods?.performance || cycle.period) || hint.month);
+        const targetMonth = track === "performance" ? hint.month : rewardMonthValue(cycle.proposalPeriods?.performance || cycle.period) || hint.month;
+        const next = newPeriodWorksheet(cycle, targetMonth, track === "merit" ? hint.period : cycle.proposalPeriods?.merit || `Q${Math.ceil(Number(targetMonth.slice(5)) / 3)} ${targetMonth.slice(0,4)}`);
         next.proposalProgram = hint.program;
         next.proposalPeriods = { performance: next.proposalPeriods!.performance, merit: track === "merit" ? hint.period : cycle.proposalPeriods?.merit || next.proposalPeriods!.merit };
         openDraft(next, "template");
       }} />}
+      {step === "template" && <details ref={periods} onToggle={event => setPeriodsOpen(event.currentTarget.open)} className="reward-secondary-tools">
+        <summary>Periods & revisions</summary>
+        {periodsOpen && <RewardPeriods drafts={drafts} disabled={!draftId || pending}
+          onContinue={(draft, program) => {
+            const value = draft.id === draftId ? cycle : draft.cycle;
+            const switching = (value.proposalProgram ?? "grip") !== program;
+            openDraft(switching ? { ...value, proposalProgram: program, policyConfirmed: false } : value, "review", switching ? undefined : draft.id);
+          }}
+          onStart={startPeriod} />}
+        <a href="/rewards/history" target="_blank" rel="noopener noreferrer">Public snapshot archive ↗</a>
+      {recent.length > 1 && <details className="reward-secondary-tools">
+        <summary>Compare private checkpoints</summary>
+        <form onSubmit={async event => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          const [from, to] = ["From", "To"].map(name => recent.find(item => item.hash === form.get(name)));
+          if (!from || !to || from === to) return setPrivateStatus("Choose two different checkpoints.");
+          setPending(true);
+          setPrivateStatus("Verifying both checkpoints…");
+          setPrivateDiff([]);
+          setPrivateSummary(undefined);
+          try {
+            const [before, after] = await Promise.all([from, to].map(item => fetchSharedCheckpoint(parseCheckpointLink(item.url))));
+            const diff = compareVersionCycles(before.cycle, after.cycle, { working: true });
+            const program = cycle.proposalProgram ?? "grip";
+            const left = proposalSnapshotData(before.cycle, program);
+            const right = proposalSnapshotData(after.cycle, program);
+            if (left.period === right.period) setPrivateSummary(compareRewards(left, right));
+            setPrivateDiff(diff);
+            setPrivateStatus(`${diff.length} changes in private worksheets`);
+          } catch { setPrivateStatus("Could not verify both checkpoints. Retry comparison."); }
+          finally { setPending(false); }
+        }}>
+          <div className="rewards-fields">{["From", "To"].map((name, i) => <label key={name}>{name}
+            <select disabled={pending} name={name} defaultValue={recent[1-i].hash} onChange={() => {setPrivateDiff([]); setPrivateSummary(undefined); setPrivateStatus("");}}>
+              {recent.map(item => <option value={item.hash} key={item.hash}>{item.period} · r{item.revision} · {item.hash.slice(0,8)}</option>)}
+            </select>
+          </label>)}</div>
+          <button disabled={pending} className="button">Compare privately</button>
+          <p role="status">{privateStatus}</p>
+          {privateSummary && <p>{privateSummary.affected.length} recipient wallets changed · {privateSummary.totals.map(({token, delta}) => `${delta > 0 ? "+" : ""}${delta} ${token.toUpperCase()}`).join(" · ")}</p>}
+          <div className="reward-share-diff">{privateDiff.map(change => <div key={change.path}><strong>{change.path}</strong><pre>{change.before} → {change.after}</pre></div>)}</div>
+        </form>
+      </details>}
+      </details>}
       <div ref={periodEditor} tabIndex={-1} className="reward-period-editor">
       {editingPeriod && <form onSubmit={(event) => {
         event.preventDefault();
         try {
           const period = rewardMonthLabel(month);
-          const matches = drafts.filter((draft) => (draft.cycle.proposalPeriods?.performance || draft.cycle.period) === period && (draft.cycle.proposalPeriods?.merit || draft.cycle.period) === meritPeriod.trim());
+          const matches = targetDrafts;
           const saved = matches.find((draft) => draft.id === draftId) ?? matches[0];
           if (matches.length > 1 && !matches.some((draft) => draft.id === draftId)) { setMessage(`There are ${matches.length} drafts for ${period}. Choose the revision you want in Working draft.`); return; }
           if (saved) openDraft(saved.id === draftId ? cycle : saved.cycle, saved.step, saved.id);
           else {
-            const next = startingPeriod ? newPeriodWorksheet(cycle, month, meritPeriod.trim()) : startRewardMonth(cycle, month);
+            const next = periodSource ? newPeriodWorksheet(periodSource, month, meritPeriod.trim()) : startRewardMonth(cycle, month);
             next.proposalPeriods = { performance: period, merit: meritPeriod.trim() };
             openDraft(next, "template");
           }
         } catch (error) { setMessage(error instanceof Error ? error.message : "Choose a valid period."); }
       }}>
-        <h3>{startingPeriod ? "Start a reward period" : "Choose the period to work on"}</h3>
-        <p>{startingPeriod ? "Open an existing period or start a separate worksheet with the current members, task assignments and budgets. Both tracks start with blank scores and notes in a new worksheet." : "Continue an existing draft, or create a separate copy for another period. The current draft will be kept."}</p>
+        <h3>{periodSource ? "Start a reward period" : "Choose the period to work on"}</h3>
+        {targetDrafts.length ? <p>An existing worksheet matches these dates. Open it to continue.</p> : periodSource ? <>
+          <p>Copy members, assignments and budgets from {periodSource.period || "the current setup"}. Review the budgets again before publishing.</p>
+          <p>Performance · {reset.includes("performance") ? "Reset levels and notes" : "Keep levels and notes"} · Merit · {reset.includes("merit") ? "Reset levels and notes" : "Keep levels and notes"}</p>
+          {periodSource.sheetImport?.mode === "snapshot" && <p>New worksheets recalculate payouts from levels using the workbook’s rules.</p>}
+        </> : <p>Create a separate copy with existing levels for another period.</p>}
         <div className="rewards-fields">
           <label>Performance month<input type="month" required value={month} onChange={(event) => { setMonth(event.target.value); if (/^\d{4}-(0[1-9]|1[0-2])$/.test(event.target.value)) { const matching = drafts.filter((draft) => (draft.cycle.proposalPeriods?.performance || draft.cycle.period) === rewardMonthLabel(event.target.value)); setMeritPeriod(matching.length === 1 ? (matching[0].cycle.proposalPeriods?.merit || matching[0].cycle.period) : `Q${Math.ceil(Number(event.target.value.slice(5)) / 3)} ${event.target.value.slice(0, 4)}`); } }} /></label>
           <label>Merit period<input required maxLength={100} value={meritPeriod} onChange={(event) => setMeritPeriod(event.target.value)} /></label>
         </div>
-        <button className="button primary" disabled={pending || !draftId || !monthLabel || !meritPeriod.trim()}>Open {monthLabel || "selected period"}</button>
+        <button className="button primary" disabled={pending || !draftId || !monthLabel || !meritPeriod.trim()}>{targetDrafts.length ? "Open" : "Create"} {monthLabel || "selected period"}</button>
         <button type="button" className="button" onClick={() => setEditingPeriod(false)}>Cancel</button>
       </form>}
       </div>

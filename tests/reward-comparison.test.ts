@@ -1,0 +1,31 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { freshCycle } from "../lib/rewards";
+import { proposalSnapshotData } from "../lib/proposal-snapshot";
+import { compareRewards, publicPeriodSetup } from "../lib/reward-comparison";
+
+test("period comparisons use wallet identity, positive and removed payouts, and anonymous scores", () => {
+  const cycle = freshCycle();
+  cycle.period = "October 2026";
+  cycle.performance.grape = 100;
+  const before = proposalSnapshotData(cycle, "grip");
+  const wallet = "11111111111111111111111111111111";
+  before.rows = [{ participant: "Participant 1", wallet, amounts: { grape: "5" }, levels: [{ task: before.tasks[0].id, level: 100 }] }];
+  before.tokens[0].distribution = "5";
+  const after = structuredClone(before);
+  after.tokens[0].distribution = "3.123456";
+  after.rows[0].amounts.grape = "3.123456";
+  after.rows[0].levels[0].level = 66;
+  const diff = compareRewards(before, after);
+  assert.deepEqual(diff.affected, [wallet]);
+  assert.equal(diff.totals[0].delta, -1.876544);
+  assert.equal(diff.changes[0].to, "66%");
+  after.rows = [];
+  assert.deepEqual(compareRewards(before, after).affected, [wallet]);
+  const setup = publicPeriodSetup(before);
+  assert.equal(setup.performance.grape, 100);
+  assert.equal(setup.contributions[0].level, 0);
+  assert.equal(setup.members[0].wallet, wallet);
+  after.period = "December 2026";
+  assert.throws(() => compareRewards(before, after));
+});

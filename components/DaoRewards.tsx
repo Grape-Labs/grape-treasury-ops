@@ -320,7 +320,7 @@ export default function DaoRewards({
         <div className="rewards-actions">
           {hasCurrentDraft && <button className="button primary" onClick={() => goToStep("review")}>Continue level review</button>}
           <button className={hasCurrentDraft ? "button" : "button primary"} onClick={() => workspace.current?.startPeriod()}>Start a period</button>
-          <a className="button" href="/rewards/history">Snapshot history</a>
+          <button className="button" onClick={() => workspace.current?.showPeriods()}>Browse periods</button>
         </div>
         <details className="reward-secondary-tools">
         <summary>Import a worksheet · Excel, JSON, checkpoint or previous proposal</summary>

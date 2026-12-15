@@ -7,22 +7,23 @@ import type { RewardCycle } from "../rewards";
 import type { RewardTemplate } from "../reward-proposals";
 import { AuthError } from "./auth";
 import { readGuideSource } from "./proposal-guides";
-import { streamProposal, streamProposalIssues } from "../reward-proposals";
+import { snapshotReferenceWarning, streamProposal, streamProposalIssues } from "../reward-proposals";
 import type { GovernanceDraftPlan } from "../governance-draft";
 
 export async function requireSavedPublicationForCreation(cycle: RewardCycle, plan: GovernanceDraftPlan, origin: string) {
   const program = cycle.proposalProgram ?? "grip";
-  if (program !== plan.program || streamProposalIssues(cycle, program).length || streamProposal(cycle, program) !== plan.proposalText) throw new AuthError("The worksheet changed after preparation. Save the current snapshot, update the Gist and prepare instructions again before creating the proposal.", 409);
+  if (program !== plan.program || streamProposalIssues(cycle, program).length || streamProposal(cycle, program) !== plan.proposalText) throw new AuthError("The worksheet changed after preparation. Save the current snapshot and prepare instructions again before creating the proposal.", 409);
   await requireSavedProposalSnapshot(cycle, program, origin);
-  await requireCurrentSnapshotDocument(cycle, program, plan.descriptionUrl);
+
 }
 
-export async function requireCurrentSnapshotDocument(cycle: RewardCycle, program: RewardTemplate, descriptionUrl: string) {
+export async function publishedSnapshotWarning(cycle: RewardCycle, program: RewardTemplate, descriptionUrl: string) {
   const ref = currentProposalSnapshot(cycle, program);
+  if (!ref) return "Save the current worksheet to check the published snapshot.";
   let body: string | undefined;
-  try { body = (await readGuideSource(descriptionUrl)).body; } catch { /* Fail closed with an actionable message. */ }
-  const references = body?.match(/^## References\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m)?.[1];
-  if (!ref || !references?.includes(`](${ref.url})`) || !references.includes(ref.hash)) throw new AuthError("Save or update the published Gist after saving the worksheet. Its References must link to the current snapshot and include its SHA-256 before preparing the proposal.", 400);
+  try { body = (await readGuideSource(descriptionUrl)).body; }
+  catch { return snapshotReferenceWarning(undefined, ref); }
+  return snapshotReferenceWarning(body, ref);
 }
 
 export async function requireSavedProposalSnapshot(cycle: RewardCycle, program: RewardTemplate, origin: string) {

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Github, Copy, ExternalLink, Upload } from "lucide-react";
 import PersonalGistPicker from "./PersonalGistPicker";
 import type { RewardCycle } from "@/lib/rewards";
-import {streamProposalIssues,type RewardTemplate} from "@/lib/reward-proposals";
+import {gistReferenceIssue, streamProposal, streamProposalIssues,type RewardTemplate} from "@/lib/reward-proposals";
 import { currentProposalSnapshot, proposalSnapshotBasis, type ProposalSnapshotRef } from "@/lib/proposal-snapshot";
 export default function ProposalGistUpload({
   cycle,
@@ -49,8 +49,10 @@ export default function ProposalGistUpload({
   const [existingUrl, setExistingUrl] = useState("");
   const [mode, setMode] = useState<"save" | "load">("save");
   const [isPublic, setPublic] = useState(false);
-  const [disclosureAccepted, setDisclosureAccepted] = useState(false);
-  useEffect(() => setDisclosureAccepted(false), [text, isPublic]);
+  const issue = savedWorksheet ? gistReferenceIssue(text, savedWorksheet) : "Save the public snapshot above before saving a Gist.";
+  const review = JSON.stringify([text, document?.url, isPublic, account?.login, program]);
+  const [acceptedReview, setAcceptedReview] = useState("");
+  const disclosureAccepted = !issue && acceptedReview === review;
   useEffect(() => {
     let active = true,
       refreshing = false;
@@ -201,6 +203,8 @@ export default function ProposalGistUpload({
       const snapshot = await ensureWorksheet();
       if (!mounted.current || basis !== JSON.stringify([proposalSnapshotBasis(latest.current, program), latest.current.proposalTextEdits?.[program]])) throw Error("The proposal changed while saving. Review the current text and save again.");
       const next = { ...latest.current, proposalSnapshots: { ...latest.current.proposalSnapshots, [program]: snapshot } };
+      if (streamProposal(next, program) !== text || next.proposalDocuments?.[program]?.url !== document?.url)
+        throw Error("The snapshot or Gist changed. Review the proposal again.");
       const response = await fetch("/api/rewards/gist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -216,6 +220,7 @@ export default function ProposalGistUpload({
         if (mounted.current) setMessage(`Gist saved for the earlier worksheet: ${data.url}. Your newer draft is unchanged.`);
         return;
       }
+      setAcceptedReview("");
       onPublished({ url: data.url, text: data.text });
       setMessage(
         !saveNew && document ? "Current Gist updated with the verified worksheet link. The proposal keeps the same description URL." : "New Gist saved with the verified worksheet link and applied to this proposal.",
@@ -249,7 +254,12 @@ export default function ProposalGistUpload({
         <button className={mode === "save" ? "selected" : ""} aria-pressed={mode === "save"} onClick={() => setMode("save")}>Save Gist</button>
         <button className={mode === "load" ? "selected" : ""} aria-pressed={mode === "load"} onClick={() => setMode("load")}>Load Gist</button>
       </div>
-      <p>Saving or loading sets this proposal’s description link automatically.</p>
+      {mode === "save" ? (
+        <p role="status">
+          {issue || <><strong>Before publishing</strong> · References will include the public {savedWorksheet?.period} snapshot (revision {savedWorksheet?.revision}). We verify its signature and figures before saving.</>}
+          {" "}<a href={`#reward-proposal-document-${program}`}>Review proposal text ↗</a>
+        </p>
+      ) : <p>Loading sets the proposal link. Check that the Gist includes the current snapshot and SHA-256 in References before preparing instructions.</p>}
       {document && (
         <div className="gist-current-document">
           <span>Current Gist: <a href={document.url} target="_blank" rel="noreferrer">View Gist <ExternalLink size={14} /></a></span>
@@ -286,8 +296,7 @@ export default function ProposalGistUpload({
             <>
               {document && <p>Update replaces the proposal text in the current Gist and keeps its URL and visibility. Other files stay unchanged.</p>}
               <label>New Gist visibility<select value={isPublic ? "public" : "unlisted"} disabled={pending} onChange={(event) => setPublic(event.target.value === "public")}><option value="unlisted">Unlisted</option><option value="public">Public</option></select></label>
-              <label className="rewards-check"><input type="checkbox" checked={disclosureAccepted} onChange={(event) => setDisclosureAccepted(event.target.checked)} />Publish this proposal and a permanent worksheet with public wallets, amounts, scores and budgets. The worksheet excludes member names, Discord IDs and private notes. Any text I added to the proposal is published as written.</label>
-              {!savedWorksheet && <p role="status">Save the Arweave worksheet above first. Then save the Gist with its verified snapshot link.</p>}
+              <label className="rewards-check"><input type="checkbox" disabled={pending || !!issue} checked={disclosureAccepted} onChange={(event) => setAcceptedReview(event.target.checked ? review : "")} />I reviewed the Gist and its public snapshot link. Anyone with the link can read the wallets, amounts, scores and budgets. My edits contain no private information.</label>
               {worksheetEstimate && <p>{worksheetEstimate}</p>}
               <button className="button primary" disabled={pending || worksheetPending || !ready || !savedWorksheet || !disclosureAccepted} onClick={() => void upload()}><Upload size={16} />{pending || worksheetPending ? "Saving…" : document ? "Update current Gist" : "Save Gist"}</button>
               {document && <button className="button" disabled={pending || worksheetPending || !ready || !savedWorksheet || !disclosureAccepted} onClick={() => void upload(true)}>Save new Gist instead</button>}

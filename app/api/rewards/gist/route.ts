@@ -15,6 +15,7 @@ import { currentProposalSnapshot, proposalSnapshotBasis } from "@/lib/proposal-s
 import { canonical } from "@/lib/reward-versions";
 import { fetchProposalSnapshot } from "@/lib/server/proposal-snapshots";
 import {
+  gistReferenceIssue,
   streamProposal,
   streamProposalTitle,
   streamProposalIssues,
@@ -64,6 +65,8 @@ export async function POST(request: NextRequest) {
       throw new AuthError("The saved worksheet does not match these rewards. Save a new snapshot before publishing the Gist.", 400);
     const title = streamProposalTitle(cycle, program),
       text = streamProposal(cycle, program);
+    const issue = gistReferenceIssue(text, ref);
+    if (issue) throw new AuthError(issue, 400);
     if (Buffer.byteLength(text) > 1000000)
       throw new AuthError("Proposal text exceeds the Gist upload limit.", 400);
     const url = updateUrl ? await updateProposalGist(session.token, session.login, updateUrl, title, text, `${program}-proposal.md`) : await createProposalGist(

@@ -18,6 +18,7 @@ import { restorePreparedDraft } from "@/lib/prepared-draft";
 import { MAX_DRAFT_SIGN_BATCH } from "@/lib/governance-draft";
 import type { GovernanceDraftPlan } from "@/lib/governance-draft";
 import { download } from "@/lib/treasury";
+import { snapshotReferenceWarning } from "@/lib/reward-proposals";
 import { currentProposalSnapshot } from "@/lib/proposal-snapshot";
 import { assessProposalConflicts, proposalConflictTarget } from "@/lib/governance-conflicts";
 import type { ProposalHistoryState } from "./useRecentProposalCheck";
@@ -52,11 +53,10 @@ export default function GovernanceDraftBuilder({
   const worksheet = currentProposalSnapshot(cycle, program);
   const title = streamProposalTitle(cycle, program);
   const proposalText = streamProposal(cycle, program);
-  const staleDocument =
-    !!publishedDocument &&
-    url === publishedDocument.url &&
-    ((publishedDocument.text !== undefined && publishedDocument.text !== proposalText) ||
-      (publishedDocument.previewText !== undefined && !!worksheet && !publishedDocument.previewText.includes(worksheet.url)));
+  const linkedText = url.trim() === publishedDocument?.url ? publishedDocument.previewText ?? publishedDocument.text : undefined;
+  const localWarning = worksheet && linkedText !== undefined ? snapshotReferenceWarning(linkedText, worksheet) : "";
+  const textWarning = publishedDocument?.text !== undefined && url.trim() === publishedDocument.url && publishedDocument.text !== proposalText
+    ? "The proposal text changed after this Gist was uploaded. Review the differences." : "";
   const [open, setOpen] = useState(true);
   useEffect(() => {
     if (publishedDocument?.url) {
@@ -67,6 +67,7 @@ export default function GovernanceDraftBuilder({
   const [prepared, setPrepared] = useState<{
     plan: GovernanceDraftPlan;
     ticket: string;
+    documentWarning?: string;
   } | null>(null);
   const [pending, setPending] = useState(false),
     [preparing, setPreparing] = useState(false),
@@ -178,7 +179,7 @@ export default function GovernanceDraftBuilder({
     return data;
   }
   async function prepare() {
-    if (pending || staleDocument || !worksheet || conflictNotReady) return;
+    if (pending || !worksheet || conflictNotReady) return;
     const attempt = generation.current;
     setPreparing(true);
     setPending(true);
@@ -220,7 +221,7 @@ export default function GovernanceDraftBuilder({
     }
   }
   async function create() {
-    if (!prepared || !consent || !prepared.plan.canCreate || !account || (!alreadyStarted && (conflictNotReady || !worksheet || staleDocument || !ready || prepared.plan.proposalText !== proposalText))) return;
+    if (!prepared || !consent || !prepared.plan.canCreate || !account || (!alreadyStarted && (conflictNotReady || !worksheet || !ready || prepared.plan.proposalText !== proposalText))) return;
     const attempt = generation.current;
     setPending(true);
     setMessage("");
@@ -250,6 +251,8 @@ export default function GovernanceDraftBuilder({
           index,
         });
         if (!active.current || attempt !== generation.current) return;
+        if (typeof batch.documentWarning === "string")
+          setPrepared(previous => previous && ({ ...previous, documentWarning: batch.documentWarning }));
         const steps = batch.steps.filter(
           (step: { skip: boolean }) => !step.skip,
         );
@@ -313,11 +316,6 @@ export default function GovernanceDraftBuilder({
     ...(!url.trim()
       ? [
           "Add the proposal description link: upload the prepared text to Gist above, or paste its published URL.",
-        ]
-      : []),
-    ...(staleDocument
-      ? [
-          "Save or update the Gist after saving the snapshot so its References contains the current worksheet link.",
         ]
       : []),
     ...(!sourceAddress
@@ -393,7 +391,7 @@ export default function GovernanceDraftBuilder({
             <div className="draft-card-heading">
               <span>2</span>
               <h4>Published description</h4>
-              {url.trim() && !staleDocument ? (
+              {url.trim() ? (
                 <CheckCircle2 size={17} />
               ) : (
                 <FileText size={17} />
@@ -439,13 +437,6 @@ export default function GovernanceDraftBuilder({
                   Prepare or replace Gist ↑
                 </a>
               </div>
-            )}
-            {staleDocument && (
-              <p className="rewards-issues">
-                The proposal text changed after this Gist was uploaded. Return
-                to the existing Gist area and upload the corrected text before
-                preparing instructions.
-              </p>
             )}
             <small>
               Use a readable proposal document, not an encrypted backup.
@@ -551,6 +542,12 @@ export default function GovernanceDraftBuilder({
           </section>
         </div>
         {possible.length > 0 && <label className="rewards-check"><input type="checkbox" checked={reviewedMatches} onChange={(event) => setReviewedMatches(event.target.checked)} />I reviewed the possible matches above and confirmed this proposal covers different rewards.</label>}
+        {((prepared?.documentWarning ?? localWarning) || textWarning) && (
+          <p role="status" className="rewards-issues">
+            <strong>Gist warning</strong> · {(prepared?.documentWarning ?? localWarning) || textWarning}{" "}
+            <a href={`#reward-proposal-gist-${program}`}>Review Gist</a> or continue with this proposal.
+          </p>
+        )}
         {prepareBlockers.length > 0 && (
           <div
             id={`prepare-blockers-${program}`}
@@ -707,7 +704,7 @@ export default function GovernanceDraftBuilder({
                 pending ||
                 !consent ||
                 !prepared.plan.canCreate ||
-                (!alreadyStarted && (conflictNotReady || !worksheet || staleDocument || !ready || prepared.plan.proposalText !== proposalText)) ||
+                (!alreadyStarted && (conflictNotReady || !worksheet || !ready || prepared.plan.proposalText !== proposalText)) ||
                 progress === prepared.plan.batches.length
               }
               onClick={() => void create()}

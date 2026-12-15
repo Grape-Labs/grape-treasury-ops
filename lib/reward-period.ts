@@ -67,8 +67,35 @@ export function newPeriodWorksheet(cycle: RewardCycle, month: string, merit: str
   delete next.sheetImport;
   delete next.proposalGuides;
   next.title = next.period;
-  next.contributions = next.contributions.map(({ id, member, category }) => ({
-    id, member, category, level: 0, reviewed: false, evidence: "",
-  }));
+  const reset = changedTracks(cycle, month, merit);
+  const categories = new Map(next.categories.map((task) => [task.id, task.track]));
+  next.contributions = structuredClone(cycle.contributions).map((row) => {
+    if (!reset.includes(categories.get(row.category)!)) return row;
+    return { id: row.id, member: row.member, category: row.category, level: 0, reviewed: false, evidence: "" };
+  });
+  for (const field of ["proposalTextEdits", "proposalDocuments", "proposalRecords", "proposalSnapshots", "proposalGistGuides", "proposalGuides"] as const) {
+    const saved = structuredClone(cycle[field]);
+    if (!saved) continue;
+    if (reset.includes("performance")) {
+      delete saved.grip;
+      delete saved.guba;
+    }
+    if (reset.includes("merit")) {
+      delete saved.grapeMerit;
+      delete saved.gubaMerit;
+    }
+    if (Object.keys(saved).length) Object.assign(next, { [field]: saved });
+  }
   return next;
+}
+
+export function changedTracks(cycle: RewardCycle, month: string, merit: string) {
+  const tracks: ("performance" | "merit")[] = [];
+  if (rewardMonthValue(cycle.proposalPeriods?.performance || cycle.period) !== month) tracks.push("performance");
+  const normalize = (label: string) => {
+    const text = label.trim().toLowerCase().replace(/\s+/g, " ");
+    return text.match(/^q[1-4] \d{4}\b/)?.[0] ?? text;
+  };
+  if (normalize(cycle.proposalPeriods?.merit || cycle.period) !== normalize(merit)) tracks.push("merit");
+  return tracks;
 }

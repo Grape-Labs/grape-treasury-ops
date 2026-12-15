@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import bs58 from "bs58";
 import { freshCycle, parseCycle } from "../lib/rewards";
 import { canonical, workingCycle } from "../lib/reward-versions";
-import { proposalAllocation, streamProposal, proposalEditBasis, proposalTextIsStale } from "../lib/reward-proposals";
+import { gistReferenceIssue, proposalAllocation, streamProposal, proposalEditBasis, proposalTextIsStale } from "../lib/reward-proposals";
 import { createProposalSnapshot, verifyProposalSnapshot, proposalSnapshotBasis, currentProposalSnapshot, type ProposalSnapshotRef } from "../lib/proposal-snapshot";
 import { quoteProposalSnapshot, uploadProposalSnapshot } from "../lib/proposal-snapshot-upload";
-import { fetchProposalSnapshot, requireSavedProposalSnapshot, requireCurrentSnapshotDocument, requireSavedPublicationForCreation } from "../lib/server/proposal-snapshots";
+import { fetchProposalSnapshot, requireSavedProposalSnapshot, publishedSnapshotWarning, requireSavedPublicationForCreation } from "../lib/server/proposal-snapshots";
 import type { GovernanceDraftPlan } from "../lib/governance-draft";
 import { startRewardMonth } from "../lib/reward-period";
 import { inputFingerprint } from "../lib/reward-source";
@@ -68,6 +68,11 @@ test("generated Gist references include the public app worksheet and migrate old
   const { cycle, ref } = await fixture();
   cycle.proposalSnapshots = { grip: ref };
   const text = streamProposal(cycle, "grip");
+  assert.equal(gistReferenceIssue(text, ref), "");
+  assert.match(gistReferenceIssue(text.replace(ref.hash, "old"), ref), /SHA-256/);
+  assert.match(gistReferenceIssue(text.replace(ref.url, "old"), ref), /snapshot/);
+  assert.match(gistReferenceIssue(text + "\n[Sheet](https://docs.google.com/spreadsheets/d/example)", ref), /spreadsheet/);
+  assert.match(gistReferenceIssue(text + "\n#checkpoint=example", ref), /private/);
   const references = text.split("## References\n")[1].split("\n## ")[0];
   assert.ok(references.includes(ref.url));
   assert.ok(references.includes("without a wallet"));
@@ -161,7 +166,7 @@ test("preparation requires an available signed Arweave worksheet matching curren
     await assert.rejects(requireSavedProposalSnapshot(cycle, "grip", "https://treasury.example"), /Save the current worksheet/);
   } finally { global.fetch = original; }
 });
-test("preparation reads the published Gist and requires the current snapshot in References", async () => {
+test("preparation reads the published Gist and warns about snapshot differences without blocking", async () => {
   const { cycle, ref } = await fixture();
   cycle.proposalSnapshots = { grip: ref };
   const original = global.fetch;
@@ -169,16 +174,16 @@ test("preparation reads the published Gist and requires the current snapshot in 
   try {
     global.fetch = (async () => Response.json({ files: { "proposal.md": { filename: "proposal.md", content: published, truncated: false } } })) as typeof fetch;
     const url = `https://gist.github.com/member/${"a".repeat(32)}`;
-    await requireCurrentSnapshotDocument(cycle, "grip", url);
+    assert.equal(await publishedSnapshotWarning(cycle, "grip", url), "");
     published = published.replace(ref.url, ref.url.replace(ref.archiveId, "b".repeat(43)));
-    await assert.rejects(requireCurrentSnapshotDocument(cycle, "grip", url), /Save or update/);
+    assert.match(await publishedSnapshotWarning(cycle, "grip", url), /differs/);
     published = `# Old proposal\n\n## References\n- Old reference\n\n## Notes\n[Snapshot](${ref.url}) ${ref.hash}`;
-    await assert.rejects(requireCurrentSnapshotDocument(cycle, "grip", url), /Save or update/);
+    assert.match(await publishedSnapshotWarning(cycle, "grip", url), /missing/);
     published = streamProposal(cycle, "grip").replace(ref.hash, "0".repeat(64));
-    await assert.rejects(requireCurrentSnapshotDocument(cycle, "grip", url), /Save or update/);
+    assert.match(await publishedSnapshotWarning(cycle, "grip", url), /differs/);
   } finally { global.fetch = original; }
 });
-test("creation rejects edits after preparation and rechecks the published snapshot reference", async () => {
+test("creation rejects worksheet edits but allows changed Gist references", async () => {
   const { cycle, ref, snapshot } = await fixture();
   cycle.proposalSnapshots = { grip: ref };
   const plan = { program: "grip", proposalText: streamProposal(cycle, "grip"), descriptionUrl: `https://gist.github.com/member/${"a".repeat(32)}` } as GovernanceDraftPlan;
@@ -197,7 +202,10 @@ test("creation rejects edits after preparation and rechecks the published snapsh
     await assert.rejects(requireSavedPublicationForCreation(changed, plan, "https://treasury.example"), /changed after preparation/);
     assert.equal(reads, priorReads);
     published = "# Gist changed after preparation";
-    await assert.rejects(requireSavedPublicationForCreation(cycle, plan, "https://treasury.example"), /Save or update/);
+    assert.match(await publishedSnapshotWarning(cycle, "grip", plan.descriptionUrl), /missing/);
+    await requireSavedPublicationForCreation(cycle, plan, "https://treasury.example");
+    global.fetch = async () => { throw Error("offline"); };
+    assert.match(await publishedSnapshotWarning(cycle, "grip", plan.descriptionUrl), /Could not read/);
   } finally { global.fetch = original; }
 });
 test("public worksheet upload checks allowance and approved price and uploads only the signed public projection", async () => {

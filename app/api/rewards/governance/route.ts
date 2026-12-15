@@ -17,7 +17,7 @@ import {
   AuthError,
 } from "@/lib/server/auth";
 import { boundedBytes } from "@/lib/server/reward-workbook";
-import { requireSavedProposalSnapshot, requireCurrentSnapshotDocument, requireSavedPublicationForCreation } from "@/lib/server/proposal-snapshots";
+import { requireSavedProposalSnapshot, publishedSnapshotWarning, requireSavedPublicationForCreation } from "@/lib/server/proposal-snapshots";
 import { parseCycle } from "@/lib/rewards";
 import { canonical, sha256 } from "@/lib/reward-versions";
 import {
@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
           400,
         );
       stage = "Verifying published snapshot reference";
-      await requireCurrentSnapshotDocument(cycle, cycle.proposalProgram ?? "grip", body.descriptionUrl);
+      const documentWarning = await publishedSnapshotWarning(cycle, cycle.proposalProgram ?? "grip", body.descriptionUrl);
       stage = "Preparing proposal";
       const plan = await prepareGovernanceDraft(
         connection,
@@ -104,7 +104,7 @@ export async function POST(request: NextRequest) {
         expires: Date.now() + 30 * 60 * 1000,
         planHash: await sha256(canonical(plan)),
       });
-      return privateResponse({ plan, ticket, recentProposals });
+      return privateResponse({ plan, ticket, recentProposals, documentWarning });
     }
     if (
       body.action === "build" ||
@@ -125,12 +125,15 @@ export async function POST(request: NextRequest) {
         return privateResponse({
           verified: await verifyCompletedDraft(connection, body.plan),
         });
+      let documentWarning: string | undefined;
       if (body.index === 0) {
         stage = "Checking recent Grape proposals";
         const newProposal = await guardNewProposal(connection, body.plan);
         if (newProposal) {
           stage = "Verifying saved worksheet before signing";
-          await requireSavedPublicationForCreation(parseCycle(body.cycle), body.plan, origin);
+          const cycle = parseCycle(body.cycle);
+          await requireSavedPublicationForCreation(cycle, body.plan, origin);
+          documentWarning = await publishedSnapshotWarning(cycle, body.plan.program, body.plan.descriptionUrl);
         }
         stage = "Building transaction";
       }
@@ -142,6 +145,7 @@ export async function POST(request: NextRequest) {
         );
         return privateResponse({
           ...batch,
+          documentWarning,
           steps: batch.steps.map((step) => ({
             ...step,
             ...(!step.skip

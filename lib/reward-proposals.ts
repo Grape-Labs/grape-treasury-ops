@@ -235,7 +235,9 @@ function performanceProposal(c: RewardCycle, key: "grip" | "guba") {
     "",
     "## Abstract",
     "",
-    "Graperators carry out DAO-approved work for the Grape community. The DAO reviews task allocations, contribution levels and reward limits for the period.",
+    "Graperators are Grape DAO members who volunteer for DAO-approved tasks. The DAO reviews each task, the members who contributed and their performance levels.",
+    "",
+    "The public worksheet in References shows the performance scores, task allocations and final rewards by recipient wallet for this period.",
     "",
     "### Methodology",
     "",
@@ -414,6 +416,29 @@ export function publicProposalText(text: string): string {
   }
   return output.join("\n");
 }
+export function snapshotReferenceWarning(body: string | undefined, ref: { url: string; hash: string; revision: number }) {
+  const current = `revision ${ref.revision} (${ref.hash.slice(0, 8)})`;
+  if (body === undefined) return `Could not read the published document. Check that References includes snapshot ${current} and its SHA-256.`;
+  const references = body.match(/^## References[ \t]*\r?\n([\s\S]*?)(?=^#{1,2} |$(?![\s\S]))/m)?.[1] ?? "";
+  const links = Array.from(references.matchAll(/\]\((https?:\/\/[^)\s]+\/rewards\/snapshot\/[^)\s]+)\)/g), match => match[1]);
+  if (!links.length) return `The Gist is missing the snapshot link in References. Add ${current} and its SHA-256.`;
+  if (links.some(link => link !== ref.url) || !references.includes(ref.hash))
+    return `The Gist snapshot link or SHA-256 differs from the current worksheet. Update References to ${current}.`;
+  return "";
+}
+
+export function gistReferenceIssue(text: string, snapshot: { url: string; hash: string }) {
+  if (/grape-recovery-v1\.|#checkpoint=/i.test(text))
+    return "Remove the private checkpoint link or recovery key from the proposal before saving.";
+  if (/docs\.google\.com\/spreadsheets|sheets\.google\.com|excel\.cloud\.microsoft|onedrive\.live\.com|1drv\.ms|https?:\/\/[^\s)]+\.xlsx?\b/i.test(text))
+    return "Remove the spreadsheet link from the proposal. The public snapshot replaces it.";
+  const references = text.split(/^## References[ \t]*\r?$/m);
+  const section = references[1]?.split(/^#{1,2} /m)[0];
+  if (references.length !== 2 || !section?.includes(`](${snapshot.url})`) || !section.includes(snapshot.hash))
+    return "Check that the proposal has one References section with the current snapshot link and SHA-256.";
+  return "";
+}
+
 export function streamProposal(c: RewardCycle, key: RewardTemplate): string {
   let text = publicProposalText(
     c.proposalTextEdits?.[key]?.text ?? generatedStreamProposal(c, key),

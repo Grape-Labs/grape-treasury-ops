@@ -310,10 +310,9 @@ export default function RewardBatchTransfers({
       </label>
       </section>
       <section className="proposal-numbered-step">
-      <h3>2. Save or load Gist & archive worksheet</h3>
-      <p>Use the proposal reviewed above. Save a Gist or load an existing one, and save the public review worksheet to Arweave before preparing instructions.</p>
+      <h3>2. Save the snapshot, then review the Gist</h3>
+      <p>Save the reviewed figures on Arweave first. The snapshot link goes into the Gist automatically.</p>
       <section className="proposal-worksheet-save" aria-label="Proposal worksheet snapshot">
-        <h3>Proposal worksheet</h3>
         <p>Save a permanent review copy for this proposal. Review this file’s upload cost before saving. Each new revision is a separate upload; reusing a saved worksheet adds no upload charge. Paid uploads use Turbo credits; buying credits can include additional fees. Recipient wallets, amounts, scoring levels and budgets are public; member names, Discord IDs and work notes are excluded.</p>
         {worksheet.current ? <p><a href={worksheet.current.url} target="_blank" rel="noopener noreferrer">Open {worksheet.current.period} worksheet · revision {worksheet.current.revision} ↗</a></p> : <button className="button" disabled={worksheet.pending || (!!worksheet.prepared && !!templateIssues.length)} onClick={() => void worksheet.save()}>{worksheet.pending ? "Preparing worksheet…" : worksheet.prepared ? "Approve cost & save worksheet" : "Check worksheet upload cost"}</button>}
         {!worksheet.current && !!templateIssues.length && <details open={!!worksheet.prepared}><summary>Required before saving the worksheet · {templateIssues.length}</summary><ul>{templateIssues.map((issue, index) => <li key={index}>{issue}</li>)}</ul><button className="button" onClick={() => onStep("review")}>Review rewards</button></details>}
@@ -322,7 +321,8 @@ export default function RewardBatchTransfers({
         {worksheet.message && <p role="status">{worksheet.message}</p>}
         {worksheet.prepared && <details><summary>Upload recovery</summary><button className="button" onClick={() => download("grape-public-worksheet-recovery.json", worksheet.recovery())}>Download prepared worksheet</button></details>}
       </section>
-      <div key={`gist-${templateKey}`} className="reward-gist-section">
+      <details key={`gist-${templateKey}`} className="reward-gist-section">
+          <summary>Save or load a Gist</summary>
           <ProposalGistUpload
             key={templateKey}
             cycle={cycle}
@@ -336,7 +336,7 @@ export default function RewardBatchTransfers({
             worksheetEstimate={worksheet.estimate}
             onPublished={(document) => onChange({ proposalDocuments: { ...cycle.proposalDocuments, [templateKey]: document } })}
           />
-          </div>
+          </details>
       </section>
       <details className="reward-secondary-tools">
       <summary>Export tools & review issues</summary>
