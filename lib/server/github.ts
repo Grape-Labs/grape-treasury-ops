@@ -281,17 +281,17 @@ export function githubOAuthStatus(request: NextRequest) {
     missing,
   };
 }
-export function githubCallbackPage(origin: string, ok: boolean) {
+export function githubCallbackPage(origin: string, ok: boolean, reason?: string) {
   const nonce = randomBytes(18).toString("base64");
   const text = ok
     ? "GitHub connected. Returning to your proposal…"
-    : "GitHub sign-in could not be completed. Return to the app and try again.";
+    : reason ?? "GitHub sign-in could not be completed. Return to the app and try again.";
   const target = JSON.stringify(origin).replaceAll("<", "\\u003c");
   const href = origin
     .replaceAll("&", "&amp;")
     .replaceAll('"', "&quot;")
     .replaceAll("<", "&lt;");
-  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GitHub connection</title><style nonce="${nonce}">body{background:#101113;color:#eeeef0;font:16px system-ui;max-width:38rem;margin:12vh auto;padding:24px;line-height:1.6}a{color:#b4ef79}</style></head><body><h1>${ok ? "GitHub connected" : "GitHub sign-in interrupted"}</h1><p>${text}</p><p>If this window stays open, close it and return to your proposal.</p><a href="${href}">Return to the app</a><script nonce="${nonce}">history.replaceState(null,"","/api/github/callback");if(window.opener){window.opener.postMessage({type:"grape:github-oauth",ok:${ok}},${target});${ok ? "window.close();" : ""}}</script></body></html>`;
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GitHub connection</title><style nonce="${nonce}">body{background:#101113;color:#eeeef0;font:16px system-ui;max-width:38rem;margin:12vh auto;padding:24px;line-height:1.6}a{color:#b4ef79}</style></head><body><h1>${ok ? "GitHub connected" : "GitHub sign-in interrupted"}</h1><p>${text.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</p><p>If this window stays open, close it and return to your proposal.</p><a href="${href}">Return to the app</a><script nonce="${nonce}">history.replaceState(null,"","/api/github/callback");if(window.opener){window.opener.postMessage({type:"grape:github-oauth",ok:${ok},message:${JSON.stringify(text).replaceAll("<", "\\u003c")}},${target});${ok ? "window.close();" : ""}}</script></body></html>`;
   return new NextResponse(html, {
     status: ok ? 200 : 400,
     headers: {

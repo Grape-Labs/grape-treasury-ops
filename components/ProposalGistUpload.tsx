@@ -101,7 +101,7 @@ export default function ProposalGistUpload({
         oauthDeadline.current = 0;
         setAuthenticating(false);
         oauthPopup.current = null;
-        setMessage("GitHub sign-in was not completed. Try again when ready.");
+        setMessage(typeof event.data.message === "string" ? event.data.message : "GitHub sign-in was not completed. Try again when ready.");
       }
     }
     const timer = setInterval(() => {

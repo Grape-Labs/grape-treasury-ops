@@ -520,6 +520,23 @@ test("OAuth start and callback complete on a production host without the Strict 
     const html = await response.text();
     assert.ok(!html.includes("github-oauth-token"));
     assert.match(html, /window.close/);
+    const workingFetch = global.fetch;
+    for (const [result, expected] of [
+      [{ error: "incorrect_client_credentials", error_description: "private-detail" }, /rejected the OAuth credentials/],
+      [{ access_token: "private-detail", scope: "read:user" }, /did not grant Gist access/],
+      [{ error: "bad_verification_code" }, /rejected the authorization code/],
+    ] as const) {
+      global.fetch = async (input, init) => String(input).endsWith("/login/oauth/access_token")
+        ? Response.json(result) : workingFetch(input, init);
+      const failed = await callback(new NextRequest(
+        `${origin}/api/github/callback?code=valid&state=${flow.state}`,
+        { headers: { cookie: `grape_ops_github_flow=${flowCookie}` } },
+      ));
+      const page = await failed.text();
+      assert.match(page, expected);
+      assert.ok(!page.includes("private-detail"));
+      assert.ok(!failed.cookies.has(GITHUB_SESSION));
+    }
   } finally {
     global.fetch = previousFetch;
     for (const name of names) {
