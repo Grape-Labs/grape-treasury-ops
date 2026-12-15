@@ -36,6 +36,15 @@ export default function GovernanceProposalPreview({
       <p className="governance-preview-author">{author ? `By ${author.slice(0, 4)}…${author.slice(-4)}` : "Proposer wallet not connected"} · Voting has not started</p>
       <div className="governance-preview-banner" aria-hidden="true">GRAPE</div>
       <p className="governance-preview-source">{source} · Approximate governance.so appearance</p>
+      <ProposalMarkdown markdown={markdown} />
+      {link && <a className="governance-preview-document" href={link} target="_blank" rel="noopener noreferrer">Open published description ↗</a>}
+      <footer>Preview only. Voting results and dates appear after the proposal is created and voting begins. External images and HTML are omitted.</footer>
+    </article>
+  );
+}
+
+export function ProposalMarkdown({ markdown }: { markdown: string }) {
+  return (
       <div className="governance-markdown">
         <Markdown
           remarkPlugins={[remarkGfm]}
@@ -48,8 +57,5 @@ export default function GovernanceProposalPreview({
           }}
         >{markdown}</Markdown>
       </div>
-      {link && <a className="governance-preview-document" href={link} target="_blank" rel="noopener noreferrer">Open published description ↗</a>}
-      <footer>Preview only. Voting results and dates appear after the proposal is created and voting begins. External images and HTML are omitted.</footer>
-    </article>
   );
 }

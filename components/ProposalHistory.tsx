@@ -2,6 +2,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { governanceProposalUrl, type RecentProposalCheck, type RecentGrapeProposal } from "@/lib/governance-conflicts";
 import HistoryWorksheets, { CheckpointEntry, type WorksheetActions } from "./HistoryWorksheets";
+import HistoricalAwards from "./HistoricalAwards";
+import { ProposalMarkdown } from "./GovernanceProposalPreview";
 import RewardSheetImport from "./RewardSheetImport";
 import { linkedWorkbooks } from "@/lib/reward-workbook-links";
 import { filterHistory, historyDocument, historyProgram, withHistoryGuide } from "@/lib/proposal-history";
@@ -30,13 +32,14 @@ export function HistoricalRewards({ cycle, guide, program, programField, disable
   const importer = <RewardSheetImport programField={links.length ? programField : undefined} key={guide.id} current={cycle} program={program} linked={links} disabled={disabled}
     onImport={imported => onImport(withHistoryGuide(imported, program, safe))} />;
   return <>
-    {!links.length && programField}
     <HistoryWorksheets guide={guide} program={program} disabled={disabled} recent={recent} onVerify={onVerify} onStart={onStart} />
-    {links.length ? importer : <details className="reward-secondary-tools">
-      <summary>Upload an original Excel workbook</summary>
-      <p>No Google Sheets link found. Use the complete GRIPv2 or GRIPv3 workbook.</p>
+    <details className="reward-secondary-tools">
+      <summary>{links.length ? "Load a workbook" : "Upload an Excel workbook"}{programField && " or change reward program"}</summary>
+      {!links.length && programField}
+      {!links.length &&
+      <p>No Google Sheets link found. Use the complete GRIPv2 or GRIPv3 workbook.</p>}
       {importer}
-    </details>}
+    </details>
     <CheckpointEntry guide={guide} program={program} disabled={disabled} onVerify={onVerify} />
   </>;
 }
@@ -52,7 +55,7 @@ function Reference({ row, cycle, disabled, onUse, onImport, recent, onVerify, on
       try {
         const response = await fetch("/api/rewards/proposal-guide", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url: governanceProposalUrl(row.id), descriptionOnly: true }), signal: controller.signal,
+          body: JSON.stringify({ url: governanceProposalUrl(row.id) }), signal: controller.signal,
         });
         if (!response.ok) throw Error();
         const value = validateProposalGuide((await response.json()).guide);
@@ -67,14 +70,15 @@ function Reference({ row, cycle, disabled, onUse, onImport, recent, onVerify, on
     <HistoryWorksheets guide={{ ...row, url: governanceProposalUrl(row.id), verified: false, loadedAt: "" }}
       program={program} disabled={disabled} recent={recent} onVerify={onVerify} onStart={onStart} />
     <p role="alert">Couldn’t verify this reference. <button className="button" onClick={() => { setFailed(false); setAttempt(attempt + 1); }}>Retry</button></p></>;
-  if (!guide) return <p role="status">Checking proposal and loading description…</p>;
+  if (!guide) return <p role="status">Reading proposal instructions and description…</p>;
   const period = proposalPeriod(cycle, program);
   return <div className="proposal-reference">
+    <HistoricalAwards key={program} guide={guide} program={program} disabled={disabled} onStart={onStart} />
     <HistoricalRewards programField={
       <label className="history-program">Reward program<select value={program} onChange={event => setProgram(event.target.value as GuideProgram)}>{programs}</select></label>
     } recent={recent} onVerify={onVerify} onStart={onStart} cycle={cycle} guide={guide} program={program} disabled={disabled} onImport={onImport} />
     {guide.note && <p>{guide.note}</p>}
-    {guide.body && <details className="reward-secondary-tools"><summary>Read proposal description</summary><pre>{redactCheckpointLinks(guide).body}</pre></details>}
+    {guide.body && <details className="reward-secondary-tools"><summary>Read proposal description</summary><ProposalMarkdown markdown={redactCheckpointLinks(guide).body ?? ""} /></details>}
     <details className="reward-secondary-tools">
     <summary>Use as a reference only</summary>
     <div className="rewards-actions">
@@ -141,7 +145,7 @@ export default function ProposalHistory(props: Props) {
               <a href={governanceProposalUrl(row.id)} target="_blank" rel="noopener noreferrer">{row.title} ↗</a></div>
             <div className="rewards-actions history-row-actions">
               {doc && <a href={doc.href} target="_blank" rel="noopener noreferrer">{doc.label} ↗</a>}
-              <button className="button" aria-expanded={open} onClick={() => setSelected(open ? "" : row.id)}>{open ? "Close" : "Preview & reuse"}</button>
+              <button className="button" aria-expanded={open} onClick={() => setSelected(open ? "" : row.id)}>{open ? "Close" : "View rewards"}</button>
             </div>
           </div>
           {props.drafts.map(draft => {

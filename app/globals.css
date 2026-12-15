@@ -3847,3 +3847,35 @@ select.form-input,
 @container (max-width: 255px) {
   .workbook-controls .button { flex-basis: 100%; }
 }
+
+.historical-awards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-block: 12px 20px; }
+.historical-awards :is(h3, p) { margin: 0; }
+.award-heading, .award-start { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.award-heading h3 { margin-right: auto; }
+.dao-rewards .award-heading input[type="search"], .dao-rewards .award-start select { width: min(100%, 240px); font-size: 13px; }
+.award-summaries { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap: 12px; }
+.award-summaries > div { background: var(--bg); padding: 14px 16px; border-radius: 8px; display: grid; align-content: start; gap: 6px; font-variant-numeric: tabular-nums; }
+.award-summaries strong { color: var(--muted); font-size: 13px; }
+.award-summaries span { font-size: 16px; font-weight: 600; }
+.award-scroll { max-height: 390px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.award-scroll table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.award-scroll :is(td, th) { padding: 11px 14px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.award-scroll :is(td, th):first-child { text-align: left; white-space: normal; min-width: 165px; overflow-wrap: anywhere; }
+.award-scroll th { position: sticky; top: 0; background: var(--bg); color: var(--muted); }
+.historical-awards .award-warning, .award-scroll .award-difference td { color: #f4c778; }
+.award-difference { background: #f4c7780a; }
+.award-start { border-top: 1px solid var(--line); padding-top: 14px; }
+.award-start p { flex: 1 1 320px; }
+.proposal-reference .governance-markdown { max-height: 440px; overflow: auto; padding: 0 16px; background: var(--bg); border-radius: 8px; }
+.proposal-reference .reward-secondary-tools > .rewards-sheet-import { margin-block: 12px; }
+@container (max-width: 520px) {
+  .dao-rewards .award-heading input[type="search"], .dao-rewards .award-start select, .award-start .button { width: 100%; }
+}
+@container (max-width: 700px) {
+  .award-scroll table, .award-scroll tbody, .award-scroll tr { display: block; }
+  .award-scroll thead { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden; }
+  .award-scroll tr { padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .award-scroll td { display: flex; justify-content: space-between; padding: 4px 0; border: 0; gap: 8px; }
+  .award-scroll td[data-label]::before { content: attr(data-label); color: var(--muted); white-space: normal; text-align: left; }
+  .award-scroll code { min-width: 0; }
+}

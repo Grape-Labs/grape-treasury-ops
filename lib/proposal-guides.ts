@@ -15,6 +15,7 @@ export type ProposalRecipient = {
   option: number;
 };
 export type ProposalGuide = {
+  awardSource?: number | "description";
   recipients?: ProposalRecipient[];
   recipientNote?: string;
   id: string;
@@ -72,6 +73,9 @@ export function validateProposalGuide(input: unknown): ProposalGuide {
   const g = input as ProposalGuide;
   if (!g || typeof g.url !== "string")
     throw Error("Invalid saved proposal guide.");
+  if (g.awardSource !== undefined && g.awardSource !== "description" &&
+      (!Number.isInteger(g.awardSource) || g.awardSource < 0 || g.awardSource > 255))
+    throw Error("Invalid historical reward source.");
   const parsed = parseProposalGuideUrl(g.url);
   if (
     parsed.id !== g.id ||

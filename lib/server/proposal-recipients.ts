@@ -154,7 +154,7 @@ export async function loadGuideRecipients(
   }
   await fetchAccounts([...mints].filter((key) => !accounts.has(key)));
   const recipients: ProposalRecipient[] = [];
-  let unsupported = 0;
+  let unsupported = keys.length - transactions.length;
   for (const i of instructions) {
     const { data: d, accounts: keys } = i;
     if (
@@ -243,6 +243,6 @@ export async function loadGuideRecipients(
   }
   return {
     recipients,
-    recipientNote: `${recipients.length} transfer instructions decoded. ${unsupported} other or unresolved instructions. Token recipient wallets are resolved from current token-account owners. Historical instructions are reference data; inspect the original proposal for complete execution details.`,
+    recipientNote: `${recipients.length} transfer instructions decoded. ${unsupported} other or unresolved instructions or missing transactions. Token recipient wallets are resolved from current token-account owners. Instructions alone do not confirm payment.`,
   };
 }

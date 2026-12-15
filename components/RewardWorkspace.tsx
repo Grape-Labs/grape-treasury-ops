@@ -10,6 +10,8 @@ import { encryptedArchiveQuote, publishEncryptedArchive, archiveErrorMessage, ty
 import { CHECKPOINT_STORAGE, WORKSPACE_STORAGE, fetchSharedCheckpoint, checkpointLink, parseCheckpointLink, hasCheckpointLink, checkpointBasis, draftFingerprint, readLocalDrafts, retainWorkingDraft, type LocalRewardDraft, type CheckpointVerificationStage } from "@/lib/reward-collaboration";
 import { compareRewards } from "@/lib/reward-comparison";
 import { proposalSnapshotData } from "@/lib/proposal-snapshot";
+import HistoricalAwards from "./HistoricalAwards";
+import { ProposalMarkdown } from "./GovernanceProposalPreview";
 import ProposalHistory, { HistoricalRewards } from "./ProposalHistory";
 import { sameHistoryPeriod, type SharedEntry } from "@/lib/history-sources";
 import { withHistoryGuide } from "@/lib/proposal-history";
@@ -318,6 +320,8 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
   }
   const monthLabel = /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? rewardMonthLabel(month) : "";
   const reset = changedTracks(periodSource ?? cycle, month, meritPeriod);
+  const fromAwards = reference?.awardSource !== undefined && periodSource !== null;
+  const sourceTemplate = REWARD_TEMPLATES[periodSource?.proposalProgram ?? "grip"];
   const targetDrafts = drafts.filter(draft => !changedTracks(draft.cycle, month, meritPeriod).length &&
     (!periodSource || (draft.cycle.proposalProgram ?? "grip") === (periodSource.proposalProgram ?? "grip")));
   const savedGuide = cycle.proposalGuides?.[cycle.proposalProgram ?? "grip"];
@@ -367,9 +371,10 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
           <summary>Worksheet reference · {activeGuide.title}</summary>
           <a href={activeGuide.url} target="_blank" rel="noopener noreferrer">Open proposal ↗</a>
           {activeGuide.descriptionUrl && <a href={activeGuide.descriptionUrl} target="_blank" rel="noopener noreferrer"> Open description ↗</a>}
+          {guideOpen && <HistoricalAwards key={activeGuide.id + cycle.proposalProgram} guide={activeGuide} program={cycle.proposalProgram ?? "grip"} disabled={pending || !draftId} />}
           {step === "template" && guideOpen && savedGuide && <HistoricalRewards {...historyActions} cycle={cycle} guide={savedGuide} program={cycle.proposalProgram ?? "grip"}
             disabled={!draftId || pending} onImport={openHistoricalRewards} />}
-          {activeGuide.body && <pre>{activeGuide.body}</pre>}
+          {guideOpen && activeGuide.body && <details><summary>Read proposal description</summary><ProposalMarkdown markdown={activeGuide.body} /></details>}
         </details>}
       {step === "template" && !periodChosen && shouldShowPeriodHints(cycle, linkedWork || !!incoming) && <RewardPeriodHints onChoose={(hint) => {
         const track = hint.program === "grip" || hint.program === "guba" ? "performance" : "merit";
@@ -428,20 +433,27 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
         event.preventDefault();
         try {
           const period = rewardMonthLabel(month);
-          const matches = targetDrafts;
+          const matches = fromAwards ? [] : targetDrafts;
           const saved = matches.find((draft) => draft.id === draftId) ?? matches[0];
           if (matches.length > 1 && !matches.some((draft) => draft.id === draftId)) { setMessage(`There are ${matches.length} drafts for ${period}. Choose the revision you want in Working draft.`); return; }
           if (saved) openDraft(saved.id === draftId ? cycle : saved.cycle, saved.step, saved.id);
           else {
             const next = periodSource ? newPeriodWorksheet(periodSource, month, meritPeriod.trim()) : startRewardMonth(cycle, month);
             next.proposalPeriods = { performance: period, merit: meritPeriod.trim() };
-            openDraft(reference ? withHistoryGuide(next, next.proposalProgram ?? "grip", reference) : next, "template");
+            openDraft(reference ? withHistoryGuide(next, next.proposalProgram ?? "grip", reference) : next, fromAwards ? "review" : "template");
           }
         } catch (error) { setMessage(error instanceof Error ? error.message : "Choose a valid period."); }
       }}>
         <h3>{periodSource ? "Start a reward period" : "Choose the period to work on"}</h3>
-        {reference && periodSource && <p>{targetDrafts.length ? "Opening an existing draft keeps its references unchanged. Choose other dates to create a draft with this reference." : `Reference for ${REWARD_TEMPLATES[periodSource.proposalProgram ?? "grip"].label} · ${reference.title}`}</p>}
-        {targetDrafts.length ? <p>An existing worksheet matches these dates. Open it to continue.</p> : periodSource ? <>
+        {fromAwards && <p>
+          {periodSource.members.length} wallets from {reference.awardSource === "description" ? "the description" : "proposal instructions"} · {reference.title}.
+          {" "}Suggested {sourceTemplate.track === "merit" ? "monthly" : "period"} budget · {sourceTemplate.tokens.map(token =>
+            periodSource[sourceTemplate.track][token].toLocaleString(undefined, { maximumFractionDigits: 9 }) + " " + token.toUpperCase()).join(" · ")}.
+          {" "}Review the budget and assign tasks before scoring.
+          {targetDrafts.length > 0 && " A draft already exists for these dates. This creates a separate copy."}
+        </p>}
+        {!fromAwards && reference && periodSource && <p>{targetDrafts.length ? "Opening an existing draft keeps its references unchanged. Choose other dates to create a draft with this reference." : `Reference for ${REWARD_TEMPLATES[periodSource.proposalProgram ?? "grip"].label} · ${reference.title}`}</p>}
+        {fromAwards ? null : targetDrafts.length ? <p>An existing worksheet matches these dates. Open it to continue.</p> : periodSource ? <>
           <p>Copy members, assignments and budgets from {periodSource.period || "the current setup"}. Review the budgets again before publishing.</p>
           <p>Performance · {reset.includes("performance") ? "Reset levels and notes" : "Keep levels and notes"} · Merit · {reset.includes("merit") ? "Reset levels and notes" : "Keep levels and notes"}</p>
           {periodSource.sheetImport?.mode === "snapshot" && <p>New worksheets recalculate payouts from levels using the workbook’s rules.</p>}
@@ -450,7 +462,7 @@ export default function RewardWorkspace({ cycle, step, onOpen, onCheckpoint, onI
           <label>Performance month<input type="month" required value={month} onChange={(event) => { setMonth(event.target.value); if (/^\d{4}-(0[1-9]|1[0-2])$/.test(event.target.value)) { const matching = drafts.filter((draft) => (draft.cycle.proposalPeriods?.performance || draft.cycle.period) === rewardMonthLabel(event.target.value)); setMeritPeriod(matching.length === 1 ? (matching[0].cycle.proposalPeriods?.merit || matching[0].cycle.period) : `Q${Math.ceil(Number(event.target.value.slice(5)) / 3)} ${event.target.value.slice(0, 4)}`); } }} /></label>
           <label>Merit period<input required maxLength={100} value={meritPeriod} onChange={(event) => setMeritPeriod(event.target.value)} /></label>
         </div>
-        <button className="button primary" disabled={pending || !draftId || !monthLabel || !meritPeriod.trim()}>{targetDrafts.length ? "Open" : "Create"} {monthLabel || "selected period"}</button>
+        <button className="button primary" disabled={pending || !draftId || !monthLabel || !meritPeriod.trim()}>{fromAwards ? "Create separate draft" : (targetDrafts.length ? "Open " : "Create ") + (monthLabel || "selected period")}</button>
         <button type="button" className="button" onClick={() => setEditingPeriod(false)}>Cancel</button>
       </form>}
       </div>
