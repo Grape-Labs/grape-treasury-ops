@@ -16,8 +16,19 @@ test("search across periods and programs retains unsuccessful and unclassified p
   assert.deepEqual(filterHistory(rows, "", "guba", ""), []);
 });
 
+test("cancelled and vetoed proposals stay out of history without removing defeated attempts or altering governance data", () => {
+  const rows = ["Cancelled", "Canceled", "Vetoed", "Defeated", "Completed"].map(state => ({
+    state, id: state, title: "GRIPv3 Performance | November 2025", descriptionUrl: "", createdAt: null,
+  }));
+  assert.deepEqual(filterHistory(rows, "", "", ""), rows.slice(3));
+  assert.deepEqual(filterHistory(rows, "November", "grip", "Vetoed"), []);
+  assert.deepEqual(filterHistory(rows, "Cancelled", "", ""), []);
+  assert.equal(rows.length, 5);
+});
+
 test("only safe HTTPS descriptions are clickable and Gist labels require the exact host", () => {
   for (const raw of ["", "javascript:alert(1)", "https://gist.github.com@evil.example/", "http://example.org", "https://example.org:8443"]) assert.equal(historyDocument(raw), undefined);
+  assert.equal(historyDocument("https://gateway.irys.xyz/E3YKK1YsswKuz4Sp8GWmJr7ZYRS788xYFsSoKhfo1Q88"), undefined);
   assert.equal(historyDocument("https://gist.github.com/x/123")?.label, "Gist");
   assert.equal(historyDocument("https://gist.github.com.example.org/")?.label, "gist.github.com.example.org");
 });

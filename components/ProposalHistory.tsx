@@ -6,7 +6,7 @@ import HistoricalAwards from "./HistoricalAwards";
 import { ProposalMarkdown } from "./GovernanceProposalPreview";
 import RewardSheetImport from "./RewardSheetImport";
 import { linkedWorkbooks } from "@/lib/reward-workbook-links";
-import { filterHistory, historyDocument, historyProgram, withHistoryGuide } from "@/lib/proposal-history";
+import { filterHistory, historyDocument, historyProgram, visibleInHistory, withHistoryGuide } from "@/lib/proposal-history";
 import { parseProposalGuideUrl, redactCheckpointLinks, GUIDE_PROGRAMS, validateProposalGuide, type GuideProgram, type ProposalGuide } from "@/lib/proposal-guides";
 import { reviewedProposalGuide, REWARD_TEMPLATES, proposalPeriod } from "@/lib/reward-proposals";
 import type { LocalRewardDraft } from "@/lib/reward-collaboration";
@@ -74,6 +74,7 @@ function Reference({ row, cycle, disabled, onUse, onImport, recent, onVerify, on
       program={program} disabled={disabled} recent={recent} onVerify={onVerify} onStart={onStart} />
     <p role="alert">Couldn’t verify this reference. <button className="button" onClick={() => { setFailed(false); setAttempt(attempt + 1); }}>Retry</button></p></>;
   if (!guide) return <p role="status">Reading proposal instructions and description…</p>;
+  if (!visibleInHistory(guide)) return <p role="status">Cancelled and vetoed proposals are excluded from history.</p>;
   const period = proposalPeriod(cycle, program);
   return <div className="proposal-reference">
     {!row.title && <a href={governanceProposalUrl(guide.id)} target="_blank" rel="noopener noreferrer">{guide.title} · {guide.state} ↗</a>}
@@ -134,33 +135,36 @@ export default function ProposalHistory(props: Props) {
     void read();
     return () => controller.abort();
   }, [refresh]);
+  const excluded = useMemo(() => new Set(history?.proposals
+    .filter(row => !visibleInHistory(row)).map(row => row.id)), [history]);
   const rows = history?.proposals ?? [];
   const direct = useMemo<RecentGrapeProposal | null>(() => {
     try {
       const { id } = parseProposalGuideUrl(query);
+      if (excluded.has(id)) return null;
       return { id, title: "", createdAt: null, state: "", descriptionUrl: "" };
     } catch { return null; }
-  }, [query]);
+  }, [query, excluded]);
   const suggestions = new Map<string, string>();
   for (const key of GUIDE_PROGRAMS) {
     const guide = reviewedProposalGuide(key);
-    suggestions.set(guide.url, guide.title);
+    if (!excluded.has(guide.id)) suggestions.set(guide.url, guide.title);
     const saved = props.cycle.proposalGuides?.[key];
-    if (saved) suggestions.set(governanceProposalUrl(saved.id), saved.title);
+    if (saved && visibleInHistory(saved) && !excluded.has(saved.id)) suggestions.set(governanceProposalUrl(saved.id), saved.title);
   }
   const matches = filterHistory(rows, query, program, state);
   return <div className="dao-history">
     <div className="rewards-section-title">
       <small role="status">{loading ? "Checking Grape DAO proposals…" : failed ? "History unavailable. Any displayed results are from the previous check." :
-        direct ? "Proposal link · read-only preview" : history && `${matches.length} of ${rows.length} proposals · Checked ${new Date(history.checkedAt).toLocaleString()}`}</small>
+        direct ? "Proposal link · read-only preview" : history && `${matches.length} of ${rows.length - excluded.size} proposals · Checked ${new Date(history.checkedAt).toLocaleString()}`}</small>
       <button className="text-button" disabled={loading} onClick={() => { reset(); setLoading(true); setFailed(false); setRefresh(refresh + 1); }}>{failed ? "Retry" : "Refresh history"}</button>
     </div>
       <div className="rewards-fields history-filters">
-        <label>Search proposals<input type="search" list="proposal-links" placeholder="Title, period, Gist, Irys or proposal link" value={query} onChange={e => { reset(); setQuery(e.target.value); }} /></label>
+        <label>Search proposals<input type="search" list="proposal-links" placeholder="Title, period, Gist or governance.so link" value={query} onChange={e => { reset(); setQuery(e.target.value); }} /></label>
         <datalist id="proposal-links">{Array.from(suggestions, ([url, title]) => <option key={url} value={url}>{title}</option>)}</datalist>
         <label>Program<select value={program} onChange={e => { reset(); setProgram(e.target.value); }}><option value="">All programs</option>{programs}</select></label>
         <label>On-chain status<select value={state} onChange={e => { reset(); setState(e.target.value); }}><option value="">All statuses</option>
-          {[...new Set(rows.map(row => row.state))].sort().map(value => <option key={value}>{value}</option>)}
+          {[...new Set(rows.filter(visibleInHistory).map(row => row.state))].sort().map(value => <option key={value}>{value}</option>)}
         </select></label>
       </div>
       {direct ? <Reference key={direct.id} {...props} row={direct} /> : history && <>

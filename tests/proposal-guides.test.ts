@@ -151,6 +151,7 @@ test("only supported public source hosts are fetched and source text is inert", 
     for (const link of [
       "http://127.0.0.1",
       "https://localhost/private",
+      "https://gateway.irys.xyz/E3YKK1YsswKuz4Sp8GWmJr7ZYRS788xYFsSoKhfo1Q88",
       "https://gist.github.com.evil.test/u/8dd9aa864c8dbaa8b4cf5d4bb064f6a2",
       "https://user:pass@gist.github.com/u/8dd9aa864c8dbaa8b4cf5d4bb064f6a2",
     ])
