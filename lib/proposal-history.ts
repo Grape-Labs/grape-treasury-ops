@@ -17,7 +17,7 @@ export function historyDocument(description: string) {
 }
 
 export function visibleInHistory({ state }: { state: string }) {
-  return !/^(?:cancelled|canceled|vetoed)$/i.test(state.trim());
+  return !/^(?:cancelled|canceled|vetoed|defeated)$/i.test(state.trim());
 }
 
 export function filterHistory(rows: RecentGrapeProposal[], query: string, program: string, state: string) {

@@ -5,23 +5,25 @@ import { freshCycle } from "../lib/rewards";
 import { reviewedProposalGuide } from "../lib/reward-proposals";
 import { newPeriodWorksheet } from "../lib/reward-period";
 
-test("search across periods and programs retains unsuccessful and unclassified proposals", () => {
+test("search across periods and programs retains active and unclassified proposals", () => {
   const a = { title: "GRIPv3 Performance | November 2025", state: "Completed", id: "A", descriptionUrl: "https://gist.github.com/user/123", createdAt: null };
-  const b = { ...a, title: "GUBA Merit Q3 2025", state: "Defeated", id: "B" };
+  const b = { ...a, title: "GUBA Merit Q3 2025", state: "Voting", id: "B" };
   const c = { ...a, title: "Other DAO decision", id: "C" };
   const rows = [a,b,c];
   assert.deepEqual(filterHistory(rows, "", "", ""), rows);
   assert.deepEqual(filterHistory(rows, "2025 NOV", "grip", ""), [a]);
-  assert.deepEqual(filterHistory(rows, "gist", "gubaMerit", "Defeated"), [b]);
+  assert.deepEqual(filterHistory(rows, "gist", "gubaMerit", "Voting"), [b]);
   assert.deepEqual(filterHistory(rows, "", "guba", ""), []);
 });
 
-test("cancelled and vetoed proposals stay out of history without removing defeated attempts or altering governance data", () => {
+test("cancelled, vetoed and defeated proposals stay out of history without altering governance data", () => {
   const rows = ["Cancelled", "Canceled", "Vetoed", "Defeated", "Completed"].map(state => ({
     state, id: state, title: "GRIPv3 Performance | November 2025", descriptionUrl: "", createdAt: null,
   }));
-  assert.deepEqual(filterHistory(rows, "", "", ""), rows.slice(3));
-  assert.deepEqual(filterHistory(rows, "November", "grip", "Vetoed"), []);
+  assert.deepEqual(filterHistory(rows, "", "", ""), rows.slice(4));
+  for (const { state } of rows.slice(0, 4)) {
+    assert.deepEqual(filterHistory(rows, "November", "grip", state), []);
+  }
   assert.deepEqual(filterHistory(rows, "Cancelled", "", ""), []);
   assert.equal(rows.length, 5);
 });

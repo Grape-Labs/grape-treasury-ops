@@ -74,7 +74,7 @@ function Reference({ row, cycle, disabled, onUse, onImport, recent, onVerify, on
       program={program} disabled={disabled} recent={recent} onVerify={onVerify} onStart={onStart} />
     <p role="alert">Couldn’t verify this reference. <button className="button" onClick={() => { setFailed(false); setAttempt(attempt + 1); }}>Retry</button></p></>;
   if (!guide) return <p role="status">Reading proposal instructions and description…</p>;
-  if (!visibleInHistory(guide)) return <p role="status">Cancelled and vetoed proposals are excluded from history.</p>;
+  if (!visibleInHistory(guide)) return <p role="status">Cancelled, vetoed and defeated proposals are excluded from history.</p>;
   const period = proposalPeriod(cycle, program);
   return <div className="proposal-reference">
     {!row.title && <a href={governanceProposalUrl(guide.id)} target="_blank" rel="noopener noreferrer">{guide.title} · {guide.state} ↗</a>}
