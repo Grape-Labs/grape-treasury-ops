@@ -5,6 +5,7 @@ import {
   calculateRewards,
   parseCycle,
   proposalIssues,
+  proposalReviewRows,
   rewardProposal,
   type RewardCycle,
 } from "../lib/rewards";
@@ -162,6 +163,7 @@ test("zero rewards require neither wallet checks nor contribution review", () =>
   c.contributions[1].reviewed = false;
   assert.deepEqual(proposalIssues(c), []);
   c.contributions[0].reviewed = false;
+  assert.deepEqual(proposalReviewRows(c).pending, [c.contributions[0]]);
   assert.ok(proposalIssues(c).some((issue) => issue.includes("Review")));
 });
 
@@ -169,6 +171,8 @@ test("wallet and review checks apply only to the selected proposal's rewards", (
   const c = fixture("performance", [100, 100]);
   c.performanceGrapeCap = 0;
   c.contributions.forEach((row) => { row.reviewed = false; });
+  assert.equal(proposalReviewRows(c, {track: "performance", tokens: ["grape"]}).pending.length, 0);
+  assert.deepEqual(proposalReviewRows(c, {track: "performance", tokens: ["usdc"]}).pending, c.contributions);
   const grapeIssues = proposalIssues(c, { track: "performance", tokens: ["grape"], period: c.period });
   assert.ok(!grapeIssues.some((issue) => issue.includes("wallet") || issue.includes("Review")));
   const usdcIssues = proposalIssues(c, { track: "performance", tokens: ["usdc"], period: c.period });

@@ -52,7 +52,7 @@ export function useProposalWorksheet(cycle: RewardCycle, program: RewardTemplate
     try { sessionStorage.setItem(`${storage}:receipt`, JSON.stringify(ref)); } catch {}
     latest.current.onSaved(ref);
   }
-  async function ensure(): Promise<ProposalSnapshotRef> {
+  async function ensure(approvedWinc = "0"): Promise<ProposalSnapshotRef> {
     if (!account || busy.current) throw Error("Wait for the current worksheet save to finish.");
     const wallet = account.address, basis = proposalSnapshotBasis(cycle, program);
     const existing = currentProposalSnapshot(cycle, program);
@@ -83,11 +83,13 @@ export function useProposalWorksheet(cycle: RewardCycle, program: RewardTemplate
         const quote = await quoteProposalSnapshot(snapshot, wallet, signMessage);
         prepared = { snapshot, basis, quote };
         preparedRef.current = prepared; setPrepared(prepared);
-        throw Error("Review the cost for this file below, then select Save again to approve the upload. No upload has been made. Free eligibility is an estimate; service and network quotas may still reject it.");
       }
-      const reviewIssues = streamProposalIssues(cycle, program);
+      if (prepared.quote.canUpload === false) throw Error("Insufficient Turbo credits. Add credits and recheck the estimate.");
+      if (BigInt(prepared.quote.winc) > BigInt(approvedWinc))
+        throw Error("This upload requires Turbo credits. Review the estimate and approve it to continue.");
+      if (!unchanged(basis, wallet)) throw Error("The worksheet changed. Review it again before uploading.");
+      const reviewIssues = streamProposalIssues(latest.current.cycle, program);
       if (reviewIssues.length) throw Error(`Before saving: ${reviewIssues.join(" ")}`);
-      if (!unchanged(basis, wallet)) throw Error("The worksheet changed. Save its current figures before publishing the proposal.");
       sessionStorage.setItem(`${storage}:pending`, JSON.stringify(prepared));
       setMessage("Saving the signed public worksheet to Arweave…");
       let archiveId: string;
@@ -106,11 +108,11 @@ export function useProposalWorksheet(cycle: RewardCycle, program: RewardTemplate
       try { sessionStorage.setItem(`${storage}:receipt`, JSON.stringify(ref)); sessionStorage.removeItem(`${storage}:pending`); } catch { retained = false; }
       if (!unchanged(basis, wallet)) throw Error(`The worksheet was saved at ${ref.url}, but you edited it during upload. Your newer edits are preserved; save the current worksheet before publishing a Gist.`);
       latest.current.onSaved(ref);
-      setMessage(`Worksheet saved. Its link is included in the proposal text. Gateway availability and permanent settlement can still be pending.${retained ? "" : " The receipt could not be saved in this tab; copy the worksheet link now."}`);
+      setMessage(`Upload accepted. ${archiveCostLabel(prepared.quote)}. Archive availability and settlement may still be pending.${retained ? "" : " The receipt could not be saved in this tab; copy the worksheet link now."}`);
       return ref;
     } finally { busy.current = false; if (active.current) setPending(false); }
   }
-  async function save() { try { await ensure(); } catch (error) { setMessage(error instanceof Error ? error.message : "Could not save the worksheet."); } }
+  async function save() { try { return await ensure(visible?.quote.winc); } catch (error) { setMessage(error instanceof Error ? error.message : "Could not save the worksheet."); } }
   async function recheck() {
     if (!account || !preparedRef.current || busy.current || preparedRef.current.snapshot.author !== account.address) return;
     setPending(true); busy.current = true;

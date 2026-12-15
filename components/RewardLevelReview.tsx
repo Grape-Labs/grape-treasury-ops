@@ -1,4 +1,5 @@
 "use client";
+import { proposalReviewRows } from "@/lib/rewards";
 import { useMemo, useRef, useState } from "react";
 import { Plus, Trash2, RotateCcw, ArrowLeft, ArrowRight } from "lucide-react";
 import {
@@ -97,11 +98,7 @@ export default function RewardLevelReview({
       `${format(Number(tokenAmount(amounts[token], token)))} ${token.toUpperCase()}`,
     ).join(" · ");
   }
-  const recipients = new Set(result.members.filter((member) =>
-    tokens.some((token) => Number(member[track][token].toFixed(token === "sol" ? 9 : 6)) > 0),
-  ).map((member) => member.id));
-  const pendingRows = trackRows.filter((row) => !row.reviewed && recipients.has(row.member) &&
-    tokens.some((token) => (awardById.get(row.id)?.[token] ?? 0) > 0));
+  const { pending: pendingRows } = proposalReviewRows(cycle, { track, tokens }, result);
   const pendingTasks = new Set(pendingRows.map((row) => row.category));
   const [taskId, setTaskId] = useState(() =>
     categories.find((task) => pendingTasks.has(task.id))?.id ?? categories[0]?.id,

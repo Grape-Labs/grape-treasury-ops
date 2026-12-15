@@ -1,8 +1,9 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Copy, Download } from "lucide-react";
 import {
   proposalIssues,
+  proposalReviewRows,
   type Amounts,
   type RewardCycle,
   type RewardStep,
@@ -30,6 +31,8 @@ import { useProposalWorksheet } from "./useProposalWorksheet";
 import { useRecentProposalCheck } from "./useRecentProposalCheck";
 import RecentGrapeProposals from "./RecentGrapeProposals";
 
+const levelNumbers = new Map([[0, 0], [33, 1], [66, 2], [100, 3]]);
+
 export default function RewardBatchTransfers({
   cycle,
   reviewSummary,
@@ -43,6 +46,7 @@ export default function RewardBatchTransfers({
   onChange: (patch: Partial<RewardCycle>) => void;
   onStep: (step: RewardStep) => void;
 }) {
+  const gistPanel = useRef<HTMLDetailsElement>(null);
   const templateKey = cycle.proposalProgram ?? "grip";
   const history = useRecentProposalCheck();
   const worksheet = useProposalWorksheet(cycle, templateKey, (ref) => onChange({ proposalSnapshots: { ...cycle.proposalSnapshots, [templateKey]: ref } }));
@@ -50,6 +54,7 @@ export default function RewardBatchTransfers({
   const [status, setStatus] = useState("");
   const template = REWARD_TEMPLATES[templateKey];
   const issues = proposalIssues(cycle);
+  const { pending: pendingRows } = proposalReviewRows(cycle, template);
   const templateIssues = streamProposalIssues(cycle, templateKey);
   const title = streamProposalTitle(cycle, templateKey);
   const proposalText = streamProposal(cycle, templateKey);
@@ -303,37 +308,81 @@ export default function RewardBatchTransfers({
           </pre>
         </details>
       </div>
-      {reviewSummary}
+      <div id="proposal-review-summary">{reviewSummary}</div>
+      {pendingRows.length > 0 && (
+        <details id="proposal-pending" open>
+          <summary>Review {pendingRows.length} payable contributions</summary>
+          <div className="proposal-pending-list">
+            <table>
+              <thead><tr><th>Task</th><th>Member</th><th>Level</th></tr></thead>
+              <tbody>{pendingRows.map(row => (
+                <tr key={row.id}>
+                  <td>{cycle.categories.find(task => task.id === row.category)?.name}</td>
+                  <td>{cycle.members.find(member => member.id === row.member)?.name}</td>
+                  <td>{levelNumbers.get(row.level) ?? row.level + "%"}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <div className="rewards-actions">
+            <button className="button primary" onClick={() => {
+              const reviewed = new Set(pendingRows);
+              onChange({ contributions: cycle.contributions.map(row => reviewed.has(row) ? { ...row, reviewed: true } : row) });
+            }}>I reviewed these {pendingRows.length} contributions</button>
+            <button className="button" onClick={() => onStep("review")}>Edit levels</button>
+          </div>
+        </details>
+      )}
       <label id="reward-policy-confirmation" className="rewards-check">
         <input type="checkbox" checked={cycle.policyConfirmed} onChange={(event) => onConfirm(event.target.checked)} />
         I reviewed the proposal, periods, recipient wallets, amounts, budgets and allocation rules.
       </label>
       </section>
       <section className="proposal-numbered-step">
-      <h3>2. Save the snapshot, then review the Gist</h3>
-      <p>Save the reviewed figures on Arweave first. The snapshot link goes into the Gist automatically.</p>
-      <section className="proposal-worksheet-save" aria-label="Proposal worksheet snapshot">
-        <p>Save a permanent review copy for this proposal. Review this file’s upload cost before saving. Each new revision is a separate upload; reusing a saved worksheet adds no upload charge. Paid uploads use Turbo credits; buying credits can include additional fees. Recipient wallets, amounts, scoring levels and budgets are public; member names, Discord IDs and work notes are excluded.</p>
-        {worksheet.current ? <p><a href={worksheet.current.url} target="_blank" rel="noopener noreferrer">Open {worksheet.current.period} worksheet · revision {worksheet.current.revision} ↗</a></p> : <button className="button" disabled={worksheet.pending || (!!worksheet.prepared && !!templateIssues.length)} onClick={() => void worksheet.save()}>{worksheet.pending ? "Preparing worksheet…" : worksheet.prepared ? "Approve cost & save worksheet" : "Check worksheet upload cost"}</button>}
-        {!worksheet.current && !!templateIssues.length && <details open={!!worksheet.prepared}><summary>Required before saving the worksheet · {templateIssues.length}</summary><ul>{templateIssues.map((issue, index) => <li key={index}>{issue}</li>)}</ul><button className="button" onClick={() => onStep("review")}>Review rewards</button></details>}
-        {!worksheet.current && cycle.proposalSnapshots?.[templateKey] && <p role="status">Reward inputs changed. Save a new snapshot so the proposal links to the current worksheet.</p>}
+      <h3>2. Upload snapshot & review Gist</h3>
+      <section id="proposal-snapshot" className="proposal-worksheet-save" aria-label="Proposal worksheet snapshot">
+        {worksheet.current ? (
+          <p>✓ Snapshot saved · <a href={worksheet.current.url} target="_blank" rel="noopener noreferrer">{worksheet.current.period} · revision {worksheet.current.revision} ↗</a></p>
+        ) : templateIssues.length ? (
+          <a className="button primary" href={pendingRows.length ? "#proposal-pending" : !cycle.policyConfirmed ? "#reward-policy-confirmation" : "#proposal-review-summary"}>Finish review to upload ↑</a>
+        ) : (
+          <>
+            {cycle.proposalSnapshots?.[templateKey] && <p role="status">Rewards changed. Upload the updated snapshot.</p>}
+            <p>Arweave permanently publishes wallets, amounts, scores and budgets. Names, Discord IDs and notes stay private.</p>
+            <p>Free uploads continue automatically. You’ll approve any cost first.</p>
+          </>
+        )}
         {worksheet.estimate && !worksheet.current && <p>{worksheet.estimate} · {(worksheet.prepared!.quote.bytes / 1024).toFixed(1)} KiB <button className="text-button" disabled={worksheet.pending} onClick={() => void worksheet.recheck()}>Recheck estimate</button>{worksheet.prepared!.quote.winc !== "0" && <a href="https://console.ar.io/topup" target="_blank" rel="noopener noreferrer"> · Manage Turbo credits ↗</a>}</p>}
+        {!worksheet.current && !templateIssues.length && (
+          <button className="button primary" disabled={worksheet.pending || worksheet.prepared?.quote.canUpload === false}
+            onClick={async () => {
+              const panel = gistPanel.current;
+              const receipt = await worksheet.save();
+              if (!receipt || !panel || panel !== gistPanel.current) return;
+              panel.open = true;
+              requestAnimationFrame(() => {
+                panel.querySelector("summary")?.focus({ preventScroll: true });
+                panel.scrollIntoView({ block: "center" });
+              });
+            }}>
+            {worksheet.pending ? "Preparing upload…" : worksheet.prepared && worksheet.prepared.quote.winc !== "0" ? "Approve cost & upload snapshot" : "Upload snapshot & continue to Gist"}
+          </button>
+        )}
         {worksheet.message && <p role="status">{worksheet.message}</p>}
         {worksheet.prepared && <details><summary>Upload recovery</summary><button className="button" onClick={() => download("grape-public-worksheet-recovery.json", worksheet.recovery())}>Download prepared worksheet</button></details>}
       </section>
-      <details key={`gist-${templateKey}`} className="reward-gist-section">
-          <summary>Save or load a Gist</summary>
+      <details ref={gistPanel} open={!!worksheet.current} key={`gist-${templateKey}`} className="reward-gist-section">
+          <summary>{cycle.proposalDocuments?.[templateKey] ? "Update current Gist or load another" : "Save or load a Gist"}</summary>
           <ProposalGistUpload
             key={templateKey}
             cycle={cycle}
             program={templateKey}
             text={proposalText}
-            ready={!templateIssues.length}
-            onReview={()=>onStep("review")}
+            reviewIssues={templateIssues}
+            reviewTarget={pendingRows.length ? "proposal-pending" : !cycle.policyConfirmed ? "reward-policy-confirmation" : "proposal-review-summary"}
             document={cycle.proposalDocuments?.[templateKey]}
             ensureWorksheet={worksheet.ensure}
             worksheetPending={worksheet.pending}
-            worksheetEstimate={worksheet.estimate}
             onPublished={(document) => onChange({ proposalDocuments: { ...cycle.proposalDocuments, [templateKey]: document } })}
           />
           </details>

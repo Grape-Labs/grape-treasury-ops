@@ -3708,3 +3708,11 @@ select.form-input,
 .analytics-breakdown { padding: 8px 12px; }
 .analytics-breakdown caption { text-align: left; padding-bottom: 8px; color: var(--muted); }
 .analytics-breakdown > strong { display: block; margin-top: 12px; }
+
+.gist-next-action { display: grid; justify-items: start; gap: 12px; margin-block: 16px; }
+.gist-next-action p { margin: 0; }
+.gist-next-action details > label { margin-block: 12px; }
+.proposal-pending-list { overflow: auto; max-height: 45vh; margin-block: 16px; }
+.proposal-pending-list table { width: 100%; text-align: left; }
+.proposal-pending-list :is(td, th) { padding: 8px; }
+:is(#proposal-pending, #proposal-review-summary, #proposal-snapshot, #reward-policy-confirmation) { scroll-margin-top: 180px; }

@@ -220,6 +220,28 @@ export function calculateRewards(c: RewardCycle) {
     },
   };
 }
+export function proposalReviewRows(
+  c: RewardCycle,
+  scope?: { track: Track; tokens: readonly (keyof Amounts)[] },
+  result = calculateRewards(c),
+) {
+  const contributions = scope
+    ? c.contributions.filter((row) =>
+        c.categories.some(
+          (cat) => cat.id === row.category && cat.track === scope.track,
+        ),
+      )
+    : c.contributions;
+  const selectedTokens = scope?.tokens ?? tokens;
+  const rewarded = result.members.filter((m) =>
+    selectedTokens.some((t) => Number((scope ? m[scope.track] : m.total)[t].toFixed(t === "sol" ? 9 : 6)) > 0),
+  );
+  const pending = contributions.filter((row) =>
+    !row.reviewed && rewarded.some((member) => member.id === row.member) &&
+    result.rows.some((award) => award.id === row.id && selectedTokens.some((token) => award.amount[token] > 0)),
+  );
+  return { contributions, rewarded, pending, selectedTokens };
+}
 export function proposalIssues(
   c: RewardCycle,
   scope?: { track: Track; tokens: readonly (keyof Amounts)[]; period: string },
@@ -236,24 +258,11 @@ export function proposalIssues(
     issues.push("Enter the reward period.");
   if (!c.policyConfirmed)
     issues.push("Confirm budgets, category weights, period and member caps.");
-  const contributions = scope
-    ? c.contributions.filter((row) =>
-        c.categories.some(
-          (cat) => cat.id === row.category && cat.track === scope.track,
-        ),
-      )
-    : c.contributions;
+  const result = calculateRewards(c);
+  const { contributions, rewarded, pending: rows, selectedTokens } = proposalReviewRows(c, scope, result);
+  const pending = rows.length;
   if (!contributions.length && !(scope && importedSnapshotActive(c)))
     issues.push("Add contributions to review.");
-  const result = calculateRewards(c);
-  const selectedTokens = scope?.tokens ?? tokens;
-  const rewarded = result.members.filter((m) =>
-    selectedTokens.some((t) => Number((scope ? m[scope.track] : m.total)[t].toFixed(t === "sol" ? 9 : 6)) > 0),
-  );
-  const pending = contributions.filter((row) =>
-    !row.reviewed && rewarded.some((member) => member.id === row.member) &&
-    result.rows.some((award) => award.id === row.id && selectedTokens.some((token) => award.amount[token] > 0)),
-  ).length;
   if (pending)
     issues.push(
       scope
