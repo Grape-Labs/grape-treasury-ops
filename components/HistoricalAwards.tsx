@@ -16,7 +16,7 @@ export default function HistoricalAwards({ guide, program, disabled, onStart }: 
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const instructions = options.get(option);
-  const document = guide.descriptionUrl?.startsWith("https://gist.github.com/") ? "Gist" : "Description";
+  const document = guide.descriptionUrl?.startsWith("https://gist.github.com/") ? "Gist" : guide.descriptionUrl?.startsWith("https://gateway.irys.xyz/") ? "Irys" : "Description";
   const lists = [
     { id: "instructions", label: "Instructions", list: instructions },
     { id: "description", label: document, list: description },

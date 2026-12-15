@@ -11,7 +11,7 @@ export function historyDocument(description: string) {
   try {
     const url = new URL(description);
     if (url.protocol !== "https:" || url.port || url.username || url.password) return;
-    return { href: url.href, label: url.hostname === "gist.github.com" ? "Gist" : url.hostname };
+    return { href: url.href, label: url.hostname === "gist.github.com" ? "Gist" : url.hostname === "gateway.irys.xyz" ? "Irys" : url.hostname };
   } catch { return; }
 }
 

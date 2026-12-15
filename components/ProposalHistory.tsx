@@ -156,7 +156,7 @@ export default function ProposalHistory(props: Props) {
       <button className="text-button" disabled={loading} onClick={() => { reset(); setLoading(true); setFailed(false); setRefresh(refresh + 1); }}>{failed ? "Retry" : "Refresh history"}</button>
     </div>
       <div className="rewards-fields history-filters">
-        <label>Search proposals<input type="search" list="proposal-links" placeholder="Title, period, Gist or governance.so link" value={query} onChange={e => { reset(); setQuery(e.target.value); }} /></label>
+        <label>Search proposals<input type="search" list="proposal-links" placeholder="Title, period, Gist, Irys or proposal link" value={query} onChange={e => { reset(); setQuery(e.target.value); }} /></label>
         <datalist id="proposal-links">{Array.from(suggestions, ([url, title]) => <option key={url} value={url}>{title}</option>)}</datalist>
         <label>Program<select value={program} onChange={e => { reset(); setProgram(e.target.value); }}><option value="">All programs</option>{programs}</select></label>
         <label>On-chain status<select value={state} onChange={e => { reset(); setState(e.target.value); }}><option value="">All statuses</option>

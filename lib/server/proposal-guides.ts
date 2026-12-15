@@ -1,3 +1,4 @@
+import { fetchIrysDocument, irysText } from "./irys-document";
 import { loadGuideRecipients } from "./proposal-recipients";
 import bs58 from "bs58";
 import { GOVERNANCE_PROGRAM, type ChainAccount } from "../membership";
@@ -199,31 +200,39 @@ export async function readGuideSource(
   const arweave =
     url.hostname === "arweave.net" &&
     /^\/[a-zA-Z0-9_-]{43}$/.test(url.pathname);
-  if (!gist && !arweave)
+  const irys = url.hostname === "gateway.irys.xyz" && /^\/([\w-]{43,44})\/?$/.exec(url.pathname);
+  if (!gist && !arweave && !irys)
     return {
       note: "This source host is not loaded automatically. Use View original proposal to review the source.",
     };
   const endpoint = gist
     ? `https://api.github.com/gists/${gist[1]}`
     : url.origin + url.pathname;
-  const response = await fetch(endpoint, {
+  const response = irys ? await fetchIrysDocument(irys[1]) : await fetch(endpoint, {
     redirect: "error",
     cache: "no-store",
     credentials: "omit",
     signal: AbortSignal.timeout(10000),
     headers: { Accept: gist ? "application/vnd.github+json" : "text/plain" },
   });
-  const text = await boundedResponse(response, 1000000);
-  if (gist) {
-    const payload = JSON.parse(text),
-      files = Object.values(payload.files ?? {}) as {
+  let text = await boundedResponse(response, 1000000);
+  if (gist || (irys && /^\s*\{/.test(text))) {
+    let payload;
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      return { note: "The linked document is not a readable Gist." };
+    }
+    const files = Object.values(payload?.files ?? {}).filter(
+      (file) => file && typeof file === "object",
+    ) as {
         filename?: string;
         content?: string;
         truncated?: boolean;
       }[];
     const file =
       files.find((f) => /\.(md|markdown|txt)$/i.test(f.filename ?? "")) ??
-      (files.length === 1 ? files[0] : undefined);
+      (files.length === 1 && (!irys || !files[0].filename) ? files[0] : undefined);
     if (!file || file.truncated || typeof file.content !== "string")
       return {
         note: "The source Gist has no complete text document to preview. Open the original proposal.",
@@ -232,7 +241,14 @@ export async function readGuideSource(
       return {
         note: "Source text exceeds the preview limit. Open the original proposal.",
       };
-    return { body: file.content };
+    if (gist) return { body: file.content };
+    text = file.content;
+  }
+  if (irys) {
+    const body = irysText(text);
+    return body && body.length <= 60000 ? { body } : {
+      note: "This Irys item has no supported proposal text. Open the original document to review it.",
+    };
   }
   if (text.length > 60000 || /^\s*<!?\s*(html|doctype)/i.test(text))
     return {
